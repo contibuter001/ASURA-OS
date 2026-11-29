@@ -643,6 +643,7 @@ if [ -d "$REPO_ROOT/system/tlp.d" ]; then
 fi
 cp "$REPO_ROOT/system/sysctl.d/99-toren-performance.conf" "$INCLUDE_DIR/etc/sysctl.d/99-toren-performance.conf"
 cp "$REPO_ROOT/system/sysctl.d/99-toren-coredump.conf" "$INCLUDE_DIR/etc/sysctl.d/99-toren-coredump.conf"
+cp "$REPO_ROOT/system/sysctl.d/99-toren-hardening.conf" "$INCLUDE_DIR/etc/sysctl.d/99-toren-hardening.conf"
 cp "$REPO_ROOT/session/scripts/toren-crash-capture" "$INCLUDE_DIR/usr/bin/toren-crash-capture"
 chmod 755 "$INCLUDE_DIR/usr/bin/toren-crash-capture"
 cp "$REPO_ROOT/session/turnstile/turnstile.conf" "$INCLUDE_DIR/etc/turnstile/turnstile.conf"

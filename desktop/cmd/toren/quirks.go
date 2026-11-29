@@ -423,10 +423,7 @@ func runQuirksApply(args []string) int {
 		}
 
 		_ = os.MkdirAll(filepath.Dir(rf.Target), 0755)
-		tmp := filepath.Join(os.TempDir(), "quirk-"+filepath.Base(rf.Target))
-		if err := os.WriteFile(tmp, content, 0644); err == nil {
-			_ = quirksPrivileged("cp", tmp, rf.Target)
-			_ = os.Remove(tmp)
+		if err := quirkWritePrivileged(rf.Target, content); err == nil {
 			fmt.Printf("Laid down %s (from [%s] %s): %s\n", rf.Target, rf.FromLayer, rf.FromQuirkID, rf.Reason)
 			appliedFiles = append(appliedFiles, quirks.AppliedFileInfo{
 				Target:     rf.Target,
@@ -562,6 +559,19 @@ func updateGrubCmdlineParams(content string, params []string, add bool) string {
 	})
 }
 
+func quirkWritePrivileged(target string, data []byte) error {
+	dir, err := os.MkdirTemp("", "toren-quirk-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	tmp := filepath.Join(dir, filepath.Base(target))
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		return err
+	}
+	return quirksPrivileged("cp", tmp, target)
+}
+
 func applyGrubKernelParameters(params []string) {
 	data, err := os.ReadFile(hibernateGrubDefault)
 	if err != nil {
@@ -571,10 +581,7 @@ func applyGrubKernelParameters(params []string) {
 	updated := updateGrubCmdlineParams(content, params, true)
 
 	if updated != content {
-		tmp := filepath.Join(os.TempDir(), "grub-quirks")
-		if err := os.WriteFile(tmp, []byte(updated), 0644); err == nil {
-			_ = quirksPrivileged("cp", tmp, hibernateGrubDefault)
-			_ = os.Remove(tmp)
+		if err := quirkWritePrivileged(hibernateGrubDefault, []byte(updated)); err == nil {
 			_ = quirksPrivileged("update-grub")
 		}
 	}
@@ -589,10 +596,7 @@ func removeGrubKernelParameters(params []string) {
 	updated := updateGrubCmdlineParams(content, params, false)
 
 	if updated != content {
-		tmp := filepath.Join(os.TempDir(), "grub-quirks-clean")
-		if err := os.WriteFile(tmp, []byte(updated), 0644); err == nil {
-			_ = quirksPrivileged("cp", tmp, hibernateGrubDefault)
-			_ = os.Remove(tmp)
+		if err := quirkWritePrivileged(hibernateGrubDefault, []byte(updated)); err == nil {
 			_ = quirksPrivileged("update-grub")
 		}
 	}

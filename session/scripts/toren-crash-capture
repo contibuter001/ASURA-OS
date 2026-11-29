@@ -1,6 +1,6 @@
 #!/bin/sh
 # Invoked by kernel.core_pattern: %p %u %g %s %t %e
-# Captures crash metadata (and bounded dump) and notifies the desktop user.
+# Captures crash metadata and notifies the desktop user.
 set -u
 
 PID="${1:-0}"
@@ -15,20 +15,32 @@ case "$EXE" in
 	toren-crash-cap*|notify-send|gdb) exit 0 ;;
 esac
 
-# Only notify unprivileged user sessions (UID >= 1000).
+# Validate numeric IDs and only notify unprivileged user sessions (UID >= 1000).
+case "$UID_NUM" in ''|*[!0-9]*) exit 0 ;; esac
+case "$GID_NUM" in ''|*[!0-9]*) exit 0 ;; esac
+case "$PID" in ''|*[!0-9]*) PID=0 ;; esac
 [ "$UID_NUM" -ge 1000 ] 2>/dev/null || exit 0
 
-CRASH_DIR="/tmp/toren-crashes"
-mkdir -p "$CRASH_DIR"
-chmod 1777 "$CRASH_DIR" 2>/dev/null || true
+RUNTIME_DIR="/run/user/$UID_NUM"
+if [ -d "$RUNTIME_DIR" ]; then
+	CRASH_DIR="$RUNTIME_DIR/toren-crashes"
+else
+	mkdir -p /run/toren-crashes
+	chmod 0755 /run/toren-crashes 2>/dev/null || true
+	CRASH_DIR="/run/toren-crashes/$UID_NUM"
+fi
+
+# Create private per-user crash dir safely (avoid world-writable /tmp races).
+if [ ! -d "$CRASH_DIR" ] && [ ! -L "$CRASH_DIR" ]; then
+	mkdir -p "$CRASH_DIR"
+	chown "$UID_NUM:$GID_NUM" "$CRASH_DIR" 2>/dev/null || true
+	chmod 0700 "$CRASH_DIR" 2>/dev/null || true
+fi
+[ -d "$CRASH_DIR" ] && [ ! -L "$CRASH_DIR" ] || exit 0
 
 SAFE_EXE=$(printf '%s' "$EXE" | tr -cd 'A-Za-z0-9._-')
 [ -n "$SAFE_EXE" ] || SAFE_EXE="app"
-REPORT="$CRASH_DIR/${SAFE_EXE}-${PID}-${STAMP}.txt"
-CORE_FILE="$CRASH_DIR/${SAFE_EXE}-${PID}-${STAMP}.core"
-
-# Save up to 8 MiB of the core dump from stdin for optional gdb inspection.
-dd of="$CORE_FILE" bs=65536 count=128 2>/dev/null || rm -f "$CORE_FILE"
+REPORT=$(mktemp "$CRASH_DIR/${SAFE_EXE}-${PID}-${STAMP}.XXXXXX.txt" 2>/dev/null) || exit 0
 
 {
 	printf 'Executable: %s\n' "$EXE"
@@ -41,16 +53,17 @@ dd of="$CORE_FILE" bs=65536 count=128 2>/dev/null || rm -f "$CORE_FILE"
 	fi
 } >"$REPORT" 2>/dev/null || true
 
-chown "$UID_NUM:$GID_NUM" "$REPORT" 2>/dev/null || true
-rm -f "$CORE_FILE" 2>/dev/null || true
+chown -h "$UID_NUM:$GID_NUM" "$REPORT" 2>/dev/null || true
+chmod 0600 "$REPORT" 2>/dev/null || true
 
-RUNTIME_DIR="/run/user/$UID_NUM"
 BUS_SOCK="$RUNTIME_DIR/bus"
 if [ -S "$BUS_SOCK" ] && command -v notify-send >/dev/null 2>&1; then
 	USER_NAME=$(id -nu "$UID_NUM" 2>/dev/null || true)
 	if [ -n "$USER_NAME" ] && command -v su >/dev/null 2>&1; then
+		# Pass untrusted values as positional parameters to prevent shell injection.
 		su -s /bin/sh "$USER_NAME" -c \
-			"XDG_RUNTIME_DIR='$RUNTIME_DIR' DBUS_SESSION_BUS_ADDRESS='unix:path=$BUS_SOCK' notify-send -u critical -a '$EXE' -i dialog-error '$EXE crashed (signal $SIG)' 'Click to diagnose with AI agent. Report: $REPORT'" \
+			'XDG_RUNTIME_DIR="$1" DBUS_SESSION_BUS_ADDRESS="unix:path=$2" exec notify-send -u critical -a "$3" -i dialog-error "$3 crashed (signal $4)" "Click to diagnose with AI agent. Report: $5"' \
+			_ "$RUNTIME_DIR" "$BUS_SOCK" "$EXE" "$SIG" "$REPORT" \
 			>/dev/null 2>&1 || true
 	fi
 fi

@@ -25,9 +25,8 @@ const (
 )
 
 type Request struct {
-	Action   string   `json:"action"`
-	Profile  string   `json:"profile,omitempty"`
-	Packages []string `json:"packages,omitempty"`
+	Action  string `json:"action"`
+	Profile string `json:"profile,omitempty"`
 }
 
 type Response struct {
@@ -187,14 +186,6 @@ func dispatch(req Request) Response {
 			return Response{Status: "error", Message: err.Error()}
 		}
 		return Response{Status: "ok", Message: "applied " + req.Profile}
-	case "pkg_install":
-		if len(req.Packages) == 0 {
-			return Response{Status: "error", Message: "no packages specified"}
-		}
-		if err := runXbpsInstall(req.Packages); err != nil {
-			return Response{Status: "error", Message: err.Error()}
-		}
-		return Response{Status: "ok", Message: "packages installed"}
 	case "pkg_update":
 		if err := runXbpsUpdate(); err != nil {
 			return Response{Status: "error", Message: err.Error()}
@@ -321,17 +312,6 @@ func applyPowerProfile(profile string) error {
 	// across reboots and AC plug events. toren-sysd does not duplicate them.
 
 	return nil
-}
-
-func runXbpsInstall(packages []string) error {
-	if _, err := exec.LookPath("xbps-install"); err != nil {
-		return fmt.Errorf("xbps-install not available on host")
-	}
-	args := append([]string{"-y"}, packages...)
-	cmd := exec.Command("xbps-install", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
 }
 
 func runXbpsUpdate() error {

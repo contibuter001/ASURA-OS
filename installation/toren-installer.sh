@@ -984,7 +984,7 @@ chroot "$TARGET_DIR" getent group docker >/dev/null 2>&1 || chroot "$TARGET_DIR"
 LIVE_SHADOW_HASH=$(grep -E '^(toren|toren):' /etc/shadow 2>/dev/null | head -n 1 | cut -d: -f2 || true)
 
 # Completely purge live user account, credentials, and live home directory from target
-for live_user in toren toren; do
+for live_user in anon toren; do
 	if chroot "$TARGET_DIR" id -u "$live_user" >/dev/null 2>&1 && [ "$live_user" != "$USERNAME_INPUT" ]; then
 		chroot "$TARGET_DIR" userdel -r "$live_user" >/dev/null 2>&1 || true
 	fi

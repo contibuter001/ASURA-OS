@@ -221,24 +221,28 @@ func applyPamToTarget(targetPath string) error {
 		return nil // already applied
 	}
 
+	tmpDir, err := os.MkdirTemp("", "toren-pam-*")
+	if err != nil {
+		return fmt.Errorf("creating staging dir: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
 	backupPath := targetPath + ".toren-fprint-bak"
 	if _, err := os.Stat(backupPath); os.IsNotExist(err) {
 		if err := os.WriteFile(backupPath, data, 0644); err != nil {
 			// Try privileged if normal write fails
-			tmpBak := filepath.Join(os.TempDir(), filepath.Base(backupPath))
-			if errWrite := os.WriteFile(tmpBak, data, 0644); errWrite == nil {
+			tmpBak := filepath.Join(tmpDir, filepath.Base(backupPath))
+			if errWrite := os.WriteFile(tmpBak, data, 0600); errWrite == nil {
 				_ = fprintPrivileged("cp", tmpBak, backupPath)
-				_ = os.Remove(tmpBak)
 			}
 		}
 	}
 
 	newContent := injectPamBlock(origContent)
-	tmpFile := filepath.Join(os.TempDir(), "pam-"+filepath.Base(targetPath))
-	if err := os.WriteFile(tmpFile, []byte(newContent), 0644); err != nil {
+	tmpFile := filepath.Join(tmpDir, filepath.Base(targetPath))
+	if err := os.WriteFile(tmpFile, []byte(newContent), 0600); err != nil {
 		return fmt.Errorf("writing temp PAM file: %w", err)
 	}
-	defer os.Remove(tmpFile)
 
 	if err := fprintPrivileged("cp", tmpFile, targetPath); err != nil {
 		return fmt.Errorf("updating %s: %w", targetPath, err)
@@ -276,12 +280,17 @@ func revertPamFromTarget(targetPath string) error {
 		return nil
 	}
 
-	// Write cleaned content
-	tmpFile := filepath.Join(os.TempDir(), "pam-clean-"+filepath.Base(targetPath))
-	if err := os.WriteFile(tmpFile, []byte(cleanedContent), 0644); err != nil {
+	// Write cleaned content via a private 0700 staging directory
+	tmpDir, err := os.MkdirTemp("", "toren-pam-*")
+	if err != nil {
+		return fmt.Errorf("creating staging dir: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	tmpFile := filepath.Join(tmpDir, filepath.Base(targetPath))
+	if err := os.WriteFile(tmpFile, []byte(cleanedContent), 0600); err != nil {
 		return err
 	}
-	defer os.Remove(tmpFile)
 
 	if err := fprintPrivileged("cp", tmpFile, targetPath); err != nil {
 		return fmt.Errorf("updating %s: %w", targetPath, err)

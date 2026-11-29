@@ -64,8 +64,20 @@ EOF
     exit 0
 fi
 
-# Clean unit name (remove .service suffix if passed)
-SVC="$(echo "$UNIT" | sed 's/\.service$//')"
+# Clean unit name (remove .service suffix if passed) and reject path traversal
+SVC="$(printf '%s' "$UNIT" | sed 's/\.service$//')"
+if [ -n "$SVC" ]; then
+    case "$SVC" in
+        */*|*..*|*[!A-Za-z0-9@._-]*)
+            echo "[toren-systemctl] error: invalid unit name: $UNIT" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+sh_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
 
 find_unit_file() {
     local target="$1"
@@ -107,25 +119,43 @@ generate_runit_from_service() {
     echo "[toren-systemctl] generating runit service for $sname from $ufile"
     mkdir -p "$svdir" "$svdir/log"
 
-    cat >"$svdir/run" <<RUNEOF
-#!/bin/sh
-exec 2>&1
-${workdir:+cd "$workdir" 2>/dev/null || true}
-${envfile:+[ -f "$envfile" ] && . "$envfile"}
-RUNEOF
+    {
+        echo '#!/bin/sh'
+        echo 'exec 2>&1'
+        if [ -n "$workdir" ]; then
+            echo "cd $(sh_quote "$workdir") 2>/dev/null || true"
+        fi
+        if [ -n "$envfile" ]; then
+            qenv="$(sh_quote "$envfile")"
+            echo "[ -f $qenv ] && . $qenv"
+        fi
+    } >"$svdir/run"
 
-    # Environment variables
+    # Environment variables (validate KEY=VAL format and single-quote value)
     grep -E '^[[:space:]]*Environment=' "$ufile" 2>/dev/null | sed 's/^[[:space:]]*Environment=[[:space:]]*//' | while read -r envline; do
-        # Strip outer quotes if any
-        clean_env="$(echo "$envline" | sed -e 's/^"//' -e 's/"$//')"
-        echo "export $clean_env" >> "$svdir/run"
+        clean_env="$(printf '%s' "$envline" | sed -e 's/^"//' -e 's/"$//')"
+        case "$clean_env" in
+            [A-Za-z_][A-Za-z0-9_]*=*)
+                ekey="${clean_env%%=*}"
+                eval_val="${clean_env#*=}"
+                echo "export $ekey=$(sh_quote "$eval_val")" >> "$svdir/run"
+                ;;
+        esac
     done
 
     if [ -n "$user" ]; then
+        case "$user" in
+            *[!A-Za-z0-9._-]*) echo "[toren-systemctl] error: invalid User= in $ufile" >&2; return 1 ;;
+        esac
+        if [ -n "$group" ]; then
+            case "$group" in
+                *[!A-Za-z0-9._-]*) echo "[toren-systemctl] error: invalid Group= in $ufile" >&2; return 1 ;;
+            esac
+        fi
         if command -v chpst >/dev/null 2>&1; then
-            echo "exec chpst -u \"$user${group:+:$group}\" $execstart" >> "$svdir/run"
+            echo "exec chpst -u $(sh_quote "$user${group:+:$group}") $execstart" >> "$svdir/run"
         else
-            echo "exec su -s /bin/sh -c \"$execstart\" $user" >> "$svdir/run"
+            echo "exec su -s /bin/sh -c $(sh_quote "$execstart") $(sh_quote "$user")" >> "$svdir/run"
         fi
     else
         echo "exec $execstart" >> "$svdir/run"
