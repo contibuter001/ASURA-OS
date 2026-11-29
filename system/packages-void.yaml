@@ -51,6 +51,7 @@ essential:
     - rsync
     - grub
     - grub-x86_64-efi
+    - os-prober
     - openssh
     - pciutils
     - usbutils
@@ -89,6 +90,7 @@ desktop:
     - xdg-desktop-portal-gtk
     - wl-clipboard
     - wlr-randr
+    - gammastep
     - grim
     - slurp
     # The region selector's text recognition: the engine and its English
@@ -275,6 +277,8 @@ fonts-and-icons:
 
 firmware:
   packages:
+    - void-repo-nonfree
+    - intel-ucode
     - linux-firmware-amd
     - linux-firmware-intel
     - linux-firmware-nvidia

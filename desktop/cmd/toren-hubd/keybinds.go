@@ -107,7 +107,7 @@ func keybinds() legend {
 	return l
 }
 
-func addCustomKeybind(keys, command, label string) error {
+func addCustomKeybind(keys, command, _ string) error {
 	return withDesktopLock(func() error {
 		o := wm.LoadStore(desktopStorePath())
 		chord := wm.NormChord(keys)

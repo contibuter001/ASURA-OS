@@ -230,7 +230,7 @@ if [ "$(id -u)" -ne 0 ] && [ "$DRY_RUN" -eq 0 ]; then
 fi
 
 # Pre-flight dependency check
-REQUIRED_TOOLS="rsync parted mkfs.vfat mkfs.ext4 grub-install grub-mkconfig blkid"
+REQUIRED_TOOLS="rsync parted mkfs.vfat mkfs.ext4 mkfs.btrfs grub-install grub-mkconfig blkid"
 MISSING_TOOLS=""
 for tool in $REQUIRED_TOOLS; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
@@ -968,20 +968,19 @@ BUG_REPORT_URL="https://github.com/mohitjoer/Toren-Linux/issues"
 EOF
 
 # Purge live installer artifacts and markers
-rm -f "$TARGET_DIR/etc/toren-live" "$TARGET_DIR/etc/toren-live"
+rm -f "$TARGET_DIR/etc/toren-live"
 rm -f "$TARGET_DIR/usr/bin/toren-installer"
 rm -f "$TARGET_DIR/usr/bin/void-installer"
-rm -f "$TARGET_DIR/usr/share/applications/toren-installer.desktop" "$TARGET_DIR/usr/share/applications/toren-installer.desktop"
-rm -f "$TARGET_DIR/home"/*/Desktop/toren-installer.desktop "$TARGET_DIR/home"/*/Desktop/toren-installer.desktop 2>/dev/null || true
-rm -f "$TARGET_DIR/etc/skel/Desktop/toren-installer.desktop" "$TARGET_DIR/etc/skel/Desktop/toren-installer.desktop" 2>/dev/null || true
+rm -f "$TARGET_DIR/usr/share/applications/toren-installer.desktop"
+rm -f "$TARGET_DIR/home"/*/Desktop/toren-installer.desktop 2>/dev/null || true
+rm -f "$TARGET_DIR/etc/skel/Desktop/toren-installer.desktop" 2>/dev/null || true
 
 # Ensure dedicated hardware and docker groups exist on target
-chroot "$TARGET_DIR" getent group toren-hw >/dev/null 2>&1 || chroot "$TARGET_DIR" groupadd -r toren-hw || true
 chroot "$TARGET_DIR" getent group toren-hw >/dev/null 2>&1 || chroot "$TARGET_DIR" groupadd -r toren-hw
 chroot "$TARGET_DIR" getent group docker >/dev/null 2>&1 || chroot "$TARGET_DIR" groupadd -r docker || true
 
 # Record live user hash from running environment to verify against later
-LIVE_SHADOW_HASH=$(grep -E '^(toren|toren):' /etc/shadow 2>/dev/null | head -n 1 | cut -d: -f2 || true)
+LIVE_SHADOW_HASH=$(grep -E '^(anon|toren):' /etc/shadow 2>/dev/null | head -n 1 | cut -d: -f2 || true)
 
 # Completely purge live user account, credentials, and live home directory from target
 for live_user in anon toren; do
@@ -1120,7 +1119,7 @@ chmod 0440 "$TARGET_DIR/etc/sudoers.d/zz-toren-session"
 
 # Enable core system runit services
 mkdir -p "$TARGET_DIR/etc/runit/runsvdir/default"
-for svc in dbus seatd elogind udevd NetworkManager acpid turnstiled tlp zramen ananicy-cpp chronyd nftables cupsd toren-sysd toren-boot-guard socklog-unix nanoklogd earlyoom toren-maintenance thermald; do
+for svc in dbus seatd elogind udevd NetworkManager bluetoothd acpid turnstiled tlp zramen ananicy-cpp chronyd nftables cupsd toren-sysd toren-boot-guard socklog-unix nanoklogd earlyoom toren-maintenance thermald; do
 	if [ -d "$TARGET_DIR/etc/sv/$svc" ]; then
 		ln -sf "/etc/sv/$svc" "$TARGET_DIR/etc/runit/runsvdir/default/$svc"
 	fi
@@ -1225,7 +1224,7 @@ printf "${WHITE}${BOLD}[5/5] Installing bootloader (%s)...${RESET}\n" "$BOOT_DIS
 if [ -d "$TARGET_DIR/usr/share/toren/session/grub" ]; then
 	mkdir -p "$TARGET_DIR/etc/grub.d"
 	cp "$TARGET_DIR/usr/share/toren/session/grub"/* "$TARGET_DIR/etc/grub.d/" 2>/dev/null || true
-	chmod +x "$TARGET_DIR/etc/grub.d"/40_toren_snapshots "$TARGET_DIR/etc/grub.d"/40_toren_snapshots 2>/dev/null || true
+	chmod +x "$TARGET_DIR/etc/grub.d"/40_toren_snapshots 2>/dev/null || true
 fi
 
 if [ "$IS_UEFI" -eq 1 ]; then
@@ -1295,8 +1294,6 @@ if [ "$ENCRYPT_DISK" -eq 1 ]; then
 	V_CRYPT="FAIL"
 	if [ -s "$TARGET_DIR/etc/crypttab" ] && grep -q "$LUKS_UUID" "$TARGET_DIR/etc/crypttab"; then
 		if lsinitrd "$INITRD_IMG" 2>/dev/null | grep -qE "crypt|cryptsetup"; then
-			V_CRYPT="PASS"
-		elif [ -f "$TARGET_DIR/etc/dracut.conf.d/40-toren-crypt.conf" ]; then
 			V_CRYPT="PASS"
 		fi
 	fi

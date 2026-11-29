@@ -21,7 +21,9 @@ initrd="/boot/initramfs-${kver}.img"
 [ -f "$initrd" ] || exit 0
 
 if [ -z "${GRUB_DEVICE_UUID:-}" ]; then
-    GRUB_DEVICE_UUID=$(blkid -s UUID -o value "$(findmnt -n -o SOURCE / 2>/dev/null)" 2>/dev/null || true)
+    root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    root_src=${root_src%%\[*}
+    GRUB_DEVICE_UUID=$(blkid -s UUID -o value "$root_src" 2>/dev/null || true)
 fi
 [ -n "$GRUB_DEVICE_UUID" ] || exit 0
 

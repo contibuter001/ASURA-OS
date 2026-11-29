@@ -501,7 +501,7 @@ PanelWindow {
         }
 
         var roles = [
-            ["org.gnome.Nautilus"],
+            ["thunar", "org.gnome.Nautilus"],
             ["com.mitchellh.ghostty", "org.gnome.Ptyxis", "org.gnome.Terminal"],
             ["org.gnome.TextEditor", "org.gnome.gedit"],
             ["chromium", "brave-browser", "google-chrome", "firefox"],

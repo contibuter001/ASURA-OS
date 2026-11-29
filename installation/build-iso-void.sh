@@ -1079,7 +1079,7 @@ fi
 
 # Enable core system runit services (Layer 1 seatd, Layer 3 scx-lavd, ananicy-cpp, zramen). Docker is opt-in: not enabled by default (podman is the default container tool).
 mkdir -p "$ROOTFS/etc/runit/runsvdir/default"
-for svc in dbus seatd elogind udevd NetworkManager acpid turnstiled tlp zramen chronyd nftables cupsd toren-sysd toren-boot-guard socklog-unix nanoklogd earlyoom toren-maintenance; do
+for svc in dbus seatd elogind udevd NetworkManager bluetoothd acpid turnstiled tlp zramen chronyd nftables cupsd toren-sysd toren-boot-guard socklog-unix nanoklogd earlyoom toren-maintenance; do
 	if [ -d "$ROOTFS/etc/sv/$svc" ]; then
 		ln -sf "/etc/sv/$svc" "$ROOTFS/etc/runit/runsvdir/default/$svc"
 	fi
@@ -1583,11 +1583,12 @@ echo "build-iso-void: generating ISO with void-mklive..."
 		-v linux \
 		-r "$HYPR_CACHE" \
 		-r "$MIRROR" \
+		-r "$MIRROR/nonfree" \
 		-p "$PACKAGES" \
 		-I "$INCLUDE_DIR" \
 		-i gzip \
 		-s zstd \
-		-S "dbus seatd elogind NetworkManager zramen" \
+		-S "dbus seatd elogind NetworkManager bluetoothd zramen" \
 		-C "quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 vt.global_cursor_default=0 fbcon=nodefer console=ttyS0,115200 console=tty0 live.user=toren live.autologin nowatchdog mitigations=off preempt=full" \
 		-x "$POSTSETUP_SCRIPT" \
 		-T "$ISO_TITLE" \

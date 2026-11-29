@@ -309,7 +309,6 @@ Item {
         clip: true
         visible: root.prog > 0.004
         opacity: Math.max(0, Math.min(1, root.prog))
-        opacity: Math.max(0, Math.min(1, root.prog))
 
         HoverHandler { id: bodyHH }
 

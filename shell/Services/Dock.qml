@@ -115,7 +115,7 @@ Singleton {
     function starterPins() {
         void root.iconRev;
         const out = [];
-        for (const role of [["toren-installer"], ["com.mitchellh.ghostty"], ["chromium", "firefox", "brave-browser", "google-chrome"], ["toren-store"], ["org.gnome.Nautilus"]]) {
+        for (const role of [["toren-installer"], ["com.mitchellh.ghostty"], ["chromium", "firefox", "brave-browser", "google-chrome"], ["toren-store"], ["thunar", "org.gnome.Nautilus"]]) {
             const hit = role.find(id => DesktopEntries.heuristicLookup(id));
             if (hit) out.push(hit);
         }
