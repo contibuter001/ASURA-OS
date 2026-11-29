@@ -47,7 +47,7 @@ Session), About. Changes preview live; Save writes them, Revert drops them.
 
 ## Changing it
 
-**User settings** live in `~/.config/illogical-impulse/config.json`, which the
+**User settings** live in `~/.config/toren/desktop/config.json`, which the
 desktop watches and reloads. The settings window's Desktop section edits the
 same file. Useful keys:
 

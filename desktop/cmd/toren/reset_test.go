@@ -20,7 +20,7 @@ func TestResetDesktopBackupAndRestore(t *testing.T) {
 	fakeUserEdits := []byte("custom user overlay edit content\n")
 	fakeWallsState := []byte(`{"wallpaper": "neon-city.png", "blur": 15}`)
 
-	iiPath := filepath.Join(tmpHome, ".config", "illogical-impulse", "config.json")
+	iiPath := filepath.Join(tmpHome, ".config", "toren", "desktop", "config.json")
 	userConfPath := filepath.Join(tmpHome, ".config", "toren", "hyprland", "user.conf")
 	userEditsPath := filepath.Join(tmpHome, ".config", "toren", "user_edits", "shell.json")
 	wallsStatePath := filepath.Join(tmpHome, ".local", "state", "toren", "toren-walls.json")

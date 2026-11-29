@@ -55,7 +55,7 @@ ShellRoot {
     
     PanelFamilyLoader {
         identifier: "ii"
-        component: IllogicalImpulseFamily {}
+        component: DesktopFamily {}
     }
 
     PanelFamilyLoader {

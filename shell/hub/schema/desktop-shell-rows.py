@@ -160,7 +160,7 @@ TABS = ["Bar & dock", "Look", "Clock", "Lock screen", "Tools", "System"]
 R.sort(key=lambda r: TABS.index(r["tab"]))
 
 out = ".pragma library\n\n"
-out += "// The default desktop's settings (~/.config/illogical-impulse/config.json),\n"
+out += "// The default desktop's settings (~/.config/toren/desktop/config.json),\n"
 out += "// as the Hub shows them. `key` is the dotted path in that file, `def` the\n"
 out += "// desktop's own default (modules/common/Config.qml), and `map`, where\n"
 out += "// present, turns a shown choice into the value the file stores.\n"

@@ -38,7 +38,7 @@ desktops have different files and settings.
 
 1. **Never edit shipped files.** `/usr/share/toren/` is replaced on every
    `toren update`. Change things through the user's files:
-   - the desktop settings: `~/.config/illogical-impulse/config.json` (or the
+   - the desktop settings: `~/.config/toren/desktop/config.json` (or the
      settings window, Super+, → Desktop; the desktop reloads the file on change),
    - Hyprland: `~/.config/toren/hyprland/user.lua` (loaded after Toren's
      config, so it wins; `user.conf` only on a Hyprland older than 0.57),

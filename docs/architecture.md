@@ -596,7 +596,7 @@ Points worth knowing before changing it:
   in each component.
 - **Some code is in the tree but not used.** The AI assistant, the booru image browser, the
   translation and vision services and the left sidebar are not loaded by Toren's panel list
-  (`panelFamilies/IllogicalImpulseFamily.qml`), and Toren locks with `hyprlock`, not the
+  (`panelFamilies/DesktopFamily.qml`), and Toren locks with `hyprlock`, not the
   desktop's own lock surface. They can be deleted when convenient.
 - **Hyprland commands** go through `toren/HyprDispatch.qml`, which writes Hyprland 0.57's Lua
   dispatchers.

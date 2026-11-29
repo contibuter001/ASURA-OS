@@ -93,7 +93,7 @@ func resetDesktopConfig(root string, paths overlay.Paths) int {
 
 	// Managed desktop targets relative to home
 	targets := []string{
-		filepath.Join(".config", "illogical-impulse"),
+		filepath.Join(".config", "toren", "desktop"),
 		filepath.Join(".config", "toren", "hyprland"),
 		filepath.Join(".config", "toren", "user_edits"),
 		filepath.Join(".local", "state", "toren"),
@@ -118,7 +118,7 @@ func resetDesktopConfig(root string, paths overlay.Paths) int {
 	}
 
 	// Clean out old user desktop settings and state
-	_ = os.RemoveAll(filepath.Join(home, ".config", "illogical-impulse"))
+	_ = os.RemoveAll(filepath.Join(home, ".config", "toren", "desktop"))
 	_ = os.RemoveAll(filepath.Join(home, ".config", "toren", "hyprland"))
 	_ = os.RemoveAll(filepath.Join(home, ".config", "toren", "user_edits"))
 	_ = os.RemoveAll(filepath.Join(home, ".local", "state", "quickshell"))

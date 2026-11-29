@@ -5,7 +5,7 @@ import qs as Root
 // The vendored components' settings, read from Toren's settings store.
 //
 // This is an overlay. Upstream's version of this file reads a JSON file of its
-// own — it creates `~/.config/illogical-impulse/config.json` on first use and
+// own — it creates `~/.config/toren/desktop/config.json` on first use and
 // writes back into it whenever a component changes an option. Toren already
 // has a settings store, GSettings, and exactly one writer, `toren config
 // set`. Two stores would mean two answers to "what is the bar's height", and

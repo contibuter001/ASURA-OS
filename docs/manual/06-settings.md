@@ -5,7 +5,7 @@
   screen, screenshots, search, battery and notifications, on the Desktop
   page) and the system (displays, connections, input, keybinds, graphics and
   power, windows, updates).
-- **Your desktop settings file** is `~/.config/illogical-impulse/config.json`;
+- **Your desktop settings file** is `~/.config/toren/desktop/config.json`;
   Settings writes it, and the desktop reloads it when it changes.
 - **Hyprland** (gaps, borders, window rules, monitors, keyboard layout): put
   your changes in `~/.config/toren/hyprland/user.conf`; it is read after

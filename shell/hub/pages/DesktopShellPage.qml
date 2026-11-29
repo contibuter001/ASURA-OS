@@ -8,7 +8,7 @@ import "../schema/DesktopShellPage.js" as DesktopShellSchema
 
 // Desktop: the default desktop's own settings (bar, dock, colours, clock,
 // notifications, lock screen, battery, night light), read from and written to
-// the file that desktop reads, ~/.config/illogical-impulse/config.json. The
+// the file that desktop reads, ~/.config/toren/desktop/config.json. The
 // desktop watches that file and applies a change at once, so an edit here is
 // written straight away rather than held for the action bar.
 //
@@ -26,7 +26,7 @@ Item {
     function focusKey(k) { sp.focusKey(k) }
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
-    readonly property string path: pg.configHome + "/illogical-impulse/config.json"
+    readonly property string path: pg.configHome + "/toren/desktop/config.json"
 
     // Rounded app corners: kept outside config.json, in the file the GTK
     // stylesheets import (~/.config/gtk-N.0/toren-corners.css). It imports

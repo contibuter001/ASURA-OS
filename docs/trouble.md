@@ -60,7 +60,7 @@ toren reset --desktop
 
 - Creates a dated backup under `~/.local/state/toren/backups/desktop-YYYYMMDD-HHMMSS/`.
 - Backs up and resets:
-  - `~/.config/illogical-impulse/config.json` (desktop shell settings)
+  - `~/.config/toren/desktop/config.json` (desktop shell settings)
   - `~/.config/toren/hyprland/` (user Hyprland overrides and custom binds)
   - `~/.config/toren/user_edits/` (materialized overlay overrides)
   - `~/.local/state/toren/` (shell state and dynamic caches)
