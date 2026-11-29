@@ -147,6 +147,19 @@ jobs:
       - name: session/greeter_test.sh
         run: sh session/greeter_test.sh
 
+  hyprland-config:
+    name: Session — Hyprland accepts hyprland.lua
+    # The Hyprland machines install comes from the stack repository
+    # (Toren-Linux/void-packages); packaging/xbps/check-hyprland.sh.
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Parse the configuration with the published Hyprland (Void container)
+        run: |
+          docker run --rm -v "$PWD":/workspace -w /workspace -e GITHUB_ACTIONS \
+            ghcr.io/void-linux/void-glibc-full:latest sh packaging/xbps/check-hyprland.sh
+
   # ==========================================================================
   # PART 5: Shell QML tests
   # ==========================================================================
@@ -434,6 +447,7 @@ jobs:
         go-version-check,
         cli-smoke,
         session-tests,
+        hyprland-config,
         shell-tests,
         desktop-load,
         release-scripts,

@@ -956,12 +956,13 @@ than assumed:
 | `hyprland 0.53.3`, the configuration's target | Pre-Lua. hyprlang `bind =` syntax, and `hyprctl dispatch focuswindow address:0x…` is used bare. From 0.55 a Lua config wraps dispatch in `hl.dispatch({window=…})`, which is a different argument and a quoting rule |
 | `focusHistoryID` is a rank, not a timestamp   | Snapshot the list once on open. Focusing a window mutates the id immediately, so re-querying per keypress makes this press change what the next press means                                                          |
 
-> **What the ISO ships today is older.** Void's own repository has no Hyprland package.
-> `installation/build-iso-void.sh` installs prebuilt **Hyprland 0.49.0** and its libraries
-> (`HYPR_PKGS`) from the third-party `Makrennel/hyprland-void` repository, checksum-pinned in
-> `installation/binary-checksums.txt`, as a fallback. Hyprland 0.57.2 and its stack are
-> built in the Toren package repository (`packaging/xbps/build-stack.sh`), and the session
-> picks the Lua or the legacy configuration by the installed version.
+> **Where Hyprland comes from.** Void's own repository has no Hyprland package.
+> Toren builds the stack (Hyprland 0.57 and its libraries) on the `Toren` branch of
+> `Toren-Linux/void-packages` and publishes it as a second signed repository,
+> `https://toren-linux.github.io/void-packages/current`, after checking the new Hyprland
+> parses Toren's `hyprland.lua`. The ISO installs it from there
+> (`installation/build-iso-void.sh`), and machines update it with everything else
+> (`docs/package-repo.md`).
 
 `focusHistoryID` is also inverted relative to intuition, and this is the single
 easiest thing to get wrong in the whole feature. Hyprland's history vector is

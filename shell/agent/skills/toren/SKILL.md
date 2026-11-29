@@ -17,6 +17,9 @@ Toren Linux is Void Linux x86_64 (glibc) with **runit** (not systemd), the
 **Hyprland** compositor, and a **Quickshell** desktop. Packages come from
 **XBPS** (`xbps-install`, `xbps-query`); there is no apt, no pacman, no
 systemctl (see the `systemd-bridge` skill for the runit equivalents).
+Hyprland and its libraries are not in Void: they come from Toren's stack
+repository (`toren-linux.github.io/void-packages`), listed with Toren's own
+in `/etc/xbps.d/toren.conf`; `xbps-query -R hyprland` shows which one.
 
 ## Which desktop is running
 

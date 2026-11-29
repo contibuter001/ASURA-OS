@@ -1,7 +1,9 @@
 name: xbps-repo
 
-# ASURA's XBPS repository: the `toren` package (everything apply-repo.sh
-# installs) and its index.
+# Toren's XBPS repository: the `toren` package (everything apply-repo.sh
+# installs) and its index. The Hyprland stack it depends on is a second
+# repository, built and published by Toren-Linux/void-packages
+# (STACK_URL below); machines list both (system/xbps.d/toren.conf).
 #
 # - Every pull request and push builds the package and installs it in a clean
 #   Void container, so a change that breaks the package fails here.
@@ -21,6 +23,7 @@ on:
     paths:
       - "packaging/xbps/**"
       - "installation/apply-repo.sh"
+      - "system/xbps.d/**"
       - ".github/workflows/xbps-repo.yml"
   # Called by ci.yml as its last stage, after every required job passed on a
   # dev-unstable push.
@@ -30,6 +33,9 @@ on:
 permissions:
   contents: read
 
+env:
+  STACK_URL: https://toren-linux.github.io/void-packages/current
+
 concurrency:
   group: xbps-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -37,7 +43,8 @@ concurrency:
 jobs:
   build:
     name: XBPS — build and install the package
-    # The Hyprland stack compiles from source here.
+    # Long only when the stack repository is not published yet and the install
+    # test has to build the stack itself.
     timeout-minutes: 150
     runs-on: ubuntu-24.04
     env:
@@ -81,20 +88,48 @@ jobs:
             ghcr.io/void-linux/void-glibc-full:latest sh -euc '
               xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null && xbps-install -y bash sudo curl git >/dev/null
               git config --global --add safe.directory /workspace
-              sh packaging/xbps/build-stack.sh build/repo/current
               sh packaging/xbps/build-repo.sh build/repo/current build/stage' 2>&1 | tee build/container.log
           rm -f build/signing-key.pem
           sudo chown -R "$(id -u):$(id -g)" build
 
+      # The package needs Hyprland 0.57, which only the stack repository has.
+      # Until that repository is published, the stack is built here for this
+      # test only (build/stack); it is never published from here.
+      - name: Find the stack repository
+        id: stack
+        run: |
+          if curl -fsI "$STACK_URL/x86_64-repodata" >/dev/null; then
+            echo "repo=$STACK_URL" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Stack repository not published::$STACK_URL cannot be reached; building the stack for the install test"
+            echo "repo=/stack" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the stack for the install test (only while it is not published)
+        if: steps.stack.outputs.repo == '/stack'
+        run: |
+          set -o pipefail
+          docker run --rm --privileged -v "$PWD":/workspace -w /workspace -e GITHUB_ACTIONS \
+            ghcr.io/void-linux/void-glibc-full:latest sh -euc '
+              xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null && xbps-install -y bash sudo curl git >/dev/null
+              sh packaging/xbps/build-stack.sh build/stack' 2>&1 | tee build/container.log
+          sudo chown -R "$(id -u):$(id -g)" build
+
       - name: Install the package in a clean Void container
+        env:
+          STACK_REPO: ${{ steps.stack.outputs.repo }}
         run: |
           set -o pipefail   # docker's exit status, not tee's
-          docker run --rm -v "$PWD/build/repo/current":/repo:ro \
+          mkdir -p build/stack
+          docker run --rm -v "$PWD/build/repo/current":/repo:ro -v "$PWD/build/stack":/stack:ro -e STACK_REPO \
             ghcr.io/void-linux/void-glibc-full:latest sh -euc '
               xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null
-              printf "y\n" | xbps-install -Sy \
+              # Both repositories, as /etc/xbps.d/toren.conf lists them.
+              printf "y\ny\n" | xbps-install -Sy \
                 --repository=/repo \
+                --repository="$STACK_REPO" \
                 toren
+              Hyprland --version | head -n1
               xbps-query toren | sed -n "s/^pkgver: //p"
               test -x /usr/bin/toren
               test -f /usr/share/toren/shell-desktop/shell.qml
