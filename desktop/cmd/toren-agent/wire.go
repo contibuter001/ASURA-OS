@@ -25,10 +25,10 @@ type AgentInfo struct {
 
 // AgentDef defines how to resolve an agent's paths and detect its presence.
 type AgentDef struct {
-	ID           string
-	Name         string
-	Binaries     []string
-	SkillsRoot   func() string // parent dir that contains the per-skill subdirs
+	ID         string
+	Name       string
+	Binaries   []string
+	SkillsRoot func() string // parent dir that contains the per-skill subdirs
 }
 
 func getHome() string {

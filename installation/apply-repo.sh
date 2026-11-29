@@ -210,6 +210,23 @@ if [ "$BUILD" -eq 1 ]; then
 				./cmd/toren-shell ./cmd/toren-wallpaper ./cmd/apm ./cmd/toren-store ./cmd/toren-agent
 			go build -o "$out/toren-vm-mon" ./cmd/toren-vm/mon
 			go build -o "$out/toren-vm-ssh" ./cmd/toren-vm/remote
+			# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as
+			# in the ISO build: $TOREN_PROWL_SRC, a checkout beside this one, or a
+			# fresh clone. Offline with none of them, it is left as it is.
+			prowl="${TOREN_PROWL_SRC:-}"
+			if [ -z "$prowl" ]; then
+				for cand in "$REPO/../Toren-prowl" "$REPO/../toren-prowl" "$REPO/../prowl"; do
+					[ -d "$cand/cmd/toren-prowl" ] && { prowl=$cand; break; }
+				done
+			fi
+			if [ -z "$prowl" ] && git clone -q --depth 1 https://github.com/Toren-Linux/Toren-prowl.git "$out/.prowl-src" 2>/dev/null; then
+				prowl="$out/.prowl-src"
+			fi
+			if [ -n "$prowl" ] && [ -d "$prowl/cmd/toren-prowl" ]; then
+				(cd "$prowl" && go build -trimpath -o "$out/toren-prowl" ./cmd/toren-prowl) ||
+					echo "apply-repo: toren-prowl did not build; keeping the installed one" >&2
+			fi
+			rm -rf "$out/.prowl-src"
 		) && for b in "$out"/*; do
 			# Replace by rename: a running daemon keeps its old binary until it restarts.
 			install -m 0755 "$b" "$ROOT/usr/bin/.$(basename "$b").new"
