@@ -135,6 +135,7 @@ Rectangle {
         { name: "KEYS & APPS", items: [
             { key: "keybinds", name: "Keybinds" }, { key: "appoverrides", name: "App Overrides", adv: true },
             { key: "windowrules", name: "Window Rules", adv: true } ] },
+        { name: "AI", items: [ { key: "ai", name: "AI & agents" } ] },
         { name: "SYSTEM", items: [
             { key: "performance", name: "Performance" }, { key: "session", name: "Session" },
             { key: "recording", name: "Recording", needs: { shell: "toren" } }, { key: "fastfetch", name: "Fastfetch", adv: true } ] },
@@ -154,7 +155,7 @@ Rectangle {
         "widgets": "", "lockscreen": "",
         "addons": "", "windowrules": "", "appoverrides": "",
         "session": "", "performance": "",
-        "updates": "", "about": "", "global": "", "windowmanager": "", "desktop-shell": ""
+        "updates": "", "about": "", "ai": "", "global": "", "windowmanager": "", "desktop-shell": ""
     })
 
     // Extra search vocabulary per section: the words a user actually types that
@@ -184,7 +185,8 @@ Rectangle {
         "session": "session login startup autostart launch run command boot environment variable env var export",
         "performance": "performance battery power saving save lowpower potato lag cpu gpu ram memory idle freeze reduce motion fps",
         "updates": "update upgrade version channel commit behind check origin",
-        "about": "about toren os linux version hardware specs distribution system license thanks contributor"
+        "about": "about toren os linux version hardware specs distribution system license thanks contributor",
+        "ai": "ai agent agents coding claude codex opencode gemini cursor zed windsurf pi skills prowl search api key keys token machine map llm"
     })
 
     // ── global search ────────────────────────────────────────────────────
@@ -416,7 +418,7 @@ Rectangle {
     readonly property var framedSet: ({
         "bar-studio": true, "desktop": true, "input": true, "global": true, "windowmanager": true,
         "windowrules": true, "appoverrides": true,
-        "session": true
+        "session": true, "ai": true
     })
     // A section drives the compositor when any of its rows targets the neutral
     // window-manager store (src desktop.json), derived from the schema so it
@@ -504,7 +506,7 @@ Rectangle {
         return (prov && prov.length) ? base.concat(prov) : base;
     }
     function pageFile(s) {
-        var map = { "desktop-shell": "DesktopShellPage", "profile": "ProfilePage", "bar-studio": "BarStudioPage", "desktop": "DesktopPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "recording": "RecordingPage", "performance": "PerformancePage", "launcher": "LauncherPage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "widgets": "WidgetsPage", "about": "AboutPage" };
+        var map = { "desktop-shell": "DesktopShellPage", "profile": "ProfilePage", "bar-studio": "BarStudioPage", "desktop": "DesktopPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "recording": "RecordingPage", "performance": "PerformancePage", "launcher": "LauncherPage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "widgets": "WidgetsPage", "about": "AboutPage", "ai": "AiPage" };
         map.global = "GlobalPage";
         map.windowmanager = "WindowManagerPage";
         return map[s] ? Qt.resolvedUrl("pages/" + map[s] + ".qml") : "";
@@ -1116,11 +1118,11 @@ Rectangle {
         "windowmanager": "select_window", "keybinds": "keyboard",
         "appoverrides": "app_registration", "windowrules": "rule",
         "performance": "speed", "session": "power_settings_new", "recording": "videocam",
-        "fastfetch": "terminal", "import": "download", "addons": "extension", "about": "info"
+        "fastfetch": "terminal", "import": "download", "addons": "extension", "about": "info", "ai": "smart_toy"
     })
     readonly property var groupIcon: ({
         "DESKTOP": "desktop_windows", "OVERVIEW": "home", "DEVICES": "devices",
-        "LOOK": "palette", "COMPOSITOR": "select_window", "KEYS & APPS": "keyboard",
+        "LOOK": "palette", "COMPOSITOR": "select_window", "KEYS & APPS": "keyboard", "AI": "smart_toy",
         "SYSTEM": "settings", "EXTEND": "extension"
     })
     readonly property var tabIcon: ({
