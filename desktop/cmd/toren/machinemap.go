@@ -131,6 +131,7 @@ func (m machineMap) readme() string {
 		}
 	}
 	row("System", osRelease(m.file("etc/os-release")))
+	row("Channel", m.cmd("toren", "channel", "get"))
 	row("Toren commit", m.cmd("toren", "version", "--commit"))
 	row("Kernel", m.cmd("uname", "-r"))
 	shell := strings.Trim(m.cmd("gsettings", "get", "org.toren.shell", "desktop-shell"), "'")
@@ -216,6 +217,9 @@ func (m machineMap) hardware() string {
 		b.WriteString(bat)
 		b.WriteByte('\n')
 	}
+	if limit := m.file("etc/toren/charge-limit"); limit != "" {
+		fmt.Fprintf(&b, "**Configured charge limit:** %s%%\n\n", limit)
+	}
 	return b.String()
 }
 
@@ -257,6 +261,13 @@ func (m machineMap) software() string {
 		}
 		b.WriteString("\n")
 	}
+	if plugins := m.plugins(); len(plugins) > 0 {
+		b.WriteString("## Toren shell plugins\n\n")
+		for _, p := range plugins {
+			fmt.Fprintf(&b, "- %s\n", p)
+		}
+		b.WriteString("\n")
+	}
 	for _, s := range []struct{ title, dir string }{
 		{"System services (runit)", filepath.Join(m.sys, "var/service")},
 		{"Your session's services (runit)", filepath.Join(m.home, ".config/service")},
@@ -286,6 +297,39 @@ func (m machineMap) services(dir string) []string {
 			state = strings.SplitN(s, ":", 2)[0]
 		}
 		out = append(out, fmt.Sprintf("%s: %s", name, state))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// plugins lists installed Toren shell plugins by ID and version (never contents).
+func (m machineMap) plugins() []string {
+	dir := filepath.Join(m.home, ".local/share/toren/plugins")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		label := e.Name()
+		if raw, err := os.ReadFile(filepath.Join(dir, e.Name(), "manifest.json")); err == nil {
+			var mf struct {
+				ID      string `json:"id"`
+				Version string `json:"version"`
+			}
+			if json.Unmarshal(raw, &mf) == nil {
+				id := firstNonEmpty(mf.ID, e.Name())
+				if mf.Version != "" {
+					label = fmt.Sprintf("%s (%s)", id, mf.Version)
+				} else {
+					label = id
+				}
+			}
+		}
+		out = append(out, label)
 	}
 	sort.Strings(out)
 	return out

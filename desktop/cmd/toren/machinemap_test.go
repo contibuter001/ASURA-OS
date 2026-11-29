@@ -27,10 +27,13 @@ func TestMachineMapWritesTheFourFiles(t *testing.T) {
 	put(sys, "sys/class/power_supply/BAT1/capacity", "47\n")
 	put(sys, "sys/class/power_supply/BAT1/status", "Discharging\n")
 	put(sys, "sys/class/power_supply/BAT1/charge_control_end_threshold", "80\n")
+	put(sys, "etc/toren/charge-limit", "80\n")
+	put(home, ".local/share/toren/plugins/sysmon-glance/manifest.json", `{"id":"sysmon-glance","version":"1.2.0"}`)
 	put(home, ".config/toren/user_edits/hyprland/user.lua", "-- secret line\n")
 	put(home, ".config/toren/desktop/config.json", `{"apiKey":"SECRETVALUE"}`)
 
 	fake := runnertest.New().
+		Out("toren channel get", "unstable").
 		Out("uname -r", "6.18.4_1").
 		Out("gsettings get org.toren.shell desktop-shell", "'desktop'").
 		Out("hyprctl version -j", `{"version":"0.57.2"}`).
@@ -52,9 +55,9 @@ func TestMachineMapWritesTheFourFiles(t *testing.T) {
 		return string(b)
 	}
 	for name, wants := range map[string][]string{
-		"README.md":   {"Toren Linux", "6.18.4_1", "the default desktop", "| Hyprland | 0.57.2 |", "2026-11-29 10:00"},
-		"hardware.md": {"ASUSTeK COMPUTER INC. TUF Gaming F15", "i5-12500H (2 threads)", "15.4 GiB", "NVIDIA Corporation GA107M [GeForce RTX 3050]", "| eDP-1 | BOE 0x0A1C | 1920x1080 @ 144 Hz | 1 |", "BAT1: 47%, discharging, charge limit 80%"},
-		"software.md": {"Packages installed by hand (2)", "- btop-1.4_1", "- com.spotify.Client 1.2"},
+		"README.md":   {"Toren Linux", "| Channel | unstable |", "6.18.4_1", "the default desktop", "| Hyprland | 0.57.2 |", "2026-11-29 10:00"},
+		"hardware.md": {"ASUSTeK COMPUTER INC. TUF Gaming F15", "i5-12500H (2 threads)", "15.4 GiB", "NVIDIA Corporation GA107M [GeForce RTX 3050]", "| eDP-1 | BOE 0x0A1C | 1920x1080 @ 144 Hz | 1 |", "BAT1: 47%, discharging, charge limit 80%", "**Configured charge limit:** 80%"},
+		"software.md": {"Packages installed by hand (2)", "- btop-1.4_1", "- com.spotify.Client 1.2", "- sysmon-glance (1.2.0)"},
 		"changes.md":  {"- hyprland/user.lua", "`~/.config/toren/desktop/config.json`"},
 	} {
 		body := read(name)
