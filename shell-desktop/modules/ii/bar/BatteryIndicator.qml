@@ -8,7 +8,7 @@ import QtQuick.Layouts
 // end of the bar, in the style of the resources: a drawn battery whose fill is
 // the charge, and the percentage in a fixed-width monospace figure. Charging
 // shows a bolt and the accent colour; low and not charging turns the error
-// colour. Hovering shows end-4's battery popup.
+// colour. Hovering shows the battery popup.
 MouseArea {
     id: root
     readonly property bool isCharging: Battery.isCharging

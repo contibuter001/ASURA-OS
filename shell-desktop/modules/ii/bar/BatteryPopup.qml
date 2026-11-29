@@ -18,7 +18,7 @@ StyledPopup {
             id: headerRow
             Layout.fillWidth: true
             Layout.minimumWidth: 220
-            // Material Symbols names that exist: end-4's own battery levels
+            // Material Symbols names that exist: the original battery levels
             // (battery_android_0..6, _full), and bolt while charging. A name the
             // font lacks is drawn as its text, over the title.
             icon: Battery.isCharging ? "bolt" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100))

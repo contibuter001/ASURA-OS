@@ -100,14 +100,9 @@ Keybindings run `toren ipc call toren <function>`, answered by
 
 ## How Toren changes the desktop (for code changes, not user requests)
 
-`shell-desktop/` in the Toren repository is the upstream tree **byte for byte** at a
-pinned commit; `sh shell-desktop/toren/vendor.sh verify` checks it and CI runs
-it. A file Toren changes becomes an **overlay**: listed in `OVERLAYS` in
-`shell-desktop/toren/vendor.sh` and removed from `shell-desktop/toren/manifest.txt`.
-Editing a vendored file without that fails CI, and `toren update` then keeps
-every machine on the last commit that passed. Every change must also load:
-CI's `desktop-load` job loads the desktop with Quickshell and fails on any QML
-error.
+`shell-desktop/` in the Toren repository is Toren's own code: change a file directly. Every
+change must load: CI loads the desktop and the settings window with Quickshell and fails on
+any QML error.
 
 ## When the desktop will not load
 

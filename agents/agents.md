@@ -29,12 +29,10 @@ Before designing or changing anything, read [`docs/architecture.md`](../docs/arc
 It maps every layer to its owner and explains why Toren is built this way and not another way.
 Do not re-derive decisions that are already recorded there.
 
-The shell's **surfaces** are not all Toren's. A vendored tree of open-source Quickshell
-components lives under `shell/modules/` and `shell/services/`, kept byte-identical to a
-pinned upstream commit. Toren owns the engine, the design system, the settings binding and
-the three overlay files that carry both into the vendored components. The rules for that
-tree are in [the one rule](#the-one-rule), and the record is in
-[the architecture](../docs/architecture.md#vendored-upstream-components).
+Much of both desktops (`shell-desktop/`, and `shell/modules/` and `shell/services/`) is
+inherited GPL-3.0 code that Toren now maintains as its own: edit it directly, like any other
+Toren source. Read [the architecture](../docs/architecture.md#the-desktops-inherited-code)
+first, and keep the licence notice in `LICENSING.md` and the licence texts as they are.
 
 ## The one rule
 
@@ -47,31 +45,12 @@ The second rule: **never edit a shipped file in place.** Files laid into the sys
 package are replaced on update. A change to one belongs in an override, in the store the
 owning tool reads, or in the tool itself.
 
-The third rule: **a vendored third-party file is a shipped file.** The vendored tree under
-`shell/modules/` and `shell/services/` is kept byte-identical to the upstream commit it is
-pinned to, and the second rule applies to it with exactly the same force. A vendored file
-is not ASURA's to edit: a hand edit is destroyed by the next sync, cannot be re-vendored
-from upstream, and makes the manifest — which records a hash for every vendored file — lie
-about what changed.
-
-Every change to a vendored component goes in one of three places, and there is no fourth:
-
-- a **configuration value** — a setting the component reads;
-- an **overlay file** — an ASURA-owned file at the path the component expects, which is how
-  the monochrome palette and the GSettings-backed configuration reach it;
-- a **patch** in `shell/vendor/patches/` — the path the vendoring script names for them.
-  There is no patch there today, because no change has needed one yet.
-
-`sh shell/vendor/vendor.sh verify` is the check, and it is not advisory: it compares every
-vendored file against the hash the manifest records, and a file edited by hand fails it.
-
 ## Ownership model
 
 | Path | Owner | A change goes |
 |---|---|---|
 | `/usr/share/asura/` | the package | an override or a new package version |
 | `/etc/asura/` | the package | an override |
-| `/usr/share/asura/shell/modules/`, `/usr/share/asura/shell/services/` | upstream, at the pinned commit | a configuration value, an overlay, or a patch — never a hand edit |
 | `~/.config/asura/` | the user, materialized by `asura` | `asurad` / `asura-hub` |
 | `~/.config/asura/user_edits/` | the user overlay | wins at the mirrored path |
 | `~/.local/share/asura/plugins/` | the plugin | the plugin's own manifest |
@@ -139,11 +118,8 @@ These are the traps. The linter will not catch them.
 
 ## Definition of Done
 
-- [ ] Lints pass (if configured) — over **ASURA's own sources**. The vendored tree is
-      exempt by declaration in `shell/vendor/manifest.yaml`: a vendored file is upstream's,
-      and upstream's style is not ASURA's to fail a lint over. Every file ASURA has
-      changed in the vendored tree — an overlay, or a patched file — is ASURA's own code
-      and is lint-clean, and the manifest is where that exemption is declared.
+- [ ] Lints pass (if configured). The inherited folders keep their own conventions, so
+      the shell checks skip them (`desktop/internal/shell/inherited.go`).
 - [ ] Tests pass (if present)
 - [ ] Change maps back to a goal in [`docs/roadmap.md`](../docs/roadmap.md)
 - [ ] Any new rule or style pattern discovered this session was recorded in this file
@@ -177,10 +153,6 @@ sh installation/toren-installer_test.sh
 gofmt -l desktop/
 (cd desktop/ && go vet ./...)
 
-# The vendored tree — every vendored file byte-identical to its pinned
-# upstream commit. A file edited by hand fails this and nothing else would.
-sh shell/vendor/vendor.sh verify
-
 # Every licence file must match the root LICENSE
 for f in $(find . -name LICENSE -not -path './.git/*'); do cmp -s LICENSE "$f" || echo "MISMATCH: $f"; done
 ```
@@ -201,7 +173,7 @@ rules.
 
 ## Rules
 
-- [2026-11-17] The desktop (`shell-desktop/`) is the default shell. It is vendored byte for byte; change it only through an overlay listed in `shell-desktop/asura/vendor.sh`, and keep `sh shell-desktop/asura/vendor.sh verify` passing. Keyboard shortcuts do not change: a new or changed `asura ipc call asura ...` binding must be answered by `shell-desktop/asura/AsuraBridge.qml` as well as by Toren's shell.
+- [2026-11-29] The desktop (`shell-desktop/`) is the default shell, and it and the inherited parts of `shell/` are Toren's own code: edit them directly (no vendoring, no overlays). Keyboard shortcuts do not change: a new or changed `asura ipc call asura ...` binding must be answered by `shell-desktop/asura/AsuraBridge.qml` as well as by Toren's shell.
 - [2026-11-24] The user-facing name of the operating system is Toren Linux (or Toren). All user-visible branding across bootloader, Plymouth, os-release, motd, issue, Welcome tour, Fastfetch, settings headers, and installer must use Toren Linux (or Toren).
 - [2026-11-22] Neovim is the sole text/code editor in Toren Linux ($EDITOR, $VISUAL, mimeapps, launcher via ghostty -e nvim). Zed has been removed from the ISO. (Replaces the 2026-11-17 rule "Zed is the default graphical editor".)
 - [2026-10-29] The OS must not mention anything about Void Linux/Void OS; completely hide all upstream base branding across boot sequences, motd, issue, os-release, hostnames, and greetings.
@@ -225,10 +197,9 @@ Read [`docs/architecture.md`](../docs/architecture.md) for the layer map. Read
 [`system/hardware/README.md`](../system/hardware/README.md) before touching hardware
 detection or adding a machine profile.
 
-The tree under `shell/modules/` and `shell/services/` is upstream's, not ASURA's. Read
-[`docs/architecture.md`](../docs/architecture.md#vendored-upstream-components) before
-touching it, and run `sh shell/vendor/vendor.sh verify` afterwards: a hand edit does not
-fail a review, it fails that.
+The trees under `shell-desktop/`, `shell/modules/` and `shell/services/` are inherited code
+Toren maintains; read [`docs/architecture.md`](../docs/architecture.md#the-desktops-inherited-code)
+before changing them.
 
 ## When something breaks
 

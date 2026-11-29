@@ -71,9 +71,8 @@ across, so the "did not come across" line above no longer holds for them.
 | `system/helpers/tools/tests/`, `shell/reload-cover/reload_cover_test.sh`, `session/scripts/monitor_test.sh`                                                                                                                 | `tests/` (`calc-eval.sh`, `radio-engine.sh`, `game-mode.sh`, `stash-install.sh`, `reload-cover.sh`, `monitor-persist.sh`) | Hermetic script tests, rewritten where they assumed Arch. The other tests in those directories are Toren's own                                 |
 | `docs/plugins.md`                                                                                                                                                                                                           | `docs/plugins.md`                                                                                                         | The plugin author's guide                                                                                                                      |
 
-The vendored `shell/modules/common/`, `shell/modules/ii/` and `shell/services/` and the
-shapes kit are end-4's, not upstream. They are recorded in `shell/vendor/manifest.yaml`,
-`shell/vendor/notices.md` and `LICENSING.md`.
+`shell/modules/common/`, `shell/modules/ii/` and `shell/services/` and the shapes kit did not
+come from that project; `LICENSING.md` ("Code Toren inherited") records where they came from.
 
 ### What did not come across
 

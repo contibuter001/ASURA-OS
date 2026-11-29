@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <style-scheme id="custom-light" _name="Custom" version="1.0">
-  <author>end_4</author>
+  <author>Toren Linux</author>
   <_description>Catppuccin port but very random</_description>
 
   <style name="bracket-match"  background="{{ colors.secondary_container.default.hex }}" foreground="{{ colors.on_secondary_container.default.hex }}" bold="true"/>
