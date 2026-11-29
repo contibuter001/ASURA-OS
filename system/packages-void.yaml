@@ -44,6 +44,8 @@ essential:
     - btrfs-progs
     - e2fsprogs
     - dosfstools
+    - exfatprogs
+    - ntfs-3g
     - parted
     - cryptsetup
     - rsync
@@ -171,6 +173,7 @@ applications:
     - xarchiver
     - unzip
     - gvfs
+    - gvfs-mtp
     - tumbler
     - nano
     - xdg-user-dirs
