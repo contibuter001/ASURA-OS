@@ -892,6 +892,47 @@ print(" ".join(all_requested))
 PY
 )
 
+# Which stack packages the reachable repositories hold. Until the stack
+# repository is published, the older repository may lack some of them: an
+# optional one (dialogs, idle, lock, portal) is then left out with a warning,
+# so the image still builds; Hyprland itself must be there.
+HYPR_AVAILABLE=""
+for url in $HYPR_REPOS; do
+	idx="$BUILD_DIR/stack-repodata"
+	if curl -fsSL -o "$idx" "$url/$ARCH-repodata" 2>/dev/null; then
+		names=$(python3 - "$idx" <<'PY' || true
+import io, plistlib, subprocess, sys, tarfile
+raw = open(sys.argv[1], "rb").read()
+try:
+    raw = subprocess.run(["zstd", "-dc"], input=raw, capture_output=True, check=True).stdout
+except Exception:
+    pass  # not zstd (an older index), or no zstd: tarfile tries the rest
+with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as t:
+    index = plistlib.load(t.extractfile("index.plist"))
+print(" ".join(index))
+PY
+)
+		HYPR_AVAILABLE="$HYPR_AVAILABLE $names"
+	fi
+	rm -f "$idx"
+done
+if [ -n "$(echo "$HYPR_AVAILABLE" | tr -d ' ')" ]; then
+	case " $HYPR_AVAILABLE " in
+	*" hyprland "*) ;;
+	*)
+		echo "build-iso-void: ERROR: hyprland is not in$HYPR_REPOS" >&2
+		exit 1
+		;;
+	esac
+	for pkg in hyprland-guiutils xdg-desktop-portal-hyprland hypridle hyprlock; do
+		case " $HYPR_AVAILABLE " in *" $pkg "*) continue ;; esac
+		echo "build-iso-void: warning: $pkg is not in$HYPR_REPOS; the image is built without it" >&2
+		PACKAGES=$(echo " $PACKAGES " | sed "s/ $pkg / /; s/^ *//; s/ *$//")
+	done
+else
+	echo "build-iso-void: warning: could not read the stack repositories' index; requesting every stack package" >&2
+fi
+
 # Acquire void-mklive
 MKLIVE_DIR="$BUILD_DIR/void-mklive"
 if [ ! -d "$MKLIVE_DIR" ]; then
