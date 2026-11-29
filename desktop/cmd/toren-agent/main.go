@@ -11,8 +11,9 @@ Usage:
   toren-agent wire [agent]      Symlink the Toren skill suite into all or specified agent
   toren-agent unwire [agent]    Remove the Toren skill symlink from all or specified agent
   toren-agent status [--json]   Report detection in PATH and wiring status of local agents
+  toren-agent keys [--json]     Where AI API keys are set (file and line, never the value)
   toren-agent wire --installed  Wire every supported agent that is installed (run at login)
-  toren-agent ask QUESTION      Ask ASURA's assistant (opens OpenCode in a terminal)
+  toren-agent ask QUESTION      Ask Toren's assistant (opens OpenCode in a terminal)
   toren-agent chat MESSAGE      The same, for the shell's chat panel (JSON lines)
   toren-agent diagnose-crash    Hand an app crash dump to the default agent for diagnosis
 
@@ -66,6 +67,8 @@ func main() {
 			fmt.Fprintf(os.Stderr, "toren-agent status: %v\n", err)
 			os.Exit(1)
 		}
+	case "keys":
+		os.Exit(KeysMain(os.Args[2:], os.Stdout))
 	case "ask":
 		os.Exit(Ask(os.Args[2:], os.Stdout))
 	case "chat":

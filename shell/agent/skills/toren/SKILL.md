@@ -75,7 +75,13 @@ desktops have different files and settings.
 
 ## First look at a machine
 
+Start with the machine map, if the user has written it (Settings → AI & agents, or
+`toren map`): Markdown files in `~/.local/share/toren/machine/` describing this machine's
+hardware, installed software, services and the Toren files changed on it. Check the date
+in its `README.md`; run `toren map` to refresh it.
+
 ```sh
+cat ~/.local/share/toren/machine/README.md
 toren doctor --json          # every check, machine-readable
 toren version -v             # edition and the dev-unstable commit applied
 toren update --check         # is a newer Toren available?
