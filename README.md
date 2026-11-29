@@ -337,12 +337,10 @@ Toren is free software, but not under one licence, and not entirely free of prop
 disk. Both facts matter, so both are documented:
 
 - Toren's own code and Toren's own repository are **GPL-3.0** and entirely free.
-- The shell's **engine** is Quickshell, **LGPL-3.0-only**, shipped unmodified. The shell's
-  **surfaces** are a vendored open-source Quickshell configuration —
-  [`end-4/dots-hyprland`](https://github.com/end-4/dots-hyprland)'s "ii" config under
-  GPL-3.0 and [`end-4/rounded-polygon-qmljs`](https://github.com/end-4/rounded-polygon-qmljs)
-  under Apache-2.0 — kept byte-identical to their pinned commits and re-themed to Toren's
-  design language. The composed shell is GPL-3.0.
+- The shell's **engine** is Quickshell, **LGPL-3.0-only**, shipped unmodified. The desktop
+  on top is QML, much of it inherited GPL-3.0 code that Toren maintains as its own (and a
+  small Apache-2.0 widget kit); the composed desktop is GPL-3.0. `LICENSING.md` has the
+  notices.
 - Some laptop hardware needs proprietary firmware. Toren references the base layer's
   `linux-firmware-*` packages rather than redistributing firmware itself, and declares per
   machine what is needed.

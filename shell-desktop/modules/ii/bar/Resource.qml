@@ -3,10 +3,10 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): one resource readout,
+// Toren: One resource readout,
 // in the professional style of the ASURA bar: a short label ("CPU"), the
 // percentage in tabular figures, and a thin usage bar under them that turns
-// the error colour past the warning threshold. Same properties as end-4's
+// the error colour past the warning threshold. Same properties as the original
 // (iconName, percentage, warningThreshold, shown), so the vertical bar keeps
 // working; `label` names the readout, falling back to iconName.
 Item {

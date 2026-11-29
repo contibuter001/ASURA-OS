@@ -158,8 +158,6 @@ jobs:
       - uses: actions/checkout@v5
       - name: shell/shell_test.sh
         run: sh shell/shell_test.sh
-      - name: Desktop is byte-identical to its pin (shell-desktop)
-        run: sh shell-desktop/toren/vendor.sh verify
       - uses: actions/setup-go@v6
         with:
           go-version-file: desktop/go.mod

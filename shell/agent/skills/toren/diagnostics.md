@@ -24,8 +24,8 @@ sv status ~/.config/service/quickshell
   it is on dev-unstable, and `toren rollback` returns to the previous one.
 - After a fix, clear the crash guard and restart:
   `rm -f ~/.local/state/toren/desktop-quick-exits; sv restart ~/.config/service/quickshell`.
-- A setting that "does nothing": check `~/.config/illogical-impulse/config.json`
-  is valid JSON (`jq . ~/.config/illogical-impulse/config.json`); the desktop ignores
+- A setting that "does nothing": check `~/.config/toren/desktop/config.json`
+  is valid JSON (`jq . ~/.config/toren/desktop/config.json`); the desktop ignores
   a file it cannot parse.
 - Apps that will not open from the dock or launcher: run the app's command in
   a terminal to see its error. The dock starts apps from the desktop process,

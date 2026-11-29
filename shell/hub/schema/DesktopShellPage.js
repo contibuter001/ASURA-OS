@@ -1,6 +1,6 @@
 .pragma library
 
-// The default desktop's settings (~/.config/illogical-impulse/config.json),
+// The default desktop's settings (~/.config/toren/desktop/config.json),
 // as the Hub shows them. `key` is the dotted path in that file, `def` the
 // desktop's own default (modules/common/Config.qml), and `map`, where
 // present, turns a shown choice into the value the file stores.

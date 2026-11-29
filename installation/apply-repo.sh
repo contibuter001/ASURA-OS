@@ -77,8 +77,6 @@ put_bin() {
 log "desktop shells, Hyprland, apps"
 put_mirror shell /usr/share/toren/shell
 put_mirror shell-desktop /usr/share/toren/shell-desktop
-rm -f "$ROOT/usr/share/toren/shell-desktop/toren/vendor.sh" \
-	"$ROOT/usr/share/toren/shell-desktop/toren/manifest.txt"
 put session/hyprland /usr/share/toren/hyprland
 put session/safe-mode /usr/share/toren/safe-mode
 put apps /usr/share/toren/apps

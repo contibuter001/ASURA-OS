@@ -1,5 +1,5 @@
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the bar's groups with a
-// small fixed radius instead of end-4's rounding.small.
+// Toren: The bar's groups with a
+// small fixed radius instead of the original rounding.small.
 import qs.modules.common
 import QtQuick
 import QtQuick.Layouts

@@ -8,7 +8,7 @@ CONFIG_DIR="$XDG_CONFIG_HOME/quickshell/$QUICKSHELL_CONFIG_NAME"
 CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
+SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/toren/desktop/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
 
@@ -273,7 +273,7 @@ switch() {
     if command -v matugen >/dev/null 2>&1; then
         matugen "${matugen_args[@]}"
     fi
-    local venv_path="$(eval echo "${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-}")"
+    local venv_path="$(eval echo "${TOREN_DESKTOP_VENV:-}")"
     if [ -n "$venv_path" ] && [ -f "$venv_path/bin/activate" ]; then
         source "$venv_path/bin/activate"
         python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
@@ -309,7 +309,7 @@ main() {
 
     detect_scheme_type_from_image() {
         local img="$1"
-        source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate" 2>/dev/null || true
+        source "$(eval echo $TOREN_DESKTOP_VENV)/bin/activate" 2>/dev/null || true
         "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
         deactivate 2>/dev/null || true
     }

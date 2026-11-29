@@ -25,7 +25,7 @@ ShellRoot {
 
     // ASURA: answers `toren ipc call toren ...`, the calls ASURA's keybindings
     // make, by driving this desktop's surfaces. The only change from upstream's
-    // shell.qml (shell-desktop/toren/vendor.sh lists this file as an overlay).
+    // shell.qml.
     TorenBridge {}
 
     Component.onCompleted: {
@@ -55,7 +55,7 @@ ShellRoot {
     
     PanelFamilyLoader {
         identifier: "ii"
-        component: IllogicalImpulseFamily {}
+        component: DesktopFamily {}
     }
 
     PanelFamilyLoader {

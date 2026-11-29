@@ -1,5 +1,5 @@
 pragma Singleton
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the bar always stays in
+// Toren: The bar always stays in
 // the focus grab, so opening a sidebar from it does not close it again.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -64,7 +64,7 @@ Singleton {
 
     // ASURA: the grab is armed a moment after something opens, once its
     // window is on screen. Armed in the same instant the window was made
-    // visible, Hyprland 0.49 can clear the grab at once, and end-4 then closed
+    // visible, Hyprland 0.49 can clear the grab at once, and the original then closed
     // the panel it had just opened (the sidebars, the wallpaper picker). A
     // grab that is still cleared within its first moments is re-armed rather
     // than taken as a click outside. Every clear is logged with its timing.

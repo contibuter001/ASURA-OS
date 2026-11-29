@@ -33,7 +33,7 @@ Singleton {
         return acc;
     }, []).sort()
 
-    // Load user action scripts from ~/.config/illogical-impulse/actions/
+    // Load user action scripts from ~/.config/toren/desktop/actions/
     // Uses FolderListModel to auto-reload when scripts are added/removed
     property var userActionScripts: {
         const actions = [];

@@ -76,7 +76,7 @@ Item {
             // sidebar), not scrolling on the bar's corners.
             Config.options.sidebar.quickSliders.enable = true;
             // The left sidebar (AI chat, anime) is not part of ASURA
-            // (panelFamilies/IllogicalImpulseFamily.qml); its features are off.
+            // (panelFamilies/DesktopFamily.qml); its features are off.
             Config.options.policies.ai = 0;
             Config.options.policies.weeb = 0;
             Config.options.dock.enable = true;

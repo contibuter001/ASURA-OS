@@ -17,7 +17,7 @@ Use these workflows when the user asks in natural language to create a new deskt
 ## 2. Creating a New Theme
 
 1. Define a theme JSON (colors, surface tokens, accent, font/radius overrides, optional wallpaper path) or generate palette tokens.
-2. Apply and register via `toren` / `toren-hubd` / `toren-store` (`~/.config/toren/themes/` or `~/.config/illogical-impulse/config.json`).
+2. Apply and register via `toren` / `toren-hubd` / `toren-store` (`~/.config/toren/themes/` or `~/.config/toren/desktop/config.json`).
 
 ## 3. Creating a New Desktop App
 

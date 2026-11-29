@@ -9,12 +9,12 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the bar's layout.
+// Toren: The bar's layout.
 // Left: the workspaces, then media while a player has a track (no active
 // window title).
 // Centre: the clock and date, alone. Right, from the end: the battery, the
 // resources, the status indicators (they open the control menu),
-// the tray, weather. end-4's util buttons (screen snip, keyboard, brightness)
+// the tray, weather. The original util buttons (screen snip, keyboard, brightness)
 // are not on the bar. Only the buttons open the sidebars.
 Item { // Bar content region
     id: root

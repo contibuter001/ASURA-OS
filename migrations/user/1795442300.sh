@@ -1,5 +1,5 @@
 #!/bin/sh
-echo "Migrate stored desktop shell names and state from end4 to desktop"
+echo "Migrate stored desktop shell names and state to the current names"
 
 # 1. GSettings: org.toren.shell desktop-shell 'end4' -> 'desktop'
 if command -v gsettings >/dev/null 2>&1; then

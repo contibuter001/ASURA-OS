@@ -70,7 +70,5 @@ for f in shell-desktop/settings.qml shell-desktop/modules/settings; do
 	[ ! -e "$T/root/usr/share/toren/$f" ] || { echo "apply-repo_test: the removed $f is still installed" >&2; exit 1; }
 done
 [ -L "$T/root/usr/share/toren/shell-desktop/asura" ] || { echo "apply-repo_test: the ISO's asura symlink was removed" >&2; exit 1; }
-# The desktop build tooling stays out of the system.
-[ ! -e "$T/root/usr/share/toren/shell-desktop/toren/vendor.sh" ] || { echo "apply-repo_test: vendor.sh was installed" >&2; exit 1; }
 [ -x "$T/root/usr/bin/toren-session" ] || { echo "apply-repo_test: toren-session is not executable" >&2; exit 1; }
 echo "apply-repo_test: ok"

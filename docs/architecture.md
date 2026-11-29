@@ -20,7 +20,7 @@ Toren Linux is powered by a Void Linux x86_64 (glibc) base layer with runit serv
 | Filesystem & Storage              | Btrfs / ext4 with guided partitioning in installer                                                                                                                                                                                                                             | Robust root filesystem support with automated partitioning (`installation/toren-installer.sh`).                                                                                                                                                                                                                                                                                                                                                             |
 | Disk Encryption & /boot Layout    | LUKS2 (argon2id) with unencrypted /boot                                                                                                                                                                                                                                        | Standardized LUKS2 container unlocked during early boot via dracut crypt module. A dedicated unencrypted 1 GiB /boot partition prevents dual-passphrase prompts and allows GRUB to load kernel/initramfs without Argon2 limitations. Snapshot boot entries (`40_toren_snapshots`) boot the active kernel against the restored root snapshot. If a rollback is necessitated by a broken kernel update, the previous kernel package must be held or selected. |
 | Compositor                        | Hyprland                                                                                                                                                                                                                                                                       | Toren draws its own shell and does not need a stock one.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Desktop shell                     | Quickshell (QML) — bar, dock, launcher, popouts, widgets; the lock screen is `hyprlock` and the login screen an SDDM theme. The **engine** is built by Toren; the **surfaces** are vendored open-source Quickshell components, re-themed to Toren's monochrome design language | Compositor-agnostic, proven, and the design language already lives in QML/CSS. The surfaces are upstream's and the re-theme is Toren's. See [the shell](#the-shell) and [vendored upstream components](#vendored-upstream-components).                                                                                                                                                                                                                      |
+| Desktop shell                     | Quickshell (QML) — bar, dock, launcher, popouts, widgets; the lock screen is `hyprlock` and the login screen an SDDM theme. The **engine** is built by Toren; the **surfaces** are QML, much of it inherited code Toren maintains as its own | Compositor-agnostic, proven, and the design language already lives in QML/CSS. See [the shell](#the-shell) and [the desktops' inherited code](#the-desktops-inherited-code).                                                                                                                                                                                                                      |
 | Control plane & State             | Go — `toren`; `toren-sysd` (root daemon at `/run/toren/sysd.sock`); `toren-userd` (user session daemon); `toren-shell`; `toren-hubd`; `toren-wallpaper`; `apm`                                                                                                                 | Static binaries, cross-compiles cleanly, fast startup, with strong typing and no CGo dependencies.                                                                                                                                                                                                                                                                                                                                                          |
 | GPU & Power                       | `toren gpu` + `prime-run` offload; `toren power` for CPU governor and NVIDIA RTX 3050 D3cold power management                                                                                                                                                                  | Low power drain on Intel Iris Xe graphics while unlocking high performance discrete NVIDIA GPU on demand.                                                                                                                                                                                                                                                                                                                                                   |
 | Terminal                          | Ghostty (shipped default, configured by Toren), with support for kitty, alacritty, wezterm, foot, konsole, gnome-terminal, and other terminals                                                                                                                                                               | GPU-accelerated and client-side rendered by default, while `toren-app` and `Settings > Default Apps` honor any terminal the user prefers.                                                                                                                                                                                                                                                                                                                     |
@@ -174,7 +174,7 @@ Toren's layers, from bottom up.
 | Base system                   | Void packages                                                                                           | Unmodified; Toren adds only what it needs                                                                                                                                                                                                                                                                                       |
 | Desktop services              | Toren + non-GNOME system services                                                                       | power-profiles-daemon, pipewire, wireplumber, iwd                                                                                                                                                                                                                                                                               |
 | Display                       | Hyprland                                                                                                | Behind a `toren wm` seam so it can be swapped                                                                                                                                                                                                                                                                                   |
-| Shell surfaces                | Quickshell, over a ported shell tree and a vendored upstream component                                  | Bar, dock, launcher, popouts, widgets, notifications, global shortcuts. The ported components are from the prior project ([`NOTICE.md`](../NOTICE.md)); the vendored ones are upstream's, at a pinned commit; the theme and the settings binding are Toren's. See [vendored upstream components](#vendored-upstream-components) |
+| Shell surfaces                | Quickshell, over a ported shell tree and inherited code                                                 | Bar, dock, launcher, popouts, widgets, notifications, global shortcuts. The ported components are from the prior project ([`NOTICE.md`](../NOTICE.md)); the inherited ones are Toren's to maintain. See [the desktops' inherited code](#the-desktops-inherited-code) |
 | Shell state & session daemons | `toren-userd` (`~/.config/service/toren-userd`), `toren-shell daemon` (`~/.config/service/toren-shell`) | The user session daemons. `toren-userd` acts as the unprivileged state authority, watching `shell.json` to synchronize GTK/Qt/GSettings/Hyprland themes and bridging calls to root; `toren-shell` provides streaming shell telemetry                                                                                            |
 | System daemon & root control  | `toren-sysd` (`/etc/sv/toren-sysd`, socket at `/run/toren/sysd.sock`)                                   | The privileged root daemon. One Unix socket, line-framed JSON: handles hardware profiles, power states, battery charging thresholds, backlight fallback, and XBPS package transactions without sudo                                                                                                                             |
 | Settings store                | GSettings / dconf, and `shell.json`                                                                     | One writer per setting (`toren config set`, `toren-userd`, `toren-shell`)                                                                                                                                                                                                                                                       |
@@ -443,10 +443,10 @@ so that the desktop has one UI toolkit and one design system rather than two.
 two different statements, and the licence depends on the difference, so they are kept apart
 here as well. The engine is Quickshell: the binary, built by Toren, shipped unmodified,
 **LGPL-3.0-only**. The surfaces are the QML — some of it Toren's own, a ported tree from
-the prior project (**GPL-3.0**, with the MIT portions [`NOTICE.md`](../NOTICE.md) records) and a vendored
-upstream component under **GPL-3.0**. The composed shell is GPL-3.0. See
-[vendored upstream components](#vendored-upstream-components) for the component, the pin and
-the three overlay files, and [`LICENSING.md`](../LICENSING.md) for the obligations.
+the prior project (**GPL-3.0**, with the MIT portions [`NOTICE.md`](../NOTICE.md) records) and
+inherited code under **GPL-3.0**. The composed shell is GPL-3.0. See
+[the desktops' inherited code](#the-desktops-inherited-code), and
+[`LICENSING.md`](../LICENSING.md) for the obligations.
 
 That makes this the recorded exception to the base-layer boundary, and it used to have a
 companion: the terminal, which Toren also used to build. The terminal is not built any more —
@@ -461,14 +461,10 @@ because Toren ships the binary unmodified and links nothing of its own into it. 
 exception sits against is the one in the manifest's header: never repackage what the base
 layer carries. Quickshell is not in the base layer, so building it is not a fork.
 
-**"There is no vendored blob" was true of the engine and false of the shell.** The sentence
-used to end with those words, and it was right about Quickshell and wrong about everything
-the shell draws. There is now a vendored tree of several hundred files under
-`shell/modules/` and `shell/services/`. It is GPL-3.0, it is declared, it is pinned, and it
-is byte-identical to its upstream commit — which is what makes it a dependency Toren has
-taken rather than a fork Toren has made. The two departures from the base-layer rule are
-now of different kinds and are recorded separately: one is a binary Toren compiles, the
-other is source Toren adopts.
+**"There is no vendored blob" was true of the engine and false of the shell.** Several
+hundred files under `shell/modules/` and `shell/services/` (and most of `shell-desktop/`)
+are inherited GPL-3.0 code. Toren maintains them as its own source; they are not a binary,
+so they do not change the base-layer rule, which is about what Toren compiles.
 
 **`toren-shell` is the daemon; the user-level runit supervisor starts it as `toren-shell
 daemon`.** Two things in this project were called `toren-shell`, and they were not the same
@@ -487,18 +483,11 @@ the thing that will still be there when the daemon is replaced. Its framing is t
 stream and the `call` of `desktop/cmd/toren-shell/CONTRACT.md`, over
 `$XDG_RUNTIME_DIR/toren-shell.sock`; [`shell-daemon.md`](shell-daemon.md) says how it runs.
 
-The test matrix question stays open — see [open questions](#open-questions) — and the
-re-vendoring cost has joined it. A shell Toren builds is a shell Toren has to rebuild when
-upstream moves: a new Quickshell release is a new build, a new package version and a new
-binary to put through every kernel and every Hyprland in the matrix. A vendored component is
-a different kind of debt. It is not rebuilt — it is _re-vendored_, which is one command,
-`sh shell/vendor/vendor.sh update ii <commit>`, followed by a sync and a verify. The cost is
-not the move; it is what the move can break. A new upstream commit can rename the properties
-the vendored components read, and the bridges — the palette bridge and the settings bridge
-— are exactly the parts that would notice, because a QML binding to a property that no
-longer exists is a runtime warning and not a load error. So a re-vendor is a _re-theme_
-event as much as a code event, and it has to be checked against the same matrix the engine is
-checked against. That is why the matrix question now covers two things rather than one.
+The test matrix question stays open — see [open questions](#open-questions). A shell Toren
+builds is a shell Toren has to rebuild when upstream moves: a new Quickshell release is a new
+build, a new package version and a new binary to put through every kernel and every
+Hyprland in the matrix. The QML on top is Toren's own code and moves only when Toren changes
+it.
 
 ### Terminal: Ghostty
 
@@ -592,228 +581,27 @@ Preinstalled Rust tooling, because they are near-universal wins:
 
 ---
 
-## Vendored upstream components
+## The desktops' inherited code
 
-Toren's shell draws some of its surfaces with a vendored open-source Quickshell
-configuration. The tree is checked in, held byte-identical to a pinned upstream commit, and
-re-themed by three overlay files that Toren owns. This section is the record: what is
-vendored, what is not, what may be changed, and who owns what.
+Much of `shell-desktop/` and of Toren's shell (`shell/modules/`, `shell/services/`) began as
+a fork of another Quickshell configuration. It is Toren's code now: changed here directly,
+reviewed and tested like the rest of the repository, and nothing is pulled from upstream.
+[`LICENSING.md`](../LICENSING.md#code-toren-inherited) carries the licence notice it needs.
 
-### What is vendored, and at which commit
+Points worth knowing before changing it:
 
-| Component                         | Upstream                                                                                                    | Licence      | Pinned commit                              | Vendored as                            |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------ | -------------------------------------- |
-| The "ii" Quickshell configuration | [`end-4/dots-hyprland`](https://github.com/end-4/dots-hyprland), the `dots/.config/quickshell/ii` directory | GPL-3.0-only | `2f2a376fdb2ad738bf55f693dd0b474b64bb0ab8` | `shell/modules/`, `shell/services/`    |
-| The rounded-polygon widget kit    | [`end-4/rounded-polygon-qmljs`](https://github.com/end-4/rounded-polygon-qmljs)                             | Apache-2.0   | `e31ec4cb4ebf6a46b267f5c42eabf6874916fa16` | `shell/modules/common/widgets/shapes/` |
-
-The second is upstream's own submodule, vendored as a component in its own right because
-`MaterialShape.qml` — one of the most used widgets in the kit — imports it.
-
-The manifest at `shell/vendor/manifest.yaml` is the record: per component, the upstream name,
-the URL, the path inside the upstream repository, the pinned commit, the licence, the licence
-file, the copyright line, and a hash for every file. `sh shell/vendor/vendor.sh verify`
-compares the tree against those hashes; a file edited by hand fails it, and nothing else
-would.
-
-### What is not vendored, and why
-
-The vendored tree is a **subset** of upstream's configuration, and the omissions are
-decisions rather than accidents.
-
-| Upstream                                                                                                         | Why it is not here                                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The shell root — upstream's `shell.qml`                                                                          | The shell root is Toren's. Toren's shell is a different shell that happens to draw some of the same surfaces, and upstream's root wires upstream's panels, upstream's services and upstream's state                                                                                         |
-| The settings window — upstream's `settings.qml`                                                                  | The settings surface is the Hub, and the Hub is Toren's                                                                                                                                                                                                                                     |
-| Upstream's `Config.qml` and `Appearance.qml`                                                                     | Replaced by Toren's own at the same paths. See [the theme boundary](#the-theme-boundary)                                                                                                                                                                                                    |
-| Upstream's `GlobalStates.qml`                                                                                    | Replaced by Toren's own at the same path, for the same reason and one more                                                                                                                                                                                                                  |
-| Upstream's assets, defaults, panel families, scripts, translations, welcome screen, kill dialog and reload popup | None of it is Toren's desktop. Upstream's icons and images are upstream's; Toren's are its own                                                                                                                                                                                              |
-| Upstream's compositor configuration, including its Hyprland Lua                                                  | Toren owns its own compositor configuration. The vendored tree is a Quickshell configuration and nothing else                                                                                                                                                                               |
-| Upstream's licence files in place, and its examples                                                              | The licence texts are kept under `shell/vendor/` and the examples are not shipped. A file named `LICENSE` inside the tree would be caught by this repository's own licence rule, which is about Toren's licence. See [licence hygiene](../LICENSING.md#the-rule-for-vendored-licence-files) |
-
-### What is vendored but not taken
-
-The tree carries more than Toren's shell uses, and the extra is upstream's rather than
-Toren's. The AI assistant, the booru image service, the weather service, the Google Cloud
-translation and vision services, and upstream's own lock surface with its PAM plumbing are all
-in the tree, byte-identical and listed in the manifest — and none of them is part of Toren's
-shell.
-
-They are there because removing them would be an edit to the vendored tree, and an edit to the
-vendored tree is exactly what the byte-identical rule forbids. What Toren does instead is not
-wire them up. The lock is the clearest case: Toren's lock is `hyprlock`, the shell decides
-_when_ to lock and never draws a lock surface, and upstream's lock components are vendored
-because they live upstream's directory and not because Toren wanted them.
-
-### The byte-identical rule
-
-Every file in the vendored tree is byte-identical to the file at the pinned upstream commit,
-and that is checked rather than asserted.
-
-The reason is the same rule that governs every other shipped file in this project, applied to
-files that are not Toren's: a shipped file is replaced on update, so a hand edit is destroyed
-by the next sync, cannot be re-vendored from upstream, and makes the manifest — a record of
-what changed — lie.
-
-### The three homes for a change
-
-| Home                                   | What it is                                            | When it is the answer                                                                                                                                                               |
-| -------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A **configuration value**              | A setting the component reads                         | The component reads the setting and the setting is what you want to change. Upstream's components read `Config.options.*` for exactly this, and Toren's bridge answers that shape   |
-| An **overlay file**                    | An Toren-owned file at the path the component expects | The component's _interface_ is the thing that has to change. The palette bridge, the settings bridge and the shell-state bridge are all overlays, because the file is the interface |
-| A **patch** in `shell/vendor/patches/` | A diff applied on top of the pinned tree              | The component's behaviour is wrong and no setting reaches it. There is no patch there today, because no change has needed one yet                                                   |
-
-### The theme boundary
-
-This is the part worth reading twice, because "strict monochrome" and "the vendored tree is
-byte-identical" look like a contradiction and are not.
-
-**Enforced by configuration.** Everything upstream's components read through `Appearance` is
-Toren's: the palette, the layer ramp, the rounding, the spacing, the motion curves. A
-component that asks for `Appearance.colors.colPrimary` gets Toren's monochrome ink; one that
-asks for `Appearance.rounding.normal` gets Toren's radius scale. The components name
-Material 3 property names, and those names are Toren's answers.
-
-The bridge is **complete**, and that is a decision rather than tidiness. Upstream's file
-names every colour it uses, so Toren's does too: a component that reads a name the bridge
-does not have gets `undefined`, and `undefined` assigned to a colour is a binding error in
-the journal — a failure, but a quiet one, on a surface nobody may be looking at. A complete
-set costs one line per name and cannot fail that way.
-
-The vendored files do carry hex literals — thirty-four of them — and twenty-seven are
-fallbacks written as `Appearance?.colors.colPrimary ?? "#65558F"`: the value to use when the
-palette is not there. The palette is always there, because Toren supplies it, so those
-literals are never the colour that is drawn. Toren's own overlay carries two more, and both
-are `#000000` — the shadow and the scrim, which are black on a monochrome desktop anyway.
-
-A handful name a colour outright, and that is the finding a strict monochrome rule has to
-record rather than paper over. `DashedBorder.qml` draws `#ffffff`, `RoundCorner.qml` draws
-`#000000`, `SineCookie.qml` draws `#605790`, `ShapeCanvas.qml` draws `#685496`, and
-`LightDarkPreferenceButton.qml` mixes three literals into a hue. Black and white are inside
-the rule. The two Material purples are not, and they are upstream's, in a tree Toren does
-not edit. That is a patch, or a bridge that overrides them, and until one of those happens
-there are two colours on a desktop that has no colours in it. It is recorded here rather
-than left to be found in a screenshot.
-
-**Enforced by overlay.** Two things could not be reached by configuration, and both are cases
-where the file _is_ the interface.
-
-1. _The palette itself._ Upstream's `Appearance.qml` derives its colours from a Material 3
-   scheme and from the wallpaper, through `ColorQuantizer`, `MaterialThemeLoader.qml` and
-   `AdaptedMaterialScheme.qml`, and it reads the wallpaper path out of the configuration.
-   Toren's design system says the wallpaper does not drive the drawing — the token set is
-   canonical, and the wallpaper palette is a record of what the wallpaper would have said.
-   That cannot be a setting, because the palette is the thing being set. It has to be a file.
-   Hence `shell/modules/common/Appearance.qml`: a monochrome token bridge that answers
-   upstream's property names with Toren's tokens.
-2. _The settings store._ Upstream's `Config.qml` is a JSON store — a `JsonAdapter` over a
-   file in the shell's own configuration directory, written by the shell itself. Toren's
-   settings live in GSettings and are written by one tool. That cannot be a setting either:
-   the store is the thing being replaced. Hence `shell/modules/common/Config.qml`: a
-   GSettings-backed bridge that exposes upstream's `options.*` shape.
-
-And a third overlay, which is not a theme question at all: `shell/GlobalStates.qml`.
-Upstream keeps its open-surface flags in a singleton at the shell root, and the vendored
-components read it — the bar asks whether the overview is open before it draws itself over
-it, the dock asks whether the screen is locked before it hides. Upstream's own file is not
-vendored for two reasons: it is upstream's shell root, and the shell root is Toren's; and it
-imports the whole service graph, which closes a cycle through the `modules/` directory — the
-services reach back into the modules, and the modules reach back into the root. So Toren
-supplies its own at the same path, carrying the same flags.
-
-The three overlays are therefore the entire re-theme and the entire re-bind.
-
-### The settings binding
-
-The chain is four links, and it has one writer.
-
-```
-org.toren.shell  →  the settings bridge  →  upstream's Config.options.*  →  the surface
-```
-
-- The **store** is `org.toren.shell`, with `org.toren.desktop` beside it.
-- The **bridge** is `shell/modules/common/Config.qml`: it answers upstream's `options.*`
-  shape from the store, so a vendored component asks for a setting the way upstream taught it
-  to and gets Toren's value.
-- The **surface** binds to the property and redraws. It never writes.
-- The **writer** is `toren config set`, which the Hub calls, and nothing else. A vendored
-  component binds; it does not write. `toren config set` validates the
-  value against the schema's type, range and enum before it is stored — because a value that
-  is well-formed GVariant and outside a declared range is accepted by GSettings, committed to
-  dconf, and then read by a surface that does something nobody asked for.
-
-One writer per setting is what stops a component written by somebody else from becoming a
-second writer in the middle of a desktop.
-
-The settings bridge is **deliberately partial**, and the partiality is the point. Upstream's
-file carries three hundred and seventy-nine options, most of them for surfaces Toren does
-not adopt — an assistant's model, an image viewer's tags, a cheatsheet's keybindings — and
-those are not missing by oversight: an option for a surface that does not exist is a setting
-nobody can act on. What the bridge carries is what a component would read to draw. When one
-of those surfaces is adopted, its options are added to the bridge and bound to the settings
-the desktop keeps.
-
-### The licence position
-
-The engine is LGPL-3.0-only and shipped unmodified. The surfaces are GPL-3.0, because the
-"ii" component is GPL-3.0-only and the composed shell is a modified work of it. The shapes kit
-is Apache-2.0 and is not modified at all. The obligations, the section-by-section map and the
-corresponding-source argument are in
-[`LICENSING.md`](../LICENSING.md#the-vendored-components); what matters architecturally is the
-consequence: **the corresponding source of the composed shell is this repository**, because the
-vendored tree is byte-identical and the overlays are in it. A fork would have made the
-corresponding source a diff. Keeping the tree pristine makes it a checkout.
-
-### Re-vendoring, and what it costs
-
-The procedure is one command and a check:
-
-```sh
-sh shell/vendor/vendor.sh update ii 2f2a376fdb2ad738bf55f693dd0b474b64bb0ab8
-sh shell/vendor/vendor.sh verify
-```
-
-`update` moves the pin and re-syncs; `verify` is the check that the tree is byte-identical to
-the new pin.
-
-The cost is not the move. A vendored tree is not a fork, so there is no merge to reconcile:
-the new commit's files land, and Toren's changes — the three overlays — land on top of them.
-The cost is that **the bridges are the contract, and nothing checks the contract.** The
-shell's own QML is checked against the schema and against the engine; the vendored QML is
-exempt from linting, because it is upstream's. So a commit that renames
-`Appearance.colors.colPrimary`, or renames a key in `Config.options`, breaks every component
-that reads it — silently, at run time, with a warning in the shell's log that nobody reads.
-
-Which is why a re-vendor is a re-theme event and not only a code event, and why it has to be
-checked against the same matrix as the engine: read the manifest's diff, read the two bridges
-against the new property names, and load the shell. The three overlays are the only three
-files a re-vendor can break, and they are the three files a re-vendor has to be reviewed
-against.
-
-### Who owns what, capability by capability
-
-| Capability                                                              | Owner                                            | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The notification server                                                 | **Toren**                                        | `org.freedesktop.Notifications` is a session-scoped bus name and no daemon in the image holds it, so the shell draws it and hosts the server                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The lock screen                                                         | **Toren** owns when; `hyprlock` does the locking | `hypridle`, run by the user-level runit service `~/.config/service/toren-idle` from the `org.toren.desktop` `idle-*` keys, decides _when_, and `toren-shell lock` is the one command every trigger runs; the locker owns the surface and the PAM conversation. `hyprlock` is a decision (mature, in the archive, a process of its own), not a platform limit: Quickshell here has `Quickshell.Services.Pam`                                                                                                                                                                                         |
-| The idle policy                                                         | **Toren**                                        | The timeouts live in `org.toren.desktop`, `toren config set` is their only writer, and `~/.config/service/toren-idle` hands them to hypridle                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The keybind catalogue                                                   | **Toren**                                        | `session/binds.json`, installed at `/usr/share/toren/session/binds.json`, checked in both directions against the compositor's configuration by `toren doctor`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| The Hub                                                                 | **Toren**                                        | The settings application: a ported Hub (`shell/hub/`) — a grouped navigation rail, a global search and a page per area of the desktop. The look pages change `shell.json` by asking the `toren-shell` daemon, the compositor and machine pages go through `toren-hubd`, and the **Toren** group draws what `toren config export` hands it (the pages, the keys, their types, their permitted values, their ranges and their current values) and writes only through `toren config set`, never through GSettings. Its chrome is the shell's own component kit, so both windows are one design system |
-| The wallpaper                                                           | **Toren**                                        | `toren-wallpaper` chooses it (the catalogue, the choice per output, playlists, the day/night schedule) and the shell's own surface draws what the daemon publishes. `org.toren.shell`'s `wallpaper-path` and `wallpaper-path-dark` only seed a fresh account's first wallpaper                                                                                                                                                                                                                                                                                                                      |
-| The palette, the settings binding, the shell's own state                | **Toren**                                        | The three overlays, at upstream's paths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| The bar, the dock, the launcher and the popover surfaces                | **upstream**                                     | The components, byte-identical to the pinned commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| The overview, the media controls, the on-screen display, the cheatsheet | **upstream**                                     | The components, byte-identical to the pinned commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| The vertical bar, the background, the rounded-polygon widget kit        | **upstream**                                     | The components, byte-identical to the pinned commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| The service graph — audio, network, bluetooth, battery, media, tray     | **upstream**                                     | The components, byte-identical to the pinned commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-
-A row says who owns the _capability_, not who draws the pixels. The rows that say _upstream_
-describe the vendored desktop tree, which stays byte-identical to its pinned commit. The
-surfaces the running shell draws — the bar, the dock, the launcher, the overview, the
-on-screen display, the notifications and the wallpaper — and its service graph
-(`shell/Services/`) are ported components, adapted in place and recorded in
-[`NOTICE.md`](../NOTICE.md). The shell root (`shell/shell.qml`) hosts them and wires them
-together, and Toren owns the desktop they appear on.
-
----
+- **The theme comes through three files.** `Appearance.qml` (colours, rounding, spacing,
+  motion), `Config.qml` (the options every component reads as `Config.options.*`) and
+  `GlobalStates.qml` (shared flags) are Toren's: change a look or a default there rather than
+  in each component.
+- **Some code is in the tree but not used.** The AI assistant, the booru image browser, the
+  translation and vision services and the left sidebar are not loaded by Toren's panel list
+  (`panelFamilies/DesktopFamily.qml`), and Toren locks with `hyprlock`, not the
+  desktop's own lock surface. They can be deleted when convenient.
+- **Hyprland commands** go through `toren/HyprDispatch.qml`, which writes Hyprland 0.57's Lua
+  dispatchers.
+- CI loads both desktops and the settings window with Quickshell (`tests/contract/load.sh`),
+  so a QML error in any of them fails the build.
 
 ## Hardware strategy
 

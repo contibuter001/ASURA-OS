@@ -11,9 +11,9 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Widgets
 
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the bar's workspaces,
+// Toren: The bar's workspaces,
 // showing only the workspaces that exist, the active one and those with
-// windows, in order. end-4's widget draws a fixed row of slots
+// windows, in order. The original widget drew a fixed row of slots
 // (bar.workspaces.shown, 10) and marks the empty ones with dots; Hyprland
 // itself keeps no empty workspace but the active one, so its list is exactly
 // what to show. Each workspace shows its main window's icon, or a dot when it
@@ -26,7 +26,7 @@ ButtonMouseArea {
     readonly property int activeId: root.monitor?.activeWorkspace?.id ?? 1
     property bool vertical: Config.options.bar.vertical
     readonly property real barThickness: vertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.barHeight
-    // BarContent pads its group with this (end-4 reads it but never defined it).
+    // BarContent pads its group with this (read but never defined before).
     property real widgetPadding: 4
     property real workspaceButtonWidth: 26
     property real iconSize: workspaceButtonWidth * 0.69

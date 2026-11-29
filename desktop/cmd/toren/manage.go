@@ -285,51 +285,6 @@ func reportShell(root string) int {
 		}
 	}
 
-	// The vendored tree, reported on its own.
-	//
-	// The rules above are about Toren's own code. The vendored tree is
-	// upstream's: it is a shipped file that is never edited in place, so it
-	// is checked against the manifest instead — every file byte for byte
-	// against the commit it was pinned to — and its state is a line of its
-	// own rather than another rule.
-	//
-	// The modules it imports are reported rather than failed for the same
-	// reason. A vendored component that imports a module this image does
-	// not carry is a fact about the image's package list, and the fix is a
-	// package in the image rather than an edit to a file nobody may edit.
-	vendor := shell.CheckVendored(trees[0])
-	switch {
-	case !vendor.Manifested:
-		fmt.Printf("  %-22s not installed; there is no manifest at %s\n",
-			"vendored tree", filepath.Join(trees[0].Dir, "vendor", "manifest.yaml"))
-	case vendor.Drifted == 0:
-		fmt.Printf("  %-22s %d file(s) byte-identical to their pinned "+
-			"upstream commits, and %d declared override(s)\n",
-			"vendored tree", vendor.Files, vendor.Declared)
-	default:
-		fmt.Printf("  %-22s %d file(s) checked against the manifest, %d of "+
-			"them drifted, and %d declared override(s)\n",
-			"vendored tree", vendor.Files, vendor.Drifted, vendor.Declared)
-	}
-	if len(vendor.Modules) > 0 {
-		fmt.Printf("  %-22s %d QML module(s) the vendored tree needs: %s\n",
-			"vendored imports", len(vendor.Modules),
-			strings.Join(vendor.Modules, ", "))
-		switch missing := vendor.Missing(); {
-		case !vendor.Packages:
-			fmt.Printf("  %-22s the image's package manifest is not in this "+
-				"tree; this is what the tree needs, not a gap in the image\n",
-				"vendored packages")
-		case len(missing) == 0:
-			fmt.Printf("  %-22s every one of them is carried by a package in "+
-				"the image's manifest\n", "vendored packages")
-		default:
-			fmt.Printf("  %-22s %d of them are not in the image's package "+
-				"manifest: %s\n", "vendored packages", len(missing),
-				strings.Join(missing, ", "))
-		}
-	}
-
 	if problems == 0 {
 		fmt.Printf("  source checks pass for %d window(s)", len(trees))
 		fmt.Println()
