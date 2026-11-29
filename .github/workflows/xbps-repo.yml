@@ -75,6 +75,33 @@ jobs:
           umask 077
           printf '%s\n' "$XBPS_SIGNING_KEY_PEM" > build/signing-key.pem
 
+      # The package needs Hyprland 0.57, which only the stack repository has.
+      # Until that repository is published, the stack is built here into this
+      # repository, as it was before the stack had its own, so a publish never
+      # leaves machines and the ISO without Hyprland. Once the stack
+      # repository answers, this repository holds only toren.
+      - name: Find the stack repository
+        id: stack
+        run: |
+          if curl -fsI "$STACK_URL/x86_64-repodata" >/dev/null; then
+            echo "repo=$STACK_URL" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Stack repository not published::$STACK_URL cannot be reached; building the stack into this repository"
+            echo "repo=/repo" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the stack (only while the stack repository is not published)
+        if: steps.stack.outputs.repo == '/repo'
+        run: |
+          set -o pipefail
+          key=""
+          [ -f build/signing-key.pem ] && key=/workspace/build/signing-key.pem
+          docker run --rm --privileged -v "$PWD":/workspace -w /workspace -e XBPS_SIGNING_KEY="$key" -e GITHUB_ACTIONS \
+            ghcr.io/void-linux/void-glibc-full:latest sh -euc '
+              xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null && xbps-install -y bash sudo curl git >/dev/null
+              sh packaging/xbps/build-stack.sh build/repo/current' 2>&1 | tee build/stack.log
+          sudo chown -R "$(id -u):$(id -g)" build
+
       - name: Build the package and the index (Void container)
         run: |
           set -o pipefail   # docker's exit status, not tee's
@@ -92,36 +119,12 @@ jobs:
           rm -f build/signing-key.pem
           sudo chown -R "$(id -u):$(id -g)" build
 
-      # The package needs Hyprland 0.57, which only the stack repository has.
-      # Until that repository is published, the stack is built here for this
-      # test only (build/stack); it is never published from here.
-      - name: Find the stack repository
-        id: stack
-        run: |
-          if curl -fsI "$STACK_URL/x86_64-repodata" >/dev/null; then
-            echo "repo=$STACK_URL" >>"$GITHUB_OUTPUT"
-          else
-            echo "::notice title=Stack repository not published::$STACK_URL cannot be reached; building the stack for the install test"
-            echo "repo=/stack" >>"$GITHUB_OUTPUT"
-          fi
-
-      - name: Build the stack for the install test (only while it is not published)
-        if: steps.stack.outputs.repo == '/stack'
-        run: |
-          set -o pipefail
-          docker run --rm --privileged -v "$PWD":/workspace -w /workspace -e GITHUB_ACTIONS \
-            ghcr.io/void-linux/void-glibc-full:latest sh -euc '
-              xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null && xbps-install -y bash sudo curl git >/dev/null
-              sh packaging/xbps/build-stack.sh build/stack' 2>&1 | tee build/container.log
-          sudo chown -R "$(id -u):$(id -g)" build
-
       - name: Install the package in a clean Void container
         env:
           STACK_REPO: ${{ steps.stack.outputs.repo }}
         run: |
           set -o pipefail   # docker's exit status, not tee's
-          mkdir -p build/stack
-          docker run --rm -v "$PWD/build/repo/current":/repo:ro -v "$PWD/build/stack":/stack:ro -e STACK_REPO \
+          docker run --rm -v "$PWD/build/repo/current":/repo:ro -e STACK_REPO \
             ghcr.io/void-linux/void-glibc-full:latest sh -euc '
               xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null
               # Both repositories, as /etc/xbps.d/toren.conf lists them.
@@ -157,6 +160,7 @@ jobs:
           # The install log if the install ran, else the build log.
           log=build/install.log
           [ -f "$log" ] || log=build/container.log
+          [ -f "$log" ] || log=build/stack.log
           [ -f "$log" ] || exit 0
           tail -n 40 "$log" | sed 's/\x1b\[[0-9;]*m//g' > build/tail.log
           { echo "### The last lines of $log"; echo '```'; cat build/tail.log; echo; echo '```'; } >>"$GITHUB_STEP_SUMMARY"

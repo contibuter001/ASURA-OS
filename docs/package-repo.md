@@ -54,8 +54,9 @@ adds the stack repository to machines installed before it existed.
      installs Toren's copies.
 3. The package is installed in a clean Void container with both
    repositories, so a broken package fails CI. Until the stack repository is
-   published, the job builds the stack itself for this test only
-   (`packaging/xbps/build-stack.sh`); it is never published from here.
+   published, the job builds the stack (`packaging/xbps/build-stack.sh`) into
+   this repository, as before, so a publish never leaves machines and the ISO
+   without Hyprland; once the stack repository answers, it stops.
 
 Every pull request that touches the packaging, and every `dev-unstable` commit
 whose `ci` workflow passed, runs this. The built repository is kept as the
