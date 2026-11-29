@@ -66,7 +66,6 @@ func TestNoLegacyDesktopNames(t *testing.T) {
 		":!README.md",
 		":!docs/architecture.md",
 		":!shell/hub/pages/AboutPage.qml",
-		":!desktop/internal/shell/vendor_test.go",
 		":!migrations/user/1795442300.sh",
 	)
 	cmd.Dir = root

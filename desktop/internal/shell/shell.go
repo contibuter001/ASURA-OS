@@ -337,9 +337,6 @@ func Check(env Env) []Finding {
 	findings = append(findings, checkIPCFunctions(env, own)...)
 	findings = append(findings, checkBinds(env)...)
 
-	// The vendored tree, checked against the manifest it was pinned from.
-	findings = append(findings, CheckVendored(env).Findings...)
-
 	sort.Slice(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {
 			return findings[i].Path < findings[j].Path

@@ -11,7 +11,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Widgets
 
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the bar's workspaces,
+// Toren: The bar's workspaces,
 // showing only the workspaces that exist, the active one and those with
 // windows, in order. end-4's widget draws a fixed row of slots
 // (bar.workspaces.shown, 10) and marks the empty ones with dots; Hyprland

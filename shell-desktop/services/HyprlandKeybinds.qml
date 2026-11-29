@@ -9,7 +9,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 
 /**
- * Toren overlay (shell-desktop/toren/vendor.sh OVERLAYS): the cheatsheet's
+ * Toren: The cheatsheet's
  * keybindings come from Toren's legend (`toren-hubd keybinds`), the list the
  * settings window's Keybinds page shows: every shortcut with its name and group,
  * the user's rebinds and own shortcuts included. Toren's binds.lua gives

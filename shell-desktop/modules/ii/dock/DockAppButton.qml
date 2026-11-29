@@ -1,4 +1,4 @@
-// ASURA overlay (shell-desktop/toren/vendor.sh OVERLAYS): the desktop's dock button
+// Toren: The desktop's dock button
 // without the window-count marks under a running app's icon.
 import qs.services
 import qs.modules.common

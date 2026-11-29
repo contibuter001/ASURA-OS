@@ -1,4 +1,4 @@
-// Toren overlay (shell-desktop/toren/vendor.sh OVERLAYS): the cheatsheet shows
+// Toren: The cheatsheet shows
 // the keybindings only, with no tab bar and no periodic table page.
 import qs.services
 import qs.modules.common

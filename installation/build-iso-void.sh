@@ -512,11 +512,8 @@ if [ -d "$REPO_ROOT/session/sddm" ]; then
 fi
 cp -r "$REPO_ROOT/shell"/* "$INCLUDE_DIR/usr/share/toren/shell/"
 # The desktop, the default shell (org.toren.shell desktop-shell = desktop).
-# Its own scripts (vendor.sh, manifest.txt) are build tooling and stay out of the image.
 mkdir -p "$INCLUDE_DIR/usr/share/toren/shell-desktop"
 cp -r "$REPO_ROOT/shell-desktop"/* "$INCLUDE_DIR/usr/share/toren/shell-desktop/"
-rm -f "$INCLUDE_DIR/usr/share/toren/shell-desktop/toren/vendor.sh" \
-	"$INCLUDE_DIR/usr/share/toren/shell-desktop/toren/manifest.txt"
 ln -sfn toren "$INCLUDE_DIR/usr/share/toren/shell-desktop/asura"
 cp -r "$REPO_ROOT/system/runit/user-services"/* "$INCLUDE_DIR/usr/share/toren/runit/services/"
 # The commit this image is built from: asura update compares it with the
