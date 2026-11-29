@@ -168,6 +168,8 @@ applications:
     - Thunar
     - thunar-volman
     - thunar-archive-plugin
+    - xarchiver
+    - unzip
     - gvfs
     - tumbler
     - nano
@@ -272,5 +274,6 @@ firmware:
   packages:
     - linux-firmware-amd
     - linux-firmware-intel
+    - linux-firmware-nvidia
     - linux-firmware-network
     - sof-firmware

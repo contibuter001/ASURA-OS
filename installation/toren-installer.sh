@@ -1120,11 +1120,14 @@ chmod 0440 "$TARGET_DIR/etc/sudoers.d/zz-toren-session"
 
 # Enable core system runit services
 mkdir -p "$TARGET_DIR/etc/runit/runsvdir/default"
-for svc in dbus seatd elogind udevd NetworkManager acpid turnstiled tlp zramen ananicy-cpp chronyd nftables cupsd toren-sysd toren-boot-guard; do
+for svc in dbus seatd elogind udevd NetworkManager acpid turnstiled tlp zramen ananicy-cpp chronyd nftables cupsd toren-sysd toren-boot-guard socklog-unix nanoklogd earlyoom toren-maintenance thermald; do
 	if [ -d "$TARGET_DIR/etc/sv/$svc" ]; then
 		ln -sf "/etc/sv/$svc" "$TARGET_DIR/etc/runit/runsvdir/default/$svc"
 	fi
 done
+if [ -x "$TARGET_DIR/usr/bin/scx_lavd" ] && [ -d "$TARGET_DIR/etc/sv/scx-lavd" ]; then
+	ln -sf /etc/sv/scx-lavd "$TARGET_DIR/etc/runit/runsvdir/default/scx-lavd"
+fi
 
 # Ensure wpa_supplicant does not run as a standalone service (managed by NetworkManager)
 rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/service/wpa_supplicant"
