@@ -1,27 +1,35 @@
 ---
 name: toren-prowl
 description: >
-  Use toren-prowl for fast cited SQLite code search (with automatic vendor
-  secret masking), MCP tool wiring across coding agents, and Zero-LLM smart
-  model routing with a localhost dashboard.
+  Use toren-prowl to search and read a project with secrets masked: cited
+  path:line search (literal or regex, any glob), numbered line ranges, and the
+  project's file list. Also over MCP (prowl_search, prowl_read, prowl_files)
+  once it is wired into a coding tool.
 ---
 
 # toren-prowl
 
-`toren-prowl` (`/usr/bin/toren-prowl`) provides two capabilities for coding agents:
-
-1. **Cited SQLite Code Index + Secret Masking (`index`, `search`, `mcp`)**
-   - Stores an isolated FTS5 index per project under `~/.cache/prowl/<project-hash>.db`.
-   - Masks unambiguous vendor API keys (OpenAI, Anthropic, Google, GitHub, AWS, Slack, Stripe, OpenRouter, PEM keys, etc.) before writing to SQLite or returning snippets.
-2. **Zero-LLM Smart Routing + Localhost Dashboard (`serve`, `route`)**
-   - Inspects up to 24 KiB of the latest turn locally (0 ms network, \$0) to detect domain and effort, then routes across enabled models in `~/.config/prowl/config.json` using live latency, quotas, cooldowns, pricing, and Artificial Analysis benchmarks.
-   - Exposes OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/models`), Anthropic (`/v1/messages`), and a web UI at `http://127.0.0.1:4317/`.
-
-## Common Commands
+`toren-prowl` (`/usr/bin/toren-prowl`) searches and reads the current project for coding
+agents, with secrets masked in everything it returns. It is light: no index, no database,
+no server and no open port. Each search reads the files as they are (through ripgrep), and
+the MCP server runs only while a coding tool has it open.
 
 ```sh
-toren-prowl wire --installed   # Wire MCP into Claude Code, OpenCode, Codex, Gemini, Cursor, Windsurf, Zed, Antigravity
-toren-prowl index --root .     # Index current repository
-toren-prowl search <query>     # Cited search (path:start-end)
-toren-prowl serve --root .     # Start localhost dashboard + router proxy
+toren-prowl search <query>                 # path:line: text, secrets masked (--regex, --glob '*.go', --limit N)
+toren-prowl read <path> [start [end]]      # numbered lines (at most 400), secrets masked
+toren-prowl files [--glob '*.qml']         # the project's files, .gitignored and hidden ones skipped
+toren-prowl wire --installed               # add prowl to installed coding tools' MCP settings
+toren-prowl status                         # which coding tools have it
+toren-prowl unwire [tool]                  # remove it again
 ```
+
+All commands take `--root DIR` (default: the current directory).
+
+## Rules
+
+1. Prefer `toren-prowl search` (or MCP `prowl_search` and `prowl_read`) to broad `grep`
+   loops when orienting in a repository: the results are cited and masked.
+2. Never try to get around masking. Known API key formats, private keys,
+   `password`/`token`/`secret`/`api_key` values and passwords in URLs come back redacted.
+3. `wire` changes other tools' settings: run it only when the user asks.
+4. prowl reads only inside the project; paths (and symlinks) leading out of it are refused.
