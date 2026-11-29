@@ -5,6 +5,40 @@ Toren is built into one XBPS package, `toren`, holding everything
 the migrations and the system configuration. The `xbps-repo` workflow builds it
 and publishes a signed repository.
 
+## Two repositories
+
+Toren machines install from two signed repositories, both listed in
+`/etc/xbps.d/toren.conf` (`system/xbps.d/toren.conf`) before Void's:
+
+| Repository | Holds | Built and published by |
+| :--- | :--- | :--- |
+| `https://mohitjoer.github.io/Toren-Linux/current` | `toren` | this repository (`xbps-repo`) |
+| `https://toren-linux.github.io/void-packages/current` | the Hyprland stack | `Toren-Linux/void-packages` (`toren-publish`) |
+
+Void does not package Hyprland, so Toren keeps the stack's recipes on the
+`Toren` branch of its void-packages fork (`.toren/stack` lists them). Each
+side checks the other before anything reaches a machine:
+
+- **A stack change** (a new Hyprland, a rebuild for a Void library) is built
+  on a push to `Toren`, only the packages whose version changed. Before it is
+  published, the new Hyprland must parse `session/hyprland/hyprland.lua` from
+  `dev-unstable` (`.toren/verify.sh` there). If it does not, nothing is
+  published and machines keep the stack they have.
+- **A configuration change** here must be accepted by the Hyprland that is
+  published: the `ci` job `hyprland-config` runs
+  `packaging/xbps/check-hyprland.sh`, and `Packages` waits for it.
+- `toren` requires `hyprland>=0.57`, so xbps never installs a desktop on a
+  compositor too old for its configuration.
+
+The two publish independently: a stack update reaches machines on their next
+`toren update` without a Toren commit, and a Toren commit no longer rebuilds
+the stack. Both are signed with the same key (`XBPS_SIGNING_KEY` in both
+repositories), the one the ISO trusts (`system/xbps-keys/`).
+
+The ISO installs the stack as packages from the stack repository
+(`installation/build-iso-void.sh`, `HYPR_REPOS`). Migration `1795970488`
+adds the stack repository to machines installed before it existed.
+
 ## How it is built
 
 1. `installation/apply-repo.sh --no-packages . build/stage` fills a staging
@@ -18,8 +52,10 @@ and publishes a signed repository.
    - `/etc/nftables.conf` and `/etc/turnstile/turnstile.conf` belong to other
      Void packages, so they stay out of the package; `apply-repo.sh` still
      installs Toren's copies.
-3. The package is installed in a clean Void container, with the Hyprland
-   repository Toren uses, so a broken package fails CI.
+3. The package is installed in a clean Void container with both
+   repositories, so a broken package fails CI. Until the stack repository is
+   published, the job builds the stack itself for this test only
+   (`packaging/xbps/build-stack.sh`); it is never published from here.
 
 Every pull request that touches the packaging, and every `dev-unstable` commit
 whose `ci` workflow passed, runs this. The built repository is kept as the
@@ -43,20 +79,6 @@ published.
    `github-pages` → Deployment branches → add `dev-unstable`.
 4. Push to `dev-unstable` (or run the workflow by hand). Once `ci` passes, the
    repository is at `https://<owner>.github.io/<repo>/current`.
-
-## Pointing machines at it (a follow-up change)
-
-Once the repository is published:
-
-- Add `repository=https://<owner>.github.io/<repo>/current` first in
-  `system/xbps.d/toren.conf`, so new installs use it.
-- Ship the public key so no one is asked to trust it by hand: after the first
-  signed sync on any machine, copy its key file from `/var/db/xbps/keys/` into
-  the repository, and install it with the ISO build and a migration.
-- Add a migration that writes the repository line on existing machines, then
-  `sudo xbps-install -Su` updates Toren like any other package.
-
-Until then, `toren update` installs Toren from `dev-unstable` as it does now.
 
 ## When it publishes
 

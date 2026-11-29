@@ -195,9 +195,9 @@ grep -Fq 'grub-x86_64-efi' "$MANIFEST"
 printf "\n\n\n\n" | sh "$REPO_ROOT/installation/toren-installer.sh" --dry-run /dev/sda >/dev/null
 
 # STAGE 3: Packaging Integrity & Developer OS Verifications
-grep -Fq 'xbps-rindex -a' "$SCRIPT"
-grep -Fq 'pkgdb-0.38.plist' "$SCRIPT"
-grep -Fq 'tar -xf "$HYPR_CACHE' "$SCRIPT"
+grep -Fq 'toren-linux.github.io/void-packages/current' "$SCRIPT"
+grep -Fq '$repo_args' "$SCRIPT"
+grep -Fxq 'repository=https://toren-linux.github.io/void-packages/current' "$REPO_ROOT/system/xbps.d/toren.conf"
 test -e "$REPO_ROOT/system/xbps.d/00-repository-main.conf"
 if grep -Fq 'vm.max_map_count' "$REPO_ROOT/system/sysctl.d/99-toren-performance.conf"; then
 	echo "build-iso-void_test: gaming vm.max_map_count found in 99-toren-performance.conf" >&2
@@ -269,23 +269,19 @@ grep -Fq 'qemu64' "$REPO_ROOT/installation/ci/qemu-boot-test.sh"
 grep -Fq 'installation/ci/qemu-boot-test.sh' "$REPO_ROOT/.github/actions/build-iso/action.yml"
 grep -Fq './.github/actions/build-iso' "$REPO_ROOT/.github/workflows/ci.yml"
 
-# A package the ISO stages from Toren's repository (HYPR_PKGS) must not also be
-# requested from Void's mirrors, which do not have it: it belongs in custom_pkgs.
-python3 - "$SCRIPT" "$MANIFEST" <<'PY' || exit 1
-import re, sys
-script = open(sys.argv[1]).read()
-manifest = open(sys.argv[2]).read()
-staged = set()
-m = re.search(r'^HYPR_PKGS="([^"]*)"', script, re.M)
-for f in m.group(1).split():
-    staged.add(re.sub(r"-[0-9][^-]*_[0-9]+\.x86_64\.xbps$", "", f))
-custom = set(re.findall(r'"([^"]+)"', re.search(r"custom_pkgs = \{([^}]*)\}", script).group(1)))
-listed = set(re.findall(r"^\s*-\s*([A-Za-z0-9][A-Za-z0-9._+-]*)", manifest, re.M))
-missing = sorted((staged & listed) - custom)
-if missing:
-    print("build-iso-void_test: staged from Toren's repository but requested from Void: " + ", ".join(missing), file=sys.stderr)
-    sys.exit(1)
-PY
+# The Hyprland stack is installed as packages from the stack repository: the
+# manifest lists it, and the ISO neither unpacks prebuilt packages by hand nor
+# takes them from a third-party repository.
+for pkg in hyprland xdg-desktop-portal-hyprland hypridle hyprlock; do
+	grep -Eq "^[[:space:]]*-[[:space:]]*$pkg([[:space:]]|\$)" "$MANIFEST" || {
+		echo "build-iso-void_test: $pkg is not in system/packages-void.yaml" >&2
+		exit 1
+	}
+done
+if grep -Eq 'HYPR_PKGS|HYPR_CACHE|raw.githubusercontent.com/[^/]+/hyprland-void' "$SCRIPT"; then
+	echo "build-iso-void_test: the ISO stages Hyprland packages by hand again" >&2
+	exit 1
+fi
 
 echo "build-iso-void_test: ok"
 

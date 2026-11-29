@@ -3,8 +3,8 @@
 
 A wrong package name must fail loudly when the image is planned, not vanish
 quietly when it is built. This resolves every name in the manifest against
-the XBPS repositories this machine has configured (the Void mirrors and the
-hyprland-void repository the image adds), with `xbps-query -R`, and checks
+the XBPS repositories this machine has configured (the Void mirrors and
+Toren's stack repository the image adds), with `xbps-query -R`, and checks
 two ways:
 
   packages   every `packages:` entry must exist in a repository. A missing

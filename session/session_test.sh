@@ -321,9 +321,9 @@ if command -v Hyprland >/dev/null 2>&1; then
     if echo "$out" | grep -q 'config ok'; then
         rc=0
     else
-        # Hyprland >= 0.50 deprecated windowrulev2 and changed layerrule fields,
-        # while Toren OS ships native Hyprland 0.49 from Makrennel repo.
-        # Ensure that on newer host test environments, only expected 0.50+ deprecations occur.
+        # hyprland.conf is the legacy (hyprlang) configuration, kept for a
+        # Hyprland older than 0.57; a newer Hyprland reports its windowrulev2
+        # and layerrule fields as deprecated, which is expected here.
         errors=$(echo "$out" | grep -E '^Config error' | grep -v 'windowrulev2 is deprecated' | grep -v 'invalid field' || true)
         if [ -z "$errors" ]; then
             rc=0
