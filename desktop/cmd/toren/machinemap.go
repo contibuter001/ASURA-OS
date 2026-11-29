@@ -201,11 +201,20 @@ func (m machineMap) hardware() string {
 			}
 		}
 		if len(real) > 0 {
-			b.WriteString("## Disks\n\n```\n" + strings.Join(real, "\n") + "\n```\n\n")
+			b.WriteString("## Disks\n\n```\n")
+			for i, l := range real {
+				if i > 0 {
+					b.WriteByte('\n')
+				}
+				b.WriteString(l)
+			}
+			b.WriteString("\n```\n\n")
 		}
 	}
 	if bat := m.battery(); bat != "" {
-		b.WriteString("## Battery\n\n" + bat + "\n")
+		b.WriteString("## Battery\n\n")
+		b.WriteString(bat)
+		b.WriteByte('\n')
 	}
 	return b.String()
 }
