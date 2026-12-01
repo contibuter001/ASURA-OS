@@ -259,8 +259,8 @@ Item {
                 Seg {
                     id: navSeg
                     anchors.horizontalCenter: parent.horizontalCenter
-                    options: ["QS BAR", "QUICK SETTINGS"]
-                    current: Config.launcherTarget === "quick" ? "QUICK SETTINGS" : "QS BAR"
+                    options: ["QBAR", "QUICK SETTINGS"]
+                    current: Config.launcherTarget === "quick" ? "QUICK SETTINGS" : "QBAR"
                     onChose: (key) => Config.setLauncherTarget(key === "QUICK SETTINGS" ? "quick" : "studio")
                 }
             }

@@ -31,33 +31,7 @@ ButtonMouseArea {
     property real workspaceButtonWidth: 26
     property real iconSize: workspaceButtonWidth * 0.69
 
-    // Per-workspace layouts (toren layout): workspace ID -> tile, scroll,
-    // master, monocle or float. The mark below shows the active workspace's
-    // own layout; a workspace without one follows the default and shows none.
-    property var layouts: ({})
-    readonly property string activeLayout: root.layouts[String(root.activeId)] ?? ""
-    readonly property var layoutIcon: ({
-        "tile": "dashboard", "scroll": "view_week", "master": "view_quilt",
-        "monocle": "crop_square", "float": "filter_none"
-    })
-    readonly property var layoutName: ({
-        "tile": "Tiling", "scroll": "Scrolling", "master": "Master",
-        "monocle": "Monocle", "float": "Floating"
-    })
-    FileView {
-        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren/layouts.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                root.layouts = JSON.parse(text()).workspaces ?? {};
-            } catch (e) {
-                root.layouts = {};
-            }
-        }
-        onLoadFailed: root.layouts = {}
-    }
+    // Per-workspace layouts moved to the right side of BarContent.qml.
 
     // The workspaces on this monitor: every regular one Hyprland has with windows,
     // plus the active one (at most one empty workspace is shown).
@@ -144,54 +118,41 @@ ButtonMouseArea {
         Repeater {
             model: root.shownIds
 
-            delegate: Rectangle {
+            delegate: Item {
                 id: ws
                 required property int modelData
                 readonly property bool active: modelData === root.activeId
                 readonly property var mainWindow: HyprlandData.biggestWindowForWorkspace(modelData)
                 readonly property bool hovered: wsMouse.containsMouse
 
-                implicitWidth: root.workspaceButtonWidth
-                implicitHeight: root.workspaceButtonWidth
-                radius: 4
-                // No fill for the active one: it is underlined. Hover tints.
-                color: ws.active ? Appearance.colors.colSecondaryContainer : (ws.hovered ? Appearance.colors.colLayer1Hover : "transparent")
-                Behavior on color {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                implicitWidth: root.vertical ? root.workspaceButtonWidth : (ws.active ? 28 : 14)
+                implicitHeight: root.vertical ? (ws.active ? 28 : 14) : root.workspaceButtonWidth
+
+                Behavior on implicitWidth {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                }
+                Behavior on implicitHeight {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
 
-                IconImage {
-                    id: wsIcon
+                Rectangle {
                     anchors.centerIn: parent
-                    visible: !!ws.mainWindow && (Config.options?.bar.workspaces.showAppIcons ?? true) && status === Image.Ready
-                    implicitSize: root.iconSize
-                    source: {
-                        if (!ws.mainWindow?.class) return "";
-                        const cls = ws.mainWindow.class;
-                        const icon = cls === "com.mitchellh.ghostty" || cls === "ghostty" ? "com.mitchellh.ghostty" : AppSearch.guessIcon(cls);
-                        const path = Quickshell.iconPath(icon);
-                        return path ? path : (Quickshell.iconPath("terminal") || "");
-                    }
-                    opacity: ws.active ? 1 : 0.75
-                }
-                StyledText {
-                    anchors.centerIn: parent
-                    visible: !wsIcon.visible
-                    text: `${ws.modelData}`
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: ws.active ? Font.Bold : Font.DemiBold
-                    color: ws.active ? Appearance.colors.colPrimary : (ws.hovered ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext)
-                }
-                Rectangle { // the active workspace's underline
-                    anchors {
-                        bottom: parent.bottom
-                        horizontalCenter: parent.horizontalCenter
-                    }
-                    width: ws.active ? parent.width - 6 : 0
-                    height: 2
-                    color: Appearance.colors.colPrimary
+                    width: root.vertical ? 8 : (ws.active ? 24 : 8)
+                    height: root.vertical ? (ws.active ? 24 : 8) : 8
+                    radius: 4
+                    color: ws.active
+                        ? Appearance.colors.colPrimary
+                        : (ws.hovered ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext)
+                    opacity: ws.active ? 1.0 : (ws.hovered ? 0.85 : 0.45)
+
                     Behavior on width {
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                    }
+                    Behavior on height {
+                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                    }
+                    Behavior on color {
+                        animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                     }
                 }
 
@@ -208,77 +169,6 @@ ButtonMouseArea {
                     extraVisibleCondition: wsMouse.containsMouse
                     text: ws.mainWindow ? `${ws.modelData}: ${ws.mainWindow.title || ws.mainWindow.class}` : Translation.tr("Workspace %1").arg(ws.modelData)
                 }
-            }
-        }
-
-        // Add tab (+) button
-        Rectangle {
-            id: addTabButton
-            readonly property bool hovered: addTabMouse.containsMouse
-            implicitWidth: root.workspaceButtonWidth
-            implicitHeight: root.workspaceButtonWidth
-            radius: 4
-            color: addTabMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: "add"
-                iconSize: 16
-                color: addTabMouse.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-            }
-
-            MouseArea {
-                id: addTabMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                acceptedButtons: Qt.LeftButton
-                onClicked: {
-                    let maxId = 0;
-                    for (let id of root.shownIds) {
-                        if (id > maxId) maxId = id;
-                    }
-                    HyprDispatch.run(`workspace ${maxId + 1}`);
-                }
-            }
-
-            StyledToolTip {
-                extraVisibleCondition: addTabMouse.containsMouse
-                text: Translation.tr("New workspace")
-            }
-        }
-
-        // The active workspace's own layout (toren layout); click for the next.
-        Rectangle {
-            id: layoutMark
-            visible: root.activeLayout !== ""
-            implicitWidth: root.workspaceButtonWidth
-            implicitHeight: root.workspaceButtonWidth
-            radius: 4
-            color: layoutMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: root.layoutIcon[root.activeLayout] ?? "dashboard"
-                iconSize: 15
-                color: layoutMouse.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-            }
-
-            MouseArea {
-                id: layoutMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                acceptedButtons: Qt.LeftButton
-                onClicked: Quickshell.execDetached(["toren", "layout", "next"])
-            }
-
-            StyledToolTip {
-                extraVisibleCondition: layoutMouse.containsMouse
-                text: Translation.tr("%1 layout. Click for the next one").arg(root.layoutName[root.activeLayout] ?? "")
             }
         }
     }

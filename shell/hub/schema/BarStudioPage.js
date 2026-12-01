@@ -9,8 +9,8 @@ var rows = [
         "label": "Bar style",
         "desc": "Which desktop bar is active.",
         "ctl": "seg",
-        "opts": ["top", "side"],
-        "optLabels": { "top": "Top", "side": "Side" },
+        "opts": ["qsbar", "kairos", "sumi"],
+        "optLabels": { "qsbar": "Qbar", "kairos": "Kairos", "sumi": "Frame Rail" },
         "src": "shell"
     },
     {

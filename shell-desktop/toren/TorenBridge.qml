@@ -27,6 +27,10 @@ Item {
         Quickshell.execDetached(["quickshell", "ipc", "--path", bridge.configPath, "call", target, fn]);
     }
 
+    WindowSwitcher {
+        id: windowSwitcher
+    }
+
     // ── First login on this desktop ─────────────────────────────────────────
     // Once the desktop config has loaded: seed matugen and a palette from the
     // user's ASURA wallpaper (toren/first-run.sh, which never overwrites), and
@@ -118,16 +122,15 @@ Item {
             HyprDispatch.run(delta >= 0 ? "workspace r+1" : "workspace r-1");
         }
 
-        // Alt+Tab. The compositor cycles.
+        // Alt+Tab. Ubuntu-style horizontal icon switcher.
         function advanceSwitcher(): void {
-            HyprDispatch.run("cyclenext");
-            HyprDispatch.run("bringactivetotop");
+            windowSwitcher.advance();
         }
         function reverseSwitcher(): void {
-            HyprDispatch.run("cyclenext prev");
-            HyprDispatch.run("bringactivetotop");
+            windowSwitcher.reverse();
         }
         function closeSwitcher(): void {
+            windowSwitcher.close();
         }
 
         function toggleCheatsheet(): void {
