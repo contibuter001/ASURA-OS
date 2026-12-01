@@ -42,6 +42,7 @@ Rectangle {
 
     // Storage
     property var disks: []
+    property string liveDisk: ""               // the USB stick the live system booted from
     property bool disksLoading: true
     property string diskError: ""
     property string selectedDisk: ""
@@ -100,7 +101,10 @@ Rectangle {
 
     function parseDisks(raw) {
         try {
-            const parsed = JSON.parse(raw);
+            // First line: the disk the live system runs from (may be empty).
+            const nl = raw.indexOf("\n");
+            liveDisk = nl >= 0 ? raw.slice(0, nl).trim() : "";
+            const parsed = JSON.parse(nl >= 0 ? raw.slice(nl + 1) : raw);
             const list = [];
             const devs = (parsed && parsed.blockdevices) ? parsed.blockdevices : [];
             for (let i = 0; i < devs.length; i++) {
@@ -110,6 +114,10 @@ Rectangle {
                 if (!name || type === "rom" || name.indexOf("loop") === 0 || name.indexOf("zram") === 0 || name.indexOf("sr") === 0)
                     continue;
                 const path = String(d.path || ("/dev/" + name));
+                // Never offer the USB stick Toren is running from: erasing it
+                // would pull the system out from under the installer.
+                if (liveDisk !== "" && path === liveDisk)
+                    continue;
                 const size = Number(d.size || 0);
                 if (size < 4000000000) continue;
                 list.push({
@@ -118,7 +126,8 @@ Rectangle {
                     "size": size,
                     "sizeText": formatBytes(size),
                     "model": String(d.model || "Disk").trim(),
-                    "tran": String(d.tran || "").toUpperCase()
+                    "tran": String(d.tran || "").toUpperCase(),
+                    "removable": d.rm === true || d.rm === "1" || d.rm === 1
                 });
             }
             disks = list;
@@ -127,7 +136,13 @@ Rectangle {
                 for (let i = 0; i < list.length; i++) {
                     if (list[i].path === selectedDisk) { found = true; break; }
                 }
-                if (!found) selectedDisk = list[0].path;
+                if (!found) {
+                    // Prefer the laptop's internal drive over a USB disk.
+                    selectedDisk = list[0].path;
+                    for (let i = 0; i < list.length; i++) {
+                        if (!list[i].removable && list[i].tran !== "USB") { selectedDisk = list[i].path; break; }
+                    }
+                }
             } else {
                 selectedDisk = "";
             }
@@ -210,7 +225,17 @@ Rectangle {
 
     Process {
         id: diskProc
-        command: ["lsblk", "-J", "-d", "-b", "-o", "NAME,PATH,SIZE,MODEL,TRAN,RM,TYPE"]
+        // Prints the live boot disk on the first line, then the drives as JSON.
+        command: ["sh", "-c", [
+            'src=$(findmnt -no SOURCE /run/initramfs/live 2>/dev/null | head -n1 || true)',
+            '[ -n "$src" ] || src=$(blkid -L TOREN_LIVE 2>/dev/null | head -n1 || true)',
+            'live=""',
+            'if [ -n "$src" ] && [ -b "$src" ]; then',
+            '  live=$(lsblk -rsno NAME,TYPE "$src" 2>/dev/null | awk \'$2 == "disk" { print "/dev/" $1; exit }\')',
+            'fi',
+            'printf "%s\\n" "$live"',
+            'exec lsblk -J -d -b -o NAME,PATH,SIZE,MODEL,TRAN,RM,TYPE'
+        ].join("\n")]
         stdout: StdioCollector {
             onStreamFinished: root.parseDisks(this.text)
         }

@@ -260,11 +260,21 @@ rm -f "$DISKS_FILE"
 touch "$DISKS_FILE"
 idx=1
 
+# The disk the live system runs from (the USB stick), so it is never offered
+# or erased. Empty on a system that did not boot from Toren's live image.
+LIVE_DISK=""
+live_src=$(findmnt -no SOURCE /run/initramfs/live 2>/dev/null | head -n1 || true)
+[ -n "$live_src" ] || live_src=$(blkid -L TOREN_LIVE 2>/dev/null | head -n1 || true)
+if [ -n "$live_src" ] && [ -b "$live_src" ]; then
+	LIVE_DISK=$(lsblk -rsno NAME,TYPE "$live_src" 2>/dev/null | awk '$2 == "disk" { print "/dev/" $1; exit }')
+fi
+
 lsblk -d -n -o NAME,SIZE,MODEL 2>/dev/null | grep -v '^zram' | while read -r dname dsize dmodel; do
 	[ -z "$dname" ] && continue
 	case "$dname" in
 		zram*|loop*|sr*|dm-*) continue ;;
 	esac
+	[ "/dev/$dname" = "$LIVE_DISK" ] && continue
 	echo "/dev/$dname" >> "$DISKS_FILE"
 	rec_tag=""
 	[ "$idx" -eq 1 ] && rec_tag="${DIM}[Recommended]${RESET}"
@@ -304,6 +314,11 @@ fi
 
 if [ ! -b "$TARGET_DISK" ] && [ "$DRY_RUN" -eq 0 ]; then
 	printf "${RED}Error: %s is not a valid block device.${RESET}\n" "$TARGET_DISK" >&2
+	exit 1
+fi
+
+if [ -n "$LIVE_DISK" ] && [ "$TARGET_DISK" = "$LIVE_DISK" ]; then
+	printf "${RED}Error: %s is the USB drive Toren is running from; choose the drive to install on.${RESET}\n" "$TARGET_DISK" >&2
 	exit 1
 fi
 
@@ -1349,6 +1364,12 @@ ${GREEN}╭───────────────────────
 ╰──────────────────────────────────────────────────────────────╯${RESET}
 
 EOF
+
+# Run by the graphical installer (no terminal): it shows its own "Restart now"
+# button, so never reboot from here while the user is still reading.
+if [ ! -t 0 ]; then
+	exit 0
+fi
 
 printf "Would you like to reboot into Toren Linux now? [Y/n]: "
 read -r REBOOT_CHOICE || REBOOT_CHOICE="y"
