@@ -541,7 +541,7 @@ TOREN_STACK_URL="${TOREN_STACK_URL:-https://toren-linux.github.io/void-packages/
 TOREN_REPO_URL="${TOREN_REPO_URL:-${ASURA_REPO_URL:-https://mohitjoer.github.io/Toren-Linux/current}}"
 HYPR_REPOS=""
 for url in "$TOREN_STACK_URL" "$TOREN_REPO_URL"; do
-	if curl -fsSI "$url/$ARCH-repodata" >/dev/null 2>&1; then
+	if [ -f "$url/$ARCH-repodata" ] || curl -fsSI "$url/$ARCH-repodata" >/dev/null 2>&1; then
 		HYPR_REPOS="$HYPR_REPOS $url"
 	else
 		echo "build-iso-void: warning: $url cannot be reached" >&2
