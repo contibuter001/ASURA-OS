@@ -35,7 +35,7 @@ func init() {
 
 const layoutUsage = `Usage: toren layout [status]
        toren layout set tile|scroll|master|monocle|float|default [--workspace ID]
-       toren layout next|prev [--workspace ID]
+       toren layout next|prev|toggle-float [--workspace ID]
 
 Each workspace has its own layout. A workspace without one follows the default
 tiling layout (Settings -> Window Manager -> Layout).
@@ -284,6 +284,11 @@ func layoutMain(args []string, out, errOut io.Writer, run runner.Func) int {
 			current = "tile"
 		}
 		return applyLayout(ws, nextLayout(current, step), st, out, errOut, run)
+	case "toggle-float":
+		if current == "float" {
+			return applyLayout(ws, "default", st, out, errOut, run)
+		}
+		return applyLayout(ws, "float", st, out, errOut, run)
 	case "set":
 		if len(rest) != 1 {
 			fmt.Fprint(errOut, layoutUsage)

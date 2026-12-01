@@ -72,7 +72,7 @@ hl.bind("SUPER + C", hl.dsp.window.center())
 hl.bind("SUPER + SHIFT + P", hl.dsp.window.pin())
 hl.bind("SUPER + G", hl.dsp.group.toggle())
 -- Float all windows in the current workspace, or tile them back.
-hl.bind("SUPER + A", hl.dsp.exec_cmd("hyprctl dispatch workspaceopt allfloat"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("toren layout toggle-float"))
 -- Split the current window's tile the other way (dwindle), and pseudo-tile a
 -- floating window so it keeps its aspect ratio inside the tiled grid.
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))

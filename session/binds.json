@@ -331,8 +331,8 @@
       "label": "Float all windows in the workspace, or tile them back",
       "chord": "SUPER + A",
       "kind": "app",
-      "action": "hyprctl",
-      "argument": "dispatch workspaceopt allfloat"
+      "action": "toren",
+      "argument": "layout toggle-float"
     },
     {
       "id": "split",
