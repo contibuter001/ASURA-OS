@@ -872,17 +872,67 @@ fi
 printf "${GREEN}✓ Filesystems ready and mounted.${RESET}\n"
 
 printf "${WHITE}${BOLD}[3/5] Deploying Toren Linux system image (rootfs)...${RESET}\n"
-rsync -aAXW --info=progress2 \
-	--exclude='/dev/*' \
-	--exclude='/proc/*' \
-	--exclude='/sys/*' \
-	--exclude='/tmp/*' \
-	--exclude='/run/*' \
-	--exclude='/mnt/*' \
-	--exclude='/media/*' \
-	--exclude='/lost+found' \
-	--exclude='/var/cache/*' \
-	/ "$TARGET_DIR/"
+deploy_rootfs_fast() {
+	COPY_JOBS=$(nproc 2>/dev/null || echo 4)
+	[ "$COPY_JOBS" -gt 8 ] && COPY_JOBS=8
+	[ "$COPY_JOBS" -lt 2 ] && COPY_JOBS=2
+
+	mkdir -p \
+		"$TARGET_DIR/dev" "$TARGET_DIR/proc" "$TARGET_DIR/sys" \
+		"$TARGET_DIR/tmp" "$TARGET_DIR/run" "$TARGET_DIR/mnt" \
+		"$TARGET_DIR/media" "$TARGET_DIR/var/cache" \
+		"$TARGET_DIR/boot" "$TARGET_DIR/usr"
+	chmod 1777 "$TARGET_DIR/tmp"
+
+	[ -d /usr/lib ] && [ ! -L /usr/lib ] && mkdir -p "$TARGET_DIR/usr/lib"
+	[ -d /usr/share ] && [ ! -L /usr/share ] && mkdir -p "$TARGET_DIR/usr/share"
+	[ -d /usr/share/icons ] && [ ! -L /usr/share/icons ] && mkdir -p "$TARGET_DIR/usr/share/icons"
+	[ -d /usr/share/locale ] && [ ! -L /usr/share/locale ] && mkdir -p "$TARGET_DIR/usr/share/locale"
+
+	printf "  Deploying rootfs using %s parallel workers...\n" "$COPY_JOBS"
+
+	{
+		find / -mindepth 1 -maxdepth 1 \
+			! -name dev ! -name proc ! -name sys ! -name tmp \
+			! -name run ! -name mnt ! -name media ! -name lost+found \
+			! -name boot ! -name usr ! -name var -print0
+		[ -d /boot ] && find /boot -mindepth 1 -maxdepth 1 ! -name efi -print0
+		[ -d /var ] && find /var -mindepth 1 -maxdepth 1 ! -name cache -print0
+		if [ -d /usr ] && [ ! -L /usr ]; then
+			find /usr -mindepth 1 -maxdepth 1 ! -name share ! -name lib -print0
+			[ -d /usr/lib ] && [ ! -L /usr/lib ] && find /usr/lib -mindepth 1 -maxdepth 1 -print0
+			if [ -d /usr/share ] && [ ! -L /usr/share ]; then
+				find /usr/share -mindepth 1 -maxdepth 1 ! -name icons ! -name locale -print0
+				[ -d /usr/share/icons ] && [ ! -L /usr/share/icons ] && find /usr/share/icons -mindepth 1 -maxdepth 1 -print0
+				[ -d /usr/share/locale ] && [ ! -L /usr/share/locale ] && find /usr/share/locale -mindepth 1 -maxdepth 1 -print0
+			fi
+		fi
+	} | xargs -0 -P "$COPY_JOBS" -n 24 sh -c '
+		set -eu
+		dest="$1"
+		shift
+		for src in "$@"; do
+			parent="${src%/*}"
+			mkdir -p "$dest$parent"
+			cp -a "$src" "$dest$parent/"
+		done
+	' _ "$TARGET_DIR"
+}
+
+if ! deploy_rootfs_fast; then
+	printf "  Parallel copy fallback to rsync...\n"
+	rsync -aW \
+		--exclude='/dev/*' \
+		--exclude='/proc/*' \
+		--exclude='/sys/*' \
+		--exclude='/tmp/*' \
+		--exclude='/run/*' \
+		--exclude='/mnt/*' \
+		--exclude='/media/*' \
+		--exclude='/lost+found' \
+		--exclude='/var/cache/*' \
+		/ "$TARGET_DIR/"
+fi
 printf "${GREEN}✓ System image copied.${RESET}\n"
 
 printf "${WHITE}${BOLD}[4/5] Configuring system services, fstab, and identity...${RESET}\n"
@@ -1148,9 +1198,9 @@ rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/s
 
 # The quickest Void mirror for this machine (toren mirror; updates keep it).
 # Best effort: offline, or no mirror answering, keeps ASURA's default.
-if [ -x "$TARGET_DIR/usr/bin/toren" ]; then
+if [ -x "$TARGET_DIR/usr/bin/toren" ] && ip route show default 2>/dev/null | grep -q .; then
 	echo "Choosing the quickest package mirror..."
-	timeout 8 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1 || true
+	timeout 4 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1 || true
 fi
 
 # Layer 3 Tuning: Configure zramen zstd compression
@@ -1166,13 +1216,15 @@ rm -f "$TARGET_DIR/etc/ld.so.preload"
 
 # Configure GRUB bootloader identity
 mkdir -p "$TARGET_DIR/etc/default"
-cat >"$TARGET_DIR/etc/default/grub" <<'GRUBDEF'
+OS_PROBER_DISABLE="true"
+[ "$DUAL_BOOT" -eq 1 ] && OS_PROBER_DISABLE="false"
+cat >"$TARGET_DIR/etc/default/grub" <<GRUBDEF
 GRUB_DISTRIBUTOR="Toren Linux"
 GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
 GRUB_TIMEOUT=3
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0 console=ttyS0,115200"
-GRUB_DISABLE_OS_PROBER=false
+GRUB_DISABLE_OS_PROBER=$OS_PROBER_DISABLE
 GRUBDEF
 
 if [ "$ENCRYPT_DISK" -eq 1 ]; then
@@ -1184,7 +1236,7 @@ fi
 # Ensure Plymouth theme and dracut configuration exist on installed target
 mkdir -p "$TARGET_DIR/etc/plymouth" "$TARGET_DIR/etc/dracut.conf.d"
 rm -f "$TARGET_DIR/usr/lib/plymouth/renderers/drm.so"
-printf 'compress="zstd"\n' >"$TARGET_DIR/etc/dracut.conf.d/10-toren-zstd.conf"
+printf 'compress="zstd -3 -T0"\n' >"$TARGET_DIR/etc/dracut.conf.d/10-toren-zstd.conf"
 cat >"$TARGET_DIR/etc/plymouth/plymouthd.conf" <<'EOF'
 [Daemon]
 Theme=toren

@@ -30,6 +30,6 @@ audio/flac=mpv.desktop
 audio/x-wav=mpv.desktop
 audio/ogg=mpv.desktop
 audio/mp4=mpv.desktop
-inode/directory=org.kde.dolphin.desktop;thunar.desktop;org.gnome.Nautilus.desktop
+inode/directory=nemo.desktop;org.kde.dolphin.desktop;thunar.desktop;org.gnome.Nautilus.desktop
 x-scheme-handler/http=chromium.desktop;firefox.desktop;brave-browser.desktop;google-chrome.desktop
 x-scheme-handler/https=chromium.desktop;firefox.desktop;brave-browser.desktop;google-chrome.desktop

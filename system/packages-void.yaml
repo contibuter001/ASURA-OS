@@ -170,10 +170,10 @@ applications:
   packages:
     - chromium
     - flatpak
-    - dolphin
-    - ark
-    - kio-extras
-    - ffmpegthumbs
+    - nemo
+    - nemo-fileroller
+    - file-roller
+    - ffmpegthumbnailer
     - unzip
     - gvfs
     - gvfs-mtp
