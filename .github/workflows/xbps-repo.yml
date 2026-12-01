@@ -90,8 +90,32 @@ jobs:
             echo "repo=/repo" >>"$GITHUB_OUTPUT"
           fi
 
-      - name: Build the stack (only while the stack repository is not published)
+      - name: Compute stack cache key
+        id: stack-key
         if: steps.stack.outputs.repo == '/repo'
+        run: |
+          vp_sha=$(git ls-remote https://github.com/Toren-Linux/void-packages.git refs/heads/Toren | awk '{print $1}' | head -n1)
+          jxl_ver=$(curl -fsSL https://repo-fastly.voidlinux.org/current/x86_64-repodata \
+            | zstd -d 2>/dev/null \
+            | python3 -c "import sys,plistlib,tarfile,io; tf=tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read())); p=plistlib.load(tf.extractfile('index.plist')); print(p.get('libjxl',{}).get('pkgver','unknown'))" 2>/dev/null || echo "unknown")
+          echo "key=hypr-stack-${vp_sha:-none}-${jxl_ver:-unknown}-${{ hashFiles('packaging/xbps/build-stack.sh') }}" >>"$GITHUB_OUTPUT"
+
+      - name: Cache Hyprland stack
+        id: stack-cache
+        if: steps.stack.outputs.repo == '/repo'
+        uses: actions/cache@v4
+        with:
+          path: build/stack-cache
+          key: ${{ steps.stack-key.outputs.key }}
+
+      - name: Restore cached stack
+        if: steps.stack.outputs.repo == '/repo' && steps.stack-cache.outputs.cache-hit == 'true'
+        run: |
+          mkdir -p build/repo/current
+          cp -a build/stack-cache/. build/repo/current/
+
+      - name: Build the stack (only while the stack repository is not published)
+        if: steps.stack.outputs.repo == '/repo' && steps.stack-cache.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           key=""
@@ -101,6 +125,8 @@ jobs:
               xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null && xbps-install -y bash sudo curl git >/dev/null
               sh packaging/xbps/build-stack.sh build/repo/current' 2>&1 | tee build/stack.log
           sudo chown -R "$(id -u):$(id -g)" build
+          mkdir -p build/stack-cache
+          cp -a build/repo/current/. build/stack-cache/
 
       - name: Build the package and the index (Void container)
         run: |
