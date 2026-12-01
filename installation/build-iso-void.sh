@@ -707,6 +707,79 @@ config-file = ?~/.config/ghostty/colors
 working-directory = home
 EOF
 
+# Clean Dolphin (macOS Finder-style: Places sidebar only, no clutter panels/statusbar) & Qt6/KDE defaults
+mkdir -p "$INCLUDE_DIR/etc/skel/.config/qt6ct/colors"
+cat >"$INCLUDE_DIR/etc/skel/.config/dolphinrc" <<'EOF'
+[General]
+BrowseThroughArchives=true
+ShowFullPath=false
+ShowSelectionToggle=false
+ShowStatusBar=false
+ShowToolTips=true
+Version=202
+
+[IconsMode]
+GridSpacingFactor=1.2
+IconSize=64
+PreviewSize=64
+
+[CompactMode]
+IconSize=22
+PreviewSize=22
+
+[DetailsMode]
+IconSize=22
+PreviewSize=22
+
+[KFileDialog Settings]
+Places Icons Auto-resize=false
+Places Icons Static Size=22
+
+[MainWindow]
+MenuBar=Disabled
+
+[FoldersPanel]
+HiddenFilesShown=false
+Visible=false
+
+[InformationPanel]
+Visible=false
+
+[PlacesPanel]
+IconSize=22
+Visible=true
+
+[TerminalPanel]
+Visible=false
+
+[PreviewSettings]
+Plugins=ffmpegthumbs,imagethumbnail,jpegthumbnail,svgthumbnail
+
+[StatusBar]
+ShowStatusBar=false
+EOF
+
+cat >"$INCLUDE_DIR/etc/skel/.config/kdeglobals" <<'EOF'
+[General]
+ColorScheme=Toren
+
+[Icons]
+Theme=Papirus-Dark
+EOF
+
+cat >"$INCLUDE_DIR/etc/skel/.config/qt6ct/qt6ct.conf" <<'EOF'
+[Appearance]
+color_scheme_path=~/.config/qt6ct/colors/toren.conf
+custom_palette=true
+icon_theme=Papirus-Dark
+standard_dialogs=xdgdesktopportal
+style=Fusion
+
+[Fonts]
+fixed="JetBrainsMono Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+general="Inter,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+EOF
+
 # Pre-seed btop configuration in skeleton
 mkdir -p "$INCLUDE_DIR/etc/skel/.config/btop"
 if [ -f "$REPO_ROOT/apps/btop/btop.conf" ]; then
@@ -962,7 +1035,7 @@ if [ -f "$MKLIVE_DIR/mklive.sh" ]; then
 	sed -i 's/--add-drivers "ahci"/--add-drivers "ahci vboxvideo vmwgfx virtio_gpu bochs qxl simpledrm"/g' "$MKLIVE_DIR/mklive.sh"
 	sed -i 's|--repository=https://repo-default.voidlinux.org/current/musl||g' "$MKLIVE_DIR/mklive.sh"
 	sed -i "s|https://repo-default.voidlinux.org/current|$MIRROR|g" "$MKLIVE_DIR/mklive.sh"
-	sed -i 's/loglevel=4/quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=ttyS0,115200 console=tty0/g' "$MKLIVE_DIR/mklive.sh"
+	sed -i 's/loglevel=4/quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0 console=ttyS0,115200/g' "$MKLIVE_DIR/mklive.sh"
 	# Stage /EFI/BOOT into ISO9660 filesystem so xorriso emerges /EFI/BOOT
 	sed -i 's|mkdir -p "${GRUB_EFI_TMPDIR}"/EFI/BOOT|mkdir -p "${GRUB_EFI_TMPDIR}"/EFI/BOOT "$IMAGEDIR"/EFI/BOOT|g' "$MKLIVE_DIR/mklive.sh"
 	sed -i 's|cp -f "$VOIDTARGETDIR/tmp/boot${EFI_ARCH,,}.efi" "${GRUB_EFI_TMPDIR}/EFI/BOOT/BOOT${EFI_ARCH^^}.EFI"|cp -f "$VOIDTARGETDIR/tmp/boot${EFI_ARCH,,}.efi" "${GRUB_EFI_TMPDIR}/EFI/BOOT/BOOT${EFI_ARCH^^}.EFI"\n\t\tcp -f "$VOIDTARGETDIR/tmp/boot${EFI_ARCH,,}.efi" "$IMAGEDIR/EFI/BOOT/BOOT${EFI_ARCH^^}.EFI"|g' "$MKLIVE_DIR/mklive.sh"
@@ -1175,6 +1248,11 @@ if [ -d "$ROOTFS/usr/share/toren" ]; then
 fi
 for _u in toren; do
 	cp -a "$ROOTFS/etc/skel/.config/ghostty"/* "$ROOTFS/home/$_u/.config/ghostty/" 2>/dev/null || true
+	cp -a "$ROOTFS/etc/skel/.config/dolphinrc" "$ROOTFS/home/$_u/.config/dolphinrc" 2>/dev/null || true
+	cp -a "$ROOTFS/etc/skel/.config/kdeglobals" "$ROOTFS/home/$_u/.config/kdeglobals" 2>/dev/null || true
+	mkdir -p "$ROOTFS/home/$_u/.config/qt6ct"
+	cp -a "$ROOTFS/etc/skel/.config/qt6ct"/* "$ROOTFS/home/$_u/.config/qt6ct/" 2>/dev/null || true
+	sed -i "s|~/.config|/home/$_u/.config|g" "$ROOTFS/home/$_u/.config/qt6ct/qt6ct.conf" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/fastfetch"/* "$ROOTFS/home/$_u/.config/fastfetch/" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/opencode" "$ROOTFS/home/$_u/.config/" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.agents" "$ROOTFS/home/$_u/" 2>/dev/null || true
@@ -1506,7 +1584,7 @@ echo "build-iso-void: generating ISO with void-mklive..."
 		-i gzip \
 		-s zstd \
 		-S "dbus seatd elogind NetworkManager bluetoothd zramen" \
-		-C "quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=ttyS0,115200 console=tty0 live.user=toren live.autologin nowatchdog mitigations=off preempt=full" \
+		-C "quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0 console=ttyS0,115200 live.user=toren live.autologin nowatchdog mitigations=off preempt=full" \
 		-x "$POSTSETUP_SCRIPT" \
 		-T "$ISO_TITLE" \
 		-o "$FINAL_ISO"
