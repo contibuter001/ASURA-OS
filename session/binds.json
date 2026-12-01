@@ -328,11 +328,11 @@
     {
       "id": "floating",
       "category": "windows",
-      "label": "Float the window at 1000x660, or tile it back",
+      "label": "Float all windows in the workspace, or tile them back",
       "chord": "SUPER + A",
       "kind": "app",
       "action": "hyprctl",
-      "argument": "--batch \"dispatch togglefloating ; dispatch resizeactive exact 1000 660 ; dispatch centerwindow\""
+      "argument": "dispatch workspaceopt allfloat"
     },
     {
       "id": "split",

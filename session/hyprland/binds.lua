@@ -71,12 +71,8 @@ hl.bind("SUPER + D", hl.dsp.window.fullscreen(1))
 hl.bind("SUPER + C", hl.dsp.window.center())
 hl.bind("SUPER + SHIFT + P", hl.dsp.window.pin())
 hl.bind("SUPER + G", hl.dsp.group.toggle())
--- Float at 1000x660, centred; press again to tile back.
-hl.bind("SUPER + A", function()
-    hl.dispatch(hl.dsp.window.float())
-    hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 660 }))
-    hl.dispatch(hl.dsp.window.center())
-end)
+-- Float all windows in the current workspace, or tile them back.
+hl.bind("SUPER + A", hl.dsp.exec_cmd("hyprctl dispatch workspaceopt allfloat"))
 -- Split the current window's tile the other way (dwindle), and pseudo-tile a
 -- floating window so it keeps its aspect ratio inside the tiled grid.
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))

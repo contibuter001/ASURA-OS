@@ -368,11 +368,9 @@ mkdir -p "$INCLUDE_DIR/usr/share/icons/hicolor/scalable/apps"
 mkdir -p "$INCLUDE_DIR/usr/share/icons/hicolor/512x512/apps"
 mkdir -p "$INCLUDE_DIR/usr/share/pixmaps"
 
-# Toren Store desktop shortcut and store icon
+# Toren Store desktop shortcut and store icon (app launcher only, not Desktop)
 if [ -f "$REPO_ROOT/session/applications/toren-store.desktop" ]; then
 	cp "$REPO_ROOT/session/applications/toren-store.desktop" "$INCLUDE_DIR/usr/share/applications/"
-	cp "$REPO_ROOT/session/applications/toren-store.desktop" "$INCLUDE_DIR/etc/skel/Desktop/"
-	chmod 755 "$INCLUDE_DIR/etc/skel/Desktop/toren-store.desktop"
 fi
 if [ -f "$REPO_ROOT/shell/assets/toren-store.svg" ]; then
 	cp "$REPO_ROOT/shell/assets/toren-store.svg" "$INCLUDE_DIR/usr/share/icons/hicolor/scalable/apps/toren-store.svg"
@@ -383,11 +381,9 @@ if [ -f "$REPO_ROOT/shell/assets/toren-store.png" ]; then
 	cp "$REPO_ROOT/shell/assets/toren-store.png" "$INCLUDE_DIR/usr/share/pixmaps/toren-store.png"
 fi
 
-# Toren Installer desktop shortcut and icon
+# Toren Installer desktop shortcut and icon (app launcher only, not Desktop)
 if [ -f "$REPO_ROOT/session/applications/toren-installer.desktop" ]; then
 	cp "$REPO_ROOT/session/applications/toren-installer.desktop" "$INCLUDE_DIR/usr/share/applications/"
-	cp "$REPO_ROOT/session/applications/toren-installer.desktop" "$INCLUDE_DIR/etc/skel/Desktop/"
-	chmod 755 "$INCLUDE_DIR/etc/skel/Desktop/toren-installer.desktop"
 fi
 if [ -f "$REPO_ROOT/shell/assets/toren-installer.svg" ]; then
 	cp "$REPO_ROOT/shell/assets/toren-installer.svg" "$INCLUDE_DIR/usr/share/icons/hicolor/scalable/apps/toren-installer.svg"
@@ -1250,13 +1246,11 @@ mkdir -p "$ROOTFS/home/toren/.config/toren" \
          "$ROOTFS/home/toren/Pictures" "$ROOTFS/home/toren/Videos" \
          "$ROOTFS/etc/skel/.config/toren" \
          "$INCLUDE_DIR/etc/skel/Desktop"
-# Ensure live user desktop shortcuts are deployed and executable
 mkdir -p "$ROOTFS/home/toren/Desktop"
-if [ -d "$ROOTFS/etc/skel/Desktop" ]; then
-	cp -a "$ROOTFS/etc/skel/Desktop"/* "$ROOTFS/home/toren/Desktop/" 2>/dev/null || true
-fi
-chmod 755 "$ROOTFS/home/toren/Desktop"/*.desktop 2>/dev/null || true
 chown -R toren:toren "$ROOTFS/home/toren/Desktop" 2>/dev/null || true
+if [ -f "$ROOTFS/usr/share/applications/nemo.desktop" ]; then
+	sed -i 's/^Name=.*/Name=Files/' "$ROOTFS/usr/share/applications/nemo.desktop"
+fi
 if [ -d "$ROOTFS/usr/share/toren" ]; then
 	cp -a "$ROOTFS/usr/share/toren"/* "$ROOTFS/home/toren/.config/toren/"
 	cp -a "$ROOTFS/usr/share/toren"/* "$ROOTFS/etc/skel/.config/toren/"

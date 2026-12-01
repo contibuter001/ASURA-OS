@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Files
+Comment=Access and organize files
+Exec=nemo %U
+Icon=system-file-manager
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GNOME;GTK;Utility;Core;FileManager;
+MimeType=inode/directory;application/x-gnome-saved-search;
+Keywords=folders;filesystem;explore;disk;view;
