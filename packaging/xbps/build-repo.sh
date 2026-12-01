@@ -48,7 +48,7 @@ done
 
 # Files another Void package owns cannot be in this one (xbps refuses the
 # install); apply-repo.sh keeps installing ASURA's copies of them.
-for f in etc/nftables.conf etc/turnstile/turnstile.conf; do
+for f in etc/nftables.conf etc/turnstile/turnstile.conf usr/bin/hyprland-dialog; do
 	rm -f "$STAGE/$f"
 done
 
