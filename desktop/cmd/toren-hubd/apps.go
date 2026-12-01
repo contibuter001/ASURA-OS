@@ -48,8 +48,8 @@ var appRoleDefs = []struct {
 		{"VS Code", "code"}, {"VSCodium", "codium"}, {"Sublime Text", "subl"},
 	}},
 
-	{"files", "File manager", "thunar", [][2]string{
-		{"Thunar", "thunar"}, {"Files (Nautilus)", "nautilus"}, {"Dolphin", "dolphin"},
+	{"files", "File manager", "dolphin", [][2]string{
+		{"Dolphin", "dolphin"}, {"Files (Nautilus)", "nautilus"}, {"Thunar", "thunar"},
 		{"Nemo", "nemo"}, {"PCManFM", "pcmanfm-qt"}, {"Yazi", "ghostty -e yazi"},
 	}},
 	{"notes", "Notes", "", [][2]string{

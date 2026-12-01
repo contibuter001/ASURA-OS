@@ -169,14 +169,13 @@ applications:
   packages:
     - chromium
     - flatpak
-    - Thunar
-    - thunar-volman
-    - thunar-archive-plugin
-    - xarchiver
+    - dolphin
+    - ark
+    - kio-extras
+    - ffmpegthumbs
     - unzip
     - gvfs
     - gvfs-mtp
-    - tumbler
     - nano
     - xdg-user-dirs
 

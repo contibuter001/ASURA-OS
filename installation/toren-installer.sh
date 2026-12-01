@@ -872,7 +872,7 @@ fi
 printf "${GREEN}✓ Filesystems ready and mounted.${RESET}\n"
 
 printf "${WHITE}${BOLD}[3/5] Deploying Toren Linux system image (rootfs)...${RESET}\n"
-rsync -aAX --info=progress2 \
+rsync -aAXW --info=progress2 \
 	--exclude='/dev/*' \
 	--exclude='/proc/*' \
 	--exclude='/sys/*' \
@@ -1127,7 +1127,7 @@ cat >"$TARGET_DIR/etc/sudoers.d/zz-toren-session" <<'SUDOERS'
 # granted because sudo resolves a bare name through secure_path, where
 # /usr/sbin precedes /usr/bin. The file name sorts after "wheel" because
 # sudo applies the last matching sudoers entry.
-Cmnd_Alias TOREN_SESSION_PLYMOUTH = /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/killall -9 plymouthd, /usr/sbin/killall -9 plymouthd, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
+Cmnd_Alias TOREN_SESSION_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/killall -9 plymouthd, /usr/sbin/killall -9 plymouthd, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
 %wheel ALL=(root) NOPASSWD: TOREN_SESSION_PLYMOUTH
 SUDOERS
 chmod 0440 "$TARGET_DIR/etc/sudoers.d/zz-toren-session"
@@ -1150,7 +1150,7 @@ rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/s
 # Best effort: offline, or no mirror answering, keeps ASURA's default.
 if [ -x "$TARGET_DIR/usr/bin/toren" ]; then
 	echo "Choosing the quickest package mirror..."
-	timeout 60 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1 || true
+	timeout 8 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1 || true
 fi
 
 # Layer 3 Tuning: Configure zramen zstd compression
@@ -1171,7 +1171,7 @@ GRUB_DISTRIBUTOR="Toren Linux"
 GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
 GRUB_TIMEOUT=3
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 vt.global_cursor_default=0 fbcon=nodefer console=ttyS0,115200 console=tty0"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=ttyS0,115200 console=tty0"
 GRUB_DISABLE_OS_PROBER=false
 GRUBDEF
 
@@ -1183,6 +1183,8 @@ fi
 
 # Ensure Plymouth theme and dracut configuration exist on installed target
 mkdir -p "$TARGET_DIR/etc/plymouth" "$TARGET_DIR/etc/dracut.conf.d"
+rm -f "$TARGET_DIR/usr/lib/plymouth/renderers/drm.so"
+printf 'compress="zstd"\n' >"$TARGET_DIR/etc/dracut.conf.d/10-toren-zstd.conf"
 cat >"$TARGET_DIR/etc/plymouth/plymouthd.conf" <<'EOF'
 [Daemon]
 Theme=toren
@@ -1193,7 +1195,7 @@ EOF
 cat >"$TARGET_DIR/etc/dracut.conf.d/50-plymouth.conf" <<'EOF'
 add_dracutmodules+=" plymouth "
 add_drivers+=" vboxvideo vmwgfx bochs virtio_gpu qxl simpledrm "
-install_optional_items+=" /usr/lib/plymouth/script.so /usr/lib/plymouth/label.so /usr/lib/plymouth/label-pango.so /usr/lib/plymouth/renderers/drm.so /usr/lib/plymouth/renderers/frame-buffer.so /etc/fonts/fonts.conf /etc/fonts/local.conf /usr/share/fonts/TTF/DejaVuSans.ttf /usr/share/fonts/TTF/DejaVuSans-Bold.ttf /usr/share/fonts/TTF/DejaVuSansMono.ttf "
+install_optional_items+=" /usr/lib/plymouth/script.so /usr/lib/plymouth/label.so /usr/lib/plymouth/label-pango.so /usr/lib/plymouth/renderers/frame-buffer.so /etc/fonts/fonts.conf /etc/fonts/local.conf /usr/share/fonts/TTF/DejaVuSans.ttf /usr/share/fonts/TTF/DejaVuSans-Bold.ttf /usr/share/fonts/TTF/DejaVuSansMono.ttf "
 EOF
 
 if [ -d "$TARGET_DIR/usr/share/plymouth/themes/toren" ]; then

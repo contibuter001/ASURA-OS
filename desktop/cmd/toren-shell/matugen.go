@@ -1110,6 +1110,8 @@ func templateGroup(block string) string {
 		return "qt"
 	case "hypr":
 		return "hyprland"
+	case "ghostty", "ghostty_user":
+		return "ghostty"
 	default:
 		return block
 	}

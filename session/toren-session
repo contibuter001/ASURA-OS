@@ -19,9 +19,19 @@ exec >>"$LOG" 2>&1
 
 echo "--- toren-session $(date -Is) ${XDG_SESSION_ID:-no-session-id}"
 
-# Dismiss Plymouth boot splash with retain-splash so the splash holds until Hyprland page flips
+# Dismiss Plymouth boot splash synchronously so DRM master and VT are released before Hyprland starts
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-    plymouth --quit --retain-splash 2>/dev/null || sudo -n plymouth --quit --retain-splash 2>/dev/null || plymouth --quit 2>/dev/null || true
+    sudo -n plymouth deactivate 2>/dev/null || plymouth deactivate 2>/dev/null || true
+    sudo -n plymouth --quit --wait 2>/dev/null || plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || true
+    _pw=0
+    while plymouth --ping 2>/dev/null && [ "$_pw" -lt 20 ]; do
+        sleep 0.1
+        _pw=$((_pw + 1))
+    done
+    if plymouth --ping 2>/dev/null; then
+        sudo -n pkill -9 -x plymouthd 2>/dev/null || true
+        sleep 0.2
+    fi
 fi
 
 # The two desktop names are different strings and both are deliberate.

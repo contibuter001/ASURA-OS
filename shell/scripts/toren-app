@@ -129,7 +129,7 @@ fallback() {
 		;;
 
 	files)
-		first_of nautilus nemo thunar dolphin pcmanfm-qt pcmanfm caja && return 0
+		first_of dolphin nautilus nemo thunar pcmanfm-qt pcmanfm caja && return 0
 		have xdg-open && printf 'xdg-open %s' "${HOME:-/}"
 		;;
 	notes)

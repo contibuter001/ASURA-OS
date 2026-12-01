@@ -157,20 +157,21 @@ Rectangle {
         const clean = line.replace(/\x1b\[[0-9;]*m/g, "");
         if (!clean) return;
         installLog += clean + "\n";
+        if (!installing) return;
         const lower = clean.toLowerCase();
-        if (lower.indexOf("partition") >= 0 || lower.indexOf("formatting") >= 0) {
+        if (lower.indexOf("[1/5]") >= 0 || lower.indexOf("partitioning") >= 0) {
             installProgress = Math.max(installProgress, 20);
             installStatus = I18n.tr("Partitioning and formatting drive...");
-        } else if (lower.indexOf("copying") >= 0 || lower.indexOf("unsquash") >= 0 || lower.indexOf("system") >= 0) {
+        } else if (lower.indexOf("[2/5]") >= 0 || lower.indexOf("[3/5]") >= 0 || lower.indexOf("deploying toren") >= 0) {
             installProgress = Math.max(installProgress, 45);
             installStatus = I18n.tr("Installing Toren Linux system files...");
-        } else if (lower.indexOf("user") >= 0 || lower.indexOf("locale") >= 0 || lower.indexOf("timezone") >= 0) {
+        } else if (lower.indexOf("[4/5]") >= 0 || lower.indexOf("configuring system services") >= 0) {
             installProgress = Math.max(installProgress, 70);
             installStatus = I18n.tr("Configuring user account and locale...");
-        } else if (lower.indexOf("bootloader") >= 0 || lower.indexOf("grub") >= 0 || lower.indexOf("initramfs") >= 0) {
+        } else if (lower.indexOf("[5/5]") >= 0 || lower.indexOf("installing bootloader") >= 0) {
             installProgress = Math.max(installProgress, 88);
             installStatus = I18n.tr("Installing bootloader and initramfs...");
-        } else if (lower.indexOf("verification") >= 0 || lower.indexOf("complete") >= 0) {
+        } else if (lower.indexOf("verification") >= 0 || lower.indexOf("installation complete") >= 0) {
             installProgress = Math.max(installProgress, 96);
             installStatus = I18n.tr("Verifying installation...");
         }
@@ -826,6 +827,15 @@ Rectangle {
                     width: parent.width
                     height: Tokens.border
                     color: Tokens.line
+                }
+
+                ActionBtn {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: Tokens.s6
+                    visible: root.step < 4
+                    text: I18n.tr("Try Toren Linux")
+                    onClicked: Qt.quit()
                 }
 
                 Row {
