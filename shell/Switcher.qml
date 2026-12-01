@@ -32,6 +32,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
+import qs.Services
 
 PanelWindow {
     id: switcher
@@ -113,8 +114,15 @@ PanelWindow {
 
     Timer {
         id: dwell
-        interval: 450
+        interval: 650
         onTriggered: switcher.visible = false
+    }
+
+    function iconFor(className) {
+        if (!className) return ""
+        var desktop = DesktopEntries.heuristicLookup(className)
+        var byEntry = (desktop && desktop.icon) ? Icons.path(desktop.icon, true) : ""
+        return byEntry !== "" ? byEntry : Icons.path(className.toLowerCase(), true)
     }
 
     // advance and reverse are what the keybinds call. A press loads the list on
@@ -154,61 +162,122 @@ PanelWindow {
     }
 
     Rectangle {
+        id: card
         anchors.centerIn: parent
-        width: Math.min(560, switcher.width - 80)
-        height: Math.min(list.implicitHeight + 32, switcher.height - 80)
-        radius: 12
+        readonly property int tileW: 108
+        readonly property int tileH: 112
+        readonly property int gap: 8
+        readonly property int pad: 16
+        readonly property int maxCols: Math.max(1, Math.floor((switcher.width - 80 - pad * 2 + gap) / (tileW + gap)))
+        readonly property int cols: Math.max(1, Math.min(switcher.windows.length, maxCols))
+        readonly property int rows: Math.max(1, Math.ceil(switcher.windows.length / cols))
+
+        width: cols * tileW + Math.max(0, cols - 1) * gap + pad * 2
+        height: Math.min(rows * tileH + Math.max(0, rows - 1) * gap + pad * 2, switcher.height - 80)
+        radius: 16
         color: Theme.surface
         border.width: 1
         border.color: Theme.lineDivider
 
-        Column {
-            id: list
+        Flow {
+            id: grid
             anchors.centerIn: parent
-            width: parent.width - 32
-            spacing: 2
+            width: card.cols * card.tileW + Math.max(0, card.cols - 1) * card.gap
+            spacing: card.gap
 
             Repeater {
                 model: switcher.windows
 
                 Rectangle {
+                    id: tile
                     required property var modelData
                     required property int index
 
-                    width: list.width
-                    height: 36
-                    radius: 6
-                    color: index === switcher.selected ? Theme.indicator : "transparent"
+                    width: card.tileW
+                    height: card.tileH
+                    radius: 12
 
-                    // `class` is a reserved word, so it is read by key and not by
-                    // attribute. A window with no class is listed by its title,
-                    // which is the only thing it has.
-                    readonly property string name: modelData["class"] || modelData.title
+                    readonly property string cls: modelData["class"] || ""
+                    readonly property string name: modelData.title || cls
+                    readonly property string appLabel: cls || modelData.title
+                    readonly property string iconSource: switcher.iconFor(cls)
+                    readonly property string wsName: (modelData.workspace ?? {}).name ?? ""
                     readonly property bool picked: index === switcher.selected
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.right: workspaceLabel.left
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        text: parent.name
-                        color: parent.picked ? Theme.inkInverse : Theme.inkPrimary
-                        font.pixelSize: 13
-                        elide: Text.ElideRight
+                    color: picked
+                        ? Qt.rgba(Theme.indicator.r, Theme.indicator.g, Theme.indicator.b, 0.22)
+                        : "transparent"
+                    border.width: picked ? 2 : 0
+                    border.color: Theme.indicator
+
+                    // Workspace badge in the top-right corner for cross-workspace clarity
+                    Rectangle {
+                        visible: tile.wsName !== ""
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.topMargin: 6
+                        anchors.rightMargin: 6
+                        width: Math.max(18, wsText.implicitWidth + 8)
+                        height: 18
+                        radius: 9
+                        color: tile.picked ? Theme.indicator : Qt.rgba(Theme.inkPrimary.r, Theme.inkPrimary.g, Theme.inkPrimary.b, 0.14)
+
+                        Text {
+                            id: wsText
+                            anchors.centerIn: parent
+                            text: tile.wsName
+                            color: tile.picked ? Theme.inkInverse : Theme.inkSecondary
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    // Centered App Icon (Ubuntu Alt+Tab style)
+                    Image {
+                        id: appIcon
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        anchors.topMargin: 18
+                        width: 48
+                        height: 48
+                        source: tile.iconSource
+                        sourceSize.width: 48
+                        sourceSize.height: 48
+                        smooth: true
+                        asynchronous: true
+                        visible: source !== "" && status === Image.Ready
+                    }
+
+                    Rectangle {
+                        anchors.centerIn: appIcon
+                        width: 44
+                        height: 44
+                        radius: 10
+                        visible: !appIcon.visible
+                        color: Qt.rgba(Theme.inkPrimary.r, Theme.inkPrimary.g, Theme.inkPrimary.b, 0.12)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: (tile.appLabel || "?").slice(0, 1).toUpperCase()
+                            color: Theme.inkPrimary
+                            font.pixelSize: 20
+                            font.weight: Font.Bold
+                        }
                     }
 
                     Text {
-                        id: workspaceLabel
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        // The workspace number is what makes a cross-workspace
-                        // switch legible: without it, focusing a window that is
-                        // not on screen looks like nothing happened.
-                        text: (modelData.workspace ?? {}).name ?? ""
-                        color: parent.picked ? Theme.inkInverse : Theme.inkSecondary
-                        font.pixelSize: 11
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        anchors.bottomMargin: 10
+                        text: tile.appLabel
+                        color: tile.picked ? Theme.inkPrimary : Theme.inkSecondary
+                        font.pixelSize: 12
+                        font.weight: tile.picked ? Font.DemiBold : Font.Normal
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                     }
                 }
             }

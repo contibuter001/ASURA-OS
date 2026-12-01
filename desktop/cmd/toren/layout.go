@@ -188,7 +188,20 @@ type hyprWorkspace struct {
 type hyprClient struct {
 	Address   string        `json:"address"`
 	Floating  bool          `json:"floating"`
+	Monitor   int           `json:"monitor"`
+	At        [2]int        `json:"at"`
+	Size      [2]int        `json:"size"`
 	Workspace hyprWorkspace `json:"workspace"`
+}
+
+type hyprMonitor struct {
+	ID       int     `json:"id"`
+	X        int     `json:"x"`
+	Y        int     `json:"y"`
+	Width    int     `json:"width"`
+	Height   int     `json:"height"`
+	Scale    float64 `json:"scale"`
+	Reserved [4]int  `json:"reserved"`
 }
 
 func activeWorkspaceID(run runner.Func) (string, error) {
@@ -381,6 +394,88 @@ func floatWorkspace(ws string, run runner.Func) {
 		floated[ws] = append(floated[ws], c.Address)
 	}
 	saveFloated(floated)
+	clampFloatedWindows(ws, run)
+}
+
+func monitorMap(run runner.Func) map[int]hyprMonitor {
+	outp, err := run("hyprctl", "-j", "monitors")
+	if err != nil {
+		return nil
+	}
+	var mons []hyprMonitor
+	if json.Unmarshal([]byte(outp), &mons) != nil {
+		return nil
+	}
+	m := make(map[int]hyprMonitor, len(mons))
+	for _, mon := range mons {
+		m[mon.ID] = mon
+	}
+	return m
+}
+
+// clampFloatedWindows ensures floated windows fit inside their monitor's usable work area.
+func clampFloatedWindows(ws string, run runner.Func) {
+	mons := monitorMap(run)
+	if len(mons) == 0 {
+		return
+	}
+	const pad = 16
+	for _, c := range workspaceClients(ws, run) {
+		if !c.Floating {
+			continue
+		}
+		mon, ok := mons[c.Monitor]
+		if !ok || mon.Width <= 0 || mon.Height <= 0 {
+			continue
+		}
+		scale := mon.Scale
+		if scale <= 0 {
+			scale = 1
+		}
+		monW := int(float64(mon.Width) / scale)
+		monH := int(float64(mon.Height) / scale)
+		minX := mon.X + mon.Reserved[0] + pad
+		minY := mon.Y + mon.Reserved[1] + pad
+		maxX := mon.X + monW - mon.Reserved[2] - pad
+		maxY := mon.Y + monH - mon.Reserved[3] - pad
+		maxW := maxX - minX
+		maxH := maxY - minY
+		if maxW <= 0 || maxH <= 0 {
+			continue
+		}
+
+		w, h := c.Size[0], c.Size[1]
+		if w > maxW || h > maxH {
+			if w > maxW {
+				w = maxW
+			}
+			if h > maxH {
+				h = maxH
+			}
+			_, _ = run("hyprctl", "dispatch",
+				fmt.Sprintf("hl.dsp.window.resize({ x = %d, y = %d, window = %s })",
+					w, h, luaString("address:"+c.Address)))
+		}
+
+		x, y := c.At[0], c.At[1]
+		if x+w > maxX {
+			x = maxX - w
+		}
+		if x < minX {
+			x = minX
+		}
+		if y+h > maxY {
+			y = maxY - h
+		}
+		if y < minY {
+			y = minY
+		}
+		if x != c.At[0] || y != c.At[1] {
+			_, _ = run("hyprctl", "dispatch",
+				fmt.Sprintf("hl.dsp.window.move({ x = %d, y = %d, window = %s })",
+					x, y, luaString("address:"+c.Address)))
+		}
+	}
 }
 
 // unfloatWorkspace tiles again the windows floatWorkspace floated.
