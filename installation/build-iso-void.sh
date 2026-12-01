@@ -767,6 +767,21 @@ ColorScheme=Toren
 Theme=Papirus-Dark
 EOF
 
+mkdir -p "$INCLUDE_DIR/etc/skel/.local/state"
+cat >"$INCLUDE_DIR/etc/skel/.local/state/dolphinstaterc" <<'EOF'
+[FoldersPanel]
+Visible=false
+
+[InformationPanel]
+Visible=false
+
+[PlacesPanel]
+Visible=true
+
+[TerminalPanel]
+Visible=false
+EOF
+
 cat >"$INCLUDE_DIR/etc/skel/.config/qt6ct/qt6ct.conf" <<'EOF'
 [Appearance]
 color_scheme_path=~/.config/qt6ct/colors/toren.conf
@@ -1250,9 +1265,10 @@ for _u in toren; do
 	cp -a "$ROOTFS/etc/skel/.config/ghostty"/* "$ROOTFS/home/$_u/.config/ghostty/" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/dolphinrc" "$ROOTFS/home/$_u/.config/dolphinrc" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/kdeglobals" "$ROOTFS/home/$_u/.config/kdeglobals" 2>/dev/null || true
-	mkdir -p "$ROOTFS/home/$_u/.config/qt6ct"
+	mkdir -p "$ROOTFS/home/$_u/.config/qt6ct" "$ROOTFS/home/$_u/.local/state"
 	cp -a "$ROOTFS/etc/skel/.config/qt6ct"/* "$ROOTFS/home/$_u/.config/qt6ct/" 2>/dev/null || true
 	sed -i "s|~/.config|/home/$_u/.config|g" "$ROOTFS/home/$_u/.config/qt6ct/qt6ct.conf" 2>/dev/null || true
+	cp -a "$ROOTFS/etc/skel/.local/state/dolphinstaterc" "$ROOTFS/home/$_u/.local/state/dolphinstaterc" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/fastfetch"/* "$ROOTFS/home/$_u/.config/fastfetch/" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.config/opencode" "$ROOTFS/home/$_u/.config/" 2>/dev/null || true
 	cp -a "$ROOTFS/etc/skel/.agents" "$ROOTFS/home/$_u/" 2>/dev/null || true

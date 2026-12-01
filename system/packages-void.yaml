@@ -107,6 +107,7 @@ desktop:
     - qt6-svg
     - qt6-multimedia
     - qt6-wayland
+    - qt6ct
     - qt6-imageformats
     - qt6-qt5compat
     - qt6-position

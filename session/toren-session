@@ -1,3 +1,5 @@
+
+
 #!/bin/sh
 # Toren session entry point.
 #
@@ -132,7 +134,11 @@ unset DRI_PRIME
 export GDK_BACKEND=wayland
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM=wayland
-export QT_QPA_PLATFORMTHEME=gtk3
+if command -v qt6ct >/dev/null 2>&1; then
+    export QT_QPA_PLATFORMTHEME=qt6ct
+else
+    export QT_QPA_PLATFORMTHEME=gtk3
+fi
 export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 
 # GTK app corners: square unless the user turned rounded corners on (Settings ->

@@ -72,6 +72,22 @@ general="Inter,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 EOF
 fi
 
+state="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$state"
+cat >"$state/dolphinstaterc" <<'EOF'
+[FoldersPanel]
+Visible=false
+
+[InformationPanel]
+Visible=false
+
+[PlacesPanel]
+Visible=true
+
+[TerminalPanel]
+Visible=false
+EOF
+
 if [ ! -f "$cfg/kdeglobals" ]; then
 	cat >"$cfg/kdeglobals" <<'EOF'
 [General]
@@ -81,4 +97,5 @@ ColorScheme=Toren
 Theme=Papirus-Dark
 EOF
 fi
+command -v toren >/dev/null 2>&1 && toren theme render >/dev/null 2>&1 || true
 exit 0
