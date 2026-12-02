@@ -21,7 +21,10 @@ QuickToggleModel {
         interval: 300
         repeat: false
         onTriggered: {
-            Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
+            // Toren's screenshot tool, the same one the Print key opens, run
+            // directly: the old `qs -p ... ipc call region screenshot` round
+            // trip did nothing on Toren.
+            Quickshell.execDetached(["toren-shot"]);
         }
     }
 

@@ -15,6 +15,7 @@ Item {
         { key: "Ctrl+S", label: I18n.tr("Save") },
         { key: "Ctrl+P", label: I18n.tr("Pin") },
         { key: "Ctrl+U", label: I18n.tr("Upload") },
+        { key: "Ctrl+L", label: I18n.tr("Google Lens") },
         { key: "Enter", label: I18n.tr("Copy and save") },
         { key: "Ctrl+Z", label: I18n.tr("Undo") },
         { key: "Ctrl+Shift+Z", label: I18n.tr("Redo") },

@@ -656,7 +656,20 @@ ShellRoot {
     function doUpload() {
         var tmp = "/tmp/toren-shot-upload.png";
         grabTo(tmp, function (ok) {
-            if (ok) { root.shutter(); uploadProc.run(tmp); }
+            if (ok) { root.shutter(); uploadProc.run(tmp, false); }
+            else Qt.quit();
+        });
+    }
+
+    /**
+     * Searches the shot with Google Lens. Lens takes an image by URL, so the shot
+     * goes to the same temporary host as Upload (kept for an hour, not 72) and
+     * the browser opens Lens on that link.
+     */
+    function doLens() {
+        var tmp = "/tmp/toren-shot-lens.png";
+        grabTo(tmp, function (ok) {
+            if (ok) { root.shutter(); uploadProc.run(tmp, true); }
             else Qt.quit();
         });
     }
@@ -757,16 +770,22 @@ ShellRoot {
     Process {
         id: uploadProc
         stdout: StdioCollector { id: uploadOut }
-        function run(file) {
+        property bool forLens: false
+        function run(file, lens) {
+            forLens = lens;
             command = ["curl", "-sf", "--max-time", "30", "-A", "Mozilla/5.0", "-F", "reqtype=fileupload",
-                "-F", "time=72h", "-F", "fileToUpload=@" + file,
+                "-F", "time=" + (lens ? "1h" : "72h"), "-F", "fileToUpload=@" + file,
                 "https://litterbox.catbox.moe/resources/internals/api.php"];
             running = true;
         }
         onExited: (code) => {
             var url = uploadOut.text.trim();
             console.log("toren-shot: upload exit " + code + " url=" + JSON.stringify(url));
-            if (code === 0 && url.indexOf("http") === 0) root.copyTextAndQuit(url);
+            if (code === 0 && url.indexOf("http") === 0 && uploadProc.forLens) {
+                root.exported = true;
+                Quickshell.execDetached(["xdg-open", "https://lens.google.com/uploadbyurl?url=" + encodeURIComponent(url)]);
+                root.quitSoon();
+            } else if (code === 0 && url.indexOf("http") === 0) root.copyTextAndQuit(url);
             else {
                 root.notifySend(I18n.tr("Upload failed"), I18n.tr("The shot was not uploaded; check the network."));
                 Qt.quit();
@@ -812,6 +831,7 @@ ShellRoot {
             if (e.key === Qt.Key_S) { root.doSave(); return true; }
             if (e.key === Qt.Key_P) { root.doPin(); return true; }
             if (e.key === Qt.Key_U) { root.doUpload(); return true; }
+            if (e.key === Qt.Key_L) { root.doLens(); return true; }
             if (e.key === Qt.Key_Z) { if (shift) root.redo(); else root.undo(); return true; }
             if (e.key === Qt.Key_Y) { root.redo(); return true; }
             return false;
@@ -959,6 +979,7 @@ ShellRoot {
                     onCopyRequested: root.doCopy()
                     onSaveRequested: root.doSave()
                     onUploadRequested: root.doUpload()
+                    onLensRequested: root.doLens()
                     onPinRequested: root.doPin()
                     onHelpRequested: root.shortcutsOpen = !root.shortcutsOpen
                     onSettingsRequested: root.settingsOpen = !root.settingsOpen

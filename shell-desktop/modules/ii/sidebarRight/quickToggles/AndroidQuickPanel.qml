@@ -34,7 +34,24 @@ AbstractQuickPanel {
     }
 
     // Toggles
-    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang"]
+    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "darkMode", "cloudflareWarp", "screenSnip", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile"]
+    // Toggles Toren no longer offers. They are dropped from a saved layout
+    // too, so an older config does not keep showing them.
+    readonly property list<string> removedToggleTypes: ["gameMode", "colorPicker", "musicRecognition", "antiFlashbang", "easyEffects"]
+    function pruneRemovedToggles() {
+        const list = Config.options.sidebar.quickToggles.android.toggles;
+        for (let i = list.length - 1; i >= 0; i--) {
+            if (list[i] && root.removedToggleTypes.includes(list[i].type))
+                list.splice(i, 1);
+        }
+    }
+    Component.onCompleted: if (Config.ready) root.pruneRemovedToggles()
+    Connections {
+        target: Config
+        function onReadyChanged() {
+            if (Config.ready) root.pruneRemovedToggles();
+        }
+    }
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
     readonly property list<var> toggleRows: toggleRowsForList(toggles)

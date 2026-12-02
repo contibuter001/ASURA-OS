@@ -34,6 +34,7 @@ Item {
     signal copyRequested()
     signal saveRequested()
     signal uploadRequested()
+    signal lensRequested()
     signal pinRequested()
     signal helpRequested()
     signal settingsRequested()
@@ -187,6 +188,7 @@ Item {
             IconButton { icon: "save"; tooltip: I18n.tr("Save") + "  (ctrl+s)"; onClicked: tb.saveRequested() }
             IconButton { icon: "pin"; tooltip: I18n.tr("Pin to desktop") + "  (ctrl+p)"; onClicked: tb.pinRequested() }
             IconButton { icon: "upload"; tooltip: I18n.tr("Upload") + "  (ctrl+u)"; onClicked: tb.uploadRequested() }
+            IconButton { icon: "lens"; tooltip: I18n.tr("Search with Google Lens") + "  (ctrl+l)"; onClicked: tb.lensRequested() }
 
             Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 20; color: Theme.hair; Layout.leftMargin: 3; Layout.rightMargin: 3 }
 
