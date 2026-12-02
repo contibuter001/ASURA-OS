@@ -21,50 +21,59 @@ case "$GID_NUM" in ''|*[!0-9]*) exit 0 ;; esac
 case "$PID" in ''|*[!0-9]*) PID=0 ;; esac
 [ "$UID_NUM" -ge 1000 ] 2>/dev/null || exit 0
 
+USER_NAME=$(id -nu "$UID_NUM" 2>/dev/null || true)
+[ -n "$USER_NAME" ] && command -v su >/dev/null 2>&1 || exit 0
+
+# Everything below that touches the user's files runs as the user: their
+# runtime directory is theirs to change, so root never writes in it (a swap
+# of the directory for a link would otherwise point root's write anywhere).
 RUNTIME_DIR="/run/user/$UID_NUM"
-if [ -d "$RUNTIME_DIR" ]; then
+if [ -d "$RUNTIME_DIR" ] && [ ! -L "$RUNTIME_DIR" ]; then
 	CRASH_DIR="$RUNTIME_DIR/toren-crashes"
 else
+	# No runtime directory: a per-user directory under a root-owned parent,
+	# made by root and then handed to the user before they write in it.
 	mkdir -p /run/toren-crashes
 	chmod 0755 /run/toren-crashes 2>/dev/null || true
 	CRASH_DIR="/run/toren-crashes/$UID_NUM"
+	if [ ! -e "$CRASH_DIR" ]; then
+		mkdir -m 0700 "$CRASH_DIR" 2>/dev/null || exit 0
+		chown "$UID_NUM:$GID_NUM" "$CRASH_DIR" 2>/dev/null || exit 0
+	fi
 fi
-
-# Create private per-user crash dir safely (avoid world-writable /tmp races).
-if [ ! -d "$CRASH_DIR" ] && [ ! -L "$CRASH_DIR" ]; then
-	mkdir -p "$CRASH_DIR"
-	chown "$UID_NUM:$GID_NUM" "$CRASH_DIR" 2>/dev/null || true
-	chmod 0700 "$CRASH_DIR" 2>/dev/null || true
-fi
-[ -d "$CRASH_DIR" ] && [ ! -L "$CRASH_DIR" ] || exit 0
 
 SAFE_EXE=$(printf '%s' "$EXE" | tr -cd 'A-Za-z0-9._-')
 [ -n "$SAFE_EXE" ] || SAFE_EXE="app"
-REPORT=$(mktemp "$CRASH_DIR/${SAFE_EXE}-${PID}-${STAMP}.XXXXXX.txt" 2>/dev/null) || exit 0
+CMDLINE=""
+if [ -r "/proc/$PID/cmdline" ]; then
+	CMDLINE=$(tr '\0' ' ' <"/proc/$PID/cmdline" 2>/dev/null || true)
+fi
 
-{
-	printf 'Executable: %s\n' "$EXE"
-	printf 'PID: %s\n' "$PID"
-	printf 'UID: %s GID: %s\n' "$UID_NUM" "$GID_NUM"
-	printf 'Signal: %s\n' "$SIG"
-	printf 'Timestamp: %s\n' "$STAMP"
-	if [ -r "/proc/$PID/cmdline" ]; then
-		printf 'Cmdline: %s\n' "$(tr '\0' ' ' <"/proc/$PID/cmdline" 2>/dev/null || true)"
-	fi
-} >"$REPORT" 2>/dev/null || true
-
-chown -h "$UID_NUM:$GID_NUM" "$REPORT" 2>/dev/null || true
-chmod 0600 "$REPORT" 2>/dev/null || true
+# The report is written by the user, and its text arrives on stdin; untrusted
+# values are positional parameters, never part of the script.
+REPORT=$(
+	{
+		printf 'Executable: %s\n' "$EXE"
+		printf 'PID: %s\n' "$PID"
+		printf 'UID: %s GID: %s\n' "$UID_NUM" "$GID_NUM"
+		printf 'Signal: %s\n' "$SIG"
+		printf 'Timestamp: %s\n' "$STAMP"
+		[ -n "$CMDLINE" ] && printf 'Cmdline: %s\n' "$CMDLINE"
+	} | su -s /bin/sh "$USER_NAME" -c '
+		umask 077
+		mkdir -p "$1" 2>/dev/null || exit 1
+		[ -d "$1" ] && [ ! -L "$1" ] || exit 1
+		f=$(mktemp "$1/$2-$3-$4.XXXXXX.txt") || exit 1
+		cat >"$f" && printf %s "$f"' _ "$CRASH_DIR" "$SAFE_EXE" "$PID" "$STAMP" 2>/dev/null
+) || exit 0
+[ -n "$REPORT" ] || exit 0
 
 BUS_SOCK="$RUNTIME_DIR/bus"
 if [ -S "$BUS_SOCK" ] && command -v notify-send >/dev/null 2>&1; then
-	USER_NAME=$(id -nu "$UID_NUM" 2>/dev/null || true)
-	if [ -n "$USER_NAME" ] && command -v su >/dev/null 2>&1; then
-		# Pass untrusted values as positional parameters to prevent shell injection.
-		su -s /bin/sh "$USER_NAME" -c \
-			'XDG_RUNTIME_DIR="$1" DBUS_SESSION_BUS_ADDRESS="unix:path=$2" exec notify-send -u critical -a "$3" -i dialog-error "$3 crashed (signal $4)" "Click to diagnose with AI agent. Report: $5"' \
-			_ "$RUNTIME_DIR" "$BUS_SOCK" "$EXE" "$SIG" "$REPORT" \
-			>/dev/null 2>&1 || true
-	fi
+	# Pass untrusted values as positional parameters to prevent shell injection.
+	su -s /bin/sh "$USER_NAME" -c \
+		'XDG_RUNTIME_DIR="$1" DBUS_SESSION_BUS_ADDRESS="unix:path=$2" exec notify-send -u critical -a "$3" -i dialog-error "$3 crashed (signal $4)" "Click to diagnose with AI agent. Report: $5"' \
+		_ "$RUNTIME_DIR" "$BUS_SOCK" "$EXE" "$SIG" "$REPORT" \
+		>/dev/null 2>&1 || true
 fi
 exit 0
