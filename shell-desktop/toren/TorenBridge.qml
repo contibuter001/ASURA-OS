@@ -63,7 +63,7 @@ Item {
     // own bar widgets, which set their own radii.
     Process {
         id: dockMarker
-        command: ["sh", "-c", "m=\"$1/desktop-layout-6\"; [ -e \"$m\" ] && exit 1; mkdir -p \"$1\" && touch \"$m\"", "sh", bridge.stateDir]
+        command: ["sh", "-c", "m=\"$1/desktop-layout-7\"; [ -e \"$m\" ] && exit 1; mkdir -p \"$1\" && touch \"$m\"", "sh", bridge.stateDir]
         onExited: (code) => {
             if (code !== 0)
                 return;
@@ -84,8 +84,8 @@ Item {
             Config.options.policies.ai = 0;
             Config.options.policies.weeb = 0;
             Config.options.dock.enable = true;
-            // The island dock auto-hides (Settings > Interface > Dock).
-            Config.options.dock.pinnedOnStartup = false;
+            // Keep the island dock visible by default (Settings > Interface > Dock).
+            Config.options.dock.pinnedOnStartup = true;
             // Apps in their own colours.
             Config.options.dock.monochromeIcons = false;
             Config.options.dock.pinnedApps = ["com.mitchellh.ghostty", "thunar", "chromium", "toren-store"];
