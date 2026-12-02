@@ -74,9 +74,8 @@ Scope {
                 right: true
             }
 
-            // Shown for good: windows stop above the island. Auto-hidden:
-            // windows use the whole screen and the island floats over them.
-            exclusiveZone: root.autoHide ? 0 : implicitHeight - (Appearance.sizes.hyprlandGapsOut) - (Appearance.sizes.elevationMargin - Appearance.sizes.hyprlandGapsOut)
+            // Float over running applications without pushing tiled windows up.
+            exclusiveZone: 0
 
             implicitWidth: dockBackground.implicitWidth
             WlrLayershell.namespace: "quickshell:dock"
