@@ -386,15 +386,89 @@ func floatWindow(addr, action string, run runner.Func) {
 // floatWorkspace floats the workspace's tiled windows and remembers them.
 func floatWorkspace(ws string, run runner.Func) {
 	floated := loadFloated()
+	var mine []string
 	for _, c := range workspaceClients(ws, run) {
 		if c.Floating {
 			continue
 		}
 		floatWindow(c.Address, "enable", run)
 		floated[ws] = append(floated[ws], c.Address)
+		mine = append(mine, c.Address)
 	}
 	saveFloated(floated)
+	shrinkFloatedWindows(ws, mine, run)
 	clampFloatedWindows(ws, run)
+}
+
+// Floating keeps a window's tiled size, and a lone tiled window fills the
+// screen, so floating alone looks like nothing happened. The windows toren
+// floats get a window-sized box instead: this share of the usable area,
+// centred, each one stepped down and right so none hides another.
+const (
+	floatShareW = 0.60
+	floatShareH = 0.65
+	floatStep   = 32
+)
+
+// floatBox is where the i-th of n newly floated windows goes on a monitor
+// whose usable area starts at (x0, y0) and is w by h.
+func floatBox(i, n, x0, y0, w, h int) (bx, by, bw, bh int) {
+	bw = int(float64(w) * floatShareW)
+	bh = int(float64(h) * floatShareH)
+	spread := (n - 1) * floatStep
+	bx = x0 + (w-bw-spread)/2 + i*floatStep
+	by = y0 + (h-bh-spread)/2 + i*floatStep
+	if bx < x0 {
+		bx = x0
+	}
+	if by < y0 {
+		by = y0
+	}
+	return bx, by, bw, bh
+}
+
+// shrinkFloatedWindows gives the windows toren just floated (addrs) a
+// window-sized box. Windows an app floated itself keep their size.
+func shrinkFloatedWindows(ws string, addrs []string, run runner.Func) {
+	if len(addrs) == 0 {
+		return
+	}
+	mons := monitorMap(run)
+	if len(mons) == 0 {
+		return
+	}
+	order := map[string]int{}
+	for i, a := range addrs {
+		order[a] = i
+	}
+	for _, c := range workspaceClients(ws, run) {
+		i, ok := order[c.Address]
+		if !ok {
+			continue
+		}
+		mon, ok := mons[c.Monitor]
+		if !ok || mon.Width <= 0 || mon.Height <= 0 {
+			continue
+		}
+		scale := mon.Scale
+		if scale <= 0 {
+			scale = 1
+		}
+		x0 := mon.X + mon.Reserved[0]
+		y0 := mon.Y + mon.Reserved[1]
+		w := int(float64(mon.Width)/scale) - mon.Reserved[0] - mon.Reserved[2]
+		h := int(float64(mon.Height)/scale) - mon.Reserved[1] - mon.Reserved[3]
+		if w <= 0 || h <= 0 {
+			continue
+		}
+		bx, by, bw, bh := floatBox(i, len(addrs), x0, y0, w, h)
+		_, _ = run("hyprctl", "dispatch",
+			fmt.Sprintf("hl.dsp.window.resize({ x = %d, y = %d, window = %s })",
+				bw, bh, luaString("address:"+c.Address)))
+		_, _ = run("hyprctl", "dispatch",
+			fmt.Sprintf("hl.dsp.window.move({ x = %d, y = %d, window = %s })",
+				bx, by, luaString("address:"+c.Address)))
+	}
 }
 
 func monitorMap(run runner.Func) map[int]hyprMonitor {

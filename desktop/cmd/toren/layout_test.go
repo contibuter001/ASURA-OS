@@ -98,6 +98,61 @@ func TestLayoutSetFloatAndBack(t *testing.T) {
 	}
 }
 
+func TestFloatShrinksTheWindowsItFloats(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+
+	// One tiled window filling a 1920x1080 monitor with a 40 px bar on top, and
+	// one window the app floated itself.
+	before := `[{"address":"0xa","floating":false,"monitor":0,"at":[0,40],"size":[1920,1040],"workspace":{"id":2}},` +
+		`{"address":"0xb","floating":true,"monitor":0,"at":[100,100],"size":[400,300],"workspace":{"id":2}}]`
+	after := `[{"address":"0xa","floating":true,"monitor":0,"at":[0,40],"size":[1920,1040],"workspace":{"id":2}},` +
+		`{"address":"0xb","floating":true,"monitor":0,"at":[100,100],"size":[400,300],"workspace":{"id":2}}]`
+	shrunk := `[{"address":"0xa","floating":true,"monitor":0,"at":[384,222],"size":[1152,676],"workspace":{"id":2}},` +
+		`{"address":"0xb","floating":true,"monitor":0,"at":[100,100],"size":[400,300],"workspace":{"id":2}}]`
+	monitors := `[{"id":0,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"reserved":[0,40,0,0]}]`
+	fake := runnertest.New().
+		Out("hyprctl -j activeworkspace", `{"id":2,"name":"2"}`).
+		Out("hyprctl reload", "ok").
+		Out("hyprctl -r eval return true", "ok").
+		Out("hyprctl -j clients", before).
+		Out("hyprctl -j clients", after).
+		Out("hyprctl -j clients", shrunk).
+		Out("hyprctl -j monitors", monitors).
+		Out(`hyprctl dispatch hl.dsp.window.float({ action = "enable", window = "address:0xa" })`, "ok").
+		Out(`hyprctl dispatch hl.dsp.window.resize({ x = 1152, y = 676, window = "address:0xa" })`, "ok").
+		Out(`hyprctl dispatch hl.dsp.window.move({ x = 384, y = 222, window = "address:0xa" })`, "ok").
+		Out(`notify-send -a Toren -r 47213 -t 1500 -i view-grid-symbolic Workspace 2: Floating layout`, "")
+
+	var out, errOut bytes.Buffer
+	if code := layoutMain([]string{"set", "float"}, &out, &errOut, fake.Run); code != exitOK {
+		t.Fatalf("set float = %d: %s", code, errOut.String())
+	}
+	if !fake.Ran(`hyprctl dispatch hl.dsp.window.resize({ x = 1152, y = 676, window = "address:0xa" })`) {
+		t.Errorf("the floated window was not shrunk to 60%% x 65%% of the usable area; calls:\n%s",
+			strings.Join(fake.Calls(), "\n"))
+	}
+	if !fake.Ran(`hyprctl dispatch hl.dsp.window.move({ x = 384, y = 222, window = "address:0xa" })`) {
+		t.Error("the floated window was not centred in the usable area")
+	}
+	for _, c := range fake.Calls() {
+		if strings.Contains(c, "0xb") {
+			t.Errorf("touched a window the app floated itself: %s", c)
+		}
+	}
+}
+
+func TestFloatBoxCascades(t *testing.T) {
+	x0, y0, _, _ := floatBox(0, 3, 0, 0, 1000, 1000)
+	x1, y1, _, _ := floatBox(1, 3, 0, 0, 1000, 1000)
+	if x1-x0 != floatStep || y1-y0 != floatStep {
+		t.Errorf("second window at (%d,%d), first at (%d,%d): want a %d px step", x1, y1, x0, y0, floatStep)
+	}
+	if x, y, w, h := floatBox(2, 3, 0, 0, 1000, 1000); x+w > 1000 || y+h > 1000 {
+		t.Errorf("last window (%d,%d %dx%d) leaves the area", x, y, w, h)
+	}
+}
+
 func TestLayoutRejectsUnknown(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	fake := runnertest.New().Out("hyprctl -j activeworkspace", `{"id":1,"name":"1"}`)
