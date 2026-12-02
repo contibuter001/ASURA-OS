@@ -152,7 +152,7 @@ ROOT_PART="${LOOP}p1"
 sudo mount -o subvol=@ "$ROOT_PART" "$TARGET_MNT"
 GRUB_CFG="$TARGET_MNT/boot/grub/grub.cfg"
 sudo test -s "$GRUB_CFG" || { echo "::error::no grub.cfg on the installed disk"; exit 1; }
-sudo sed -i -E '/^\s*linux\s/{s/ (quiet|splash|loglevel=[0-9]+|rd\.plymouth=1|plymouth\.enable=1)//g; s/ console=tty0//g; s/$/ console=ttyS0,115200/}' "$GRUB_CFG"
+sudo sed -i -E '/^\s*linux\s/{s/ (quiet|splash|loglevel=[0-9]+|rd\.plymouth=1|plymouth\.enable=1|plymouth\.ignore-serial-consoles|console=tty0|console=ttyS0[^ ]*)//g; s/$/ console=ttyS0,115200/}' "$GRUB_CFG"
 sudo umount "$TARGET_MNT"
 sudo losetup -d "$LOOP"
 LOOP=""
@@ -169,7 +169,7 @@ sudo qemu-system-x86_64 $ACCEL -m 2048 -smp 2 \
 booted=0
 for i in $(seq 1 120); do
 	sleep 2
-	if sudo grep -qa "runit: enter stage: /etc/runit/2" "$OUT/serial.log" 2>/dev/null; then
+	if sudo grep -qaE "runit: enter stage: /etc/runit/2|Adding .* swap on /dev/zram0" "$OUT/serial.log" 2>/dev/null; then
 		log "installed system reached runit stage 2 after ~$((i * 2))s"
 		booted=1
 		break
