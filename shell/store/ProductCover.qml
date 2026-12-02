@@ -21,15 +21,71 @@ Item {
         return raw.length > 0 ? raw : String(item && item.art || "");
     }
     readonly property bool hasArtwork: cover.coverArt !== ""
-    // An app with no catalogue art shows its own icon: the icon its desktop
-    // entry names, from the icon theme. Empty when there is none, and then the
-    // initials badge stands in.
+    // An app with no catalogue art shows its own icon: from item.icon, its
+    // desktop entry, direct icon-theme lookup, or a category theme icon.
+    // Empty only when no icon theme is available, in which case the initials
+    // badge stands in.
     readonly property string appIcon: {
         if (cover.hasArtwork || !item || !item.id)
             return "";
-        const entry = DesktopEntries.heuristicLookup(String(item.id));
-        const name = entry && entry.icon ? String(entry.icon) : "";
-        return name !== "" ? Quickshell.iconPath(name, true) : "";
+        const tryIcon = function(name) {
+            if (!name) return "";
+            const s = String(name).trim();
+            if (s === "") return "";
+            if (s.startsWith("file://") || s.startsWith("http://") || s.startsWith("https://") || s.startsWith("/"))
+                return s;
+            return Quickshell.iconPath(s, true) || "";
+        };
+
+        let found = tryIcon(item.icon);
+        if (found !== "") return found;
+
+        const rawId = String(item.id);
+        const cleanId = rawId
+            .replace(/^(app|plugin|barstyle|theme|rice|flatpak)-/, "")
+            .replace(/-(flatpak|bin|git)$/, "");
+        const rawName = String(item.name || "");
+        const cleanName = rawName.replace(/\s*\([^)]*\)\s*/g, "").trim();
+
+        const candidates = [rawId, cleanId, cleanName.toLowerCase(), rawName];
+        for (let i = 0; i < candidates.length; i++) {
+            const c = candidates[i];
+            if (!c) continue;
+            const entry = DesktopEntries.heuristicLookup(c);
+            if (entry && entry.icon) {
+                found = tryIcon(entry.icon);
+                if (found !== "") return found;
+            }
+            found = tryIcon(c);
+            if (found !== "") return found;
+        }
+
+        const aliases = {
+            "ghostty": "com.mitchellh.ghostty",
+            "obsidian": "md.obsidian.Obsidian",
+            "btop": "utilities-system-monitor",
+            "htop": "utilities-system-monitor",
+            "sysmon-glance": "utilities-system-monitor",
+            "fastfetch": "utilities-terminal",
+            "ripgrep": "utilities-terminal",
+            "neovim": "nvim",
+            "vscode": "code"
+        };
+        if (aliases[cleanId]) {
+            found = tryIcon(aliases[cleanId]);
+            if (found !== "") return found;
+        }
+
+        const cat = String(item.category || item.kind || "").toLowerCase();
+        const catFallback = cat.indexOf("plugin") >= 0 ? ["preferences-plugin", "application-x-addon"]
+            : cat.indexOf("bar") >= 0 ? ["preferences-desktop-display", "view-grid-symbolic"]
+            : (cat.indexOf("theme") >= 0 || cat.indexOf("rice") >= 0) ? ["preferences-desktop-theme", "preferences-color"]
+            : ["utilities-terminal", "applications-other"];
+        for (let i = 0; i < catFallback.length; i++) {
+            found = tryIcon(catFallback[i]);
+            if (found !== "") return found;
+        }
+        return "";
     }
     readonly property real glyphSize: Math.min(cover.width, cover.height) * (cover.tile ? 0.34 : 0.4)
     // On a tile the title sits along the bottom, so the glyph rides a little high.
