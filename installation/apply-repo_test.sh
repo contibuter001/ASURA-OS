@@ -52,7 +52,7 @@ echo old >"$T/root/usr/share/toren/shell-desktop/modules/settings/BarConfig.qml"
 ln -s toren "$T/root/usr/share/toren/shell-desktop/asura"
 sh "$APPLY" --no-packages --no-build "$REPO_ROOT" "$T/root" >"$T/log" 2>&1 || { cat "$T/log"; exit 1; }
 for f in \
-	usr/share/toren/shell/shell.qml \
+	usr/share/toren/shell/hub.qml \
 	usr/share/toren/shell-desktop/shell.qml \
 	usr/share/toren/shell-desktop/toren/TorenBridge.qml \
 	usr/share/toren/shell-desktop/matugen/config.toml \

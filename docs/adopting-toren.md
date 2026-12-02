@@ -512,8 +512,6 @@ GNOME.
 | `org.gnome.desktop.interface text-scaling-factor` | `org.toren.desktop text-scaling-factor` | Fractional scaling has no GNOME equivalent any more, so it is the one size knob that carries over cleanly. |
 | `org.gnome.desktop.background picture-uri`        | `org.toren.shell wallpaper-path`        |                                                                                                            |
 | `org.gnome.desktop.background picture-uri-dark`   | `org.toren.shell wallpaper-path-dark`   |                                                                                                            |
-| `org.gnome.shell favorite-apps`                   | `org.toren.shell favorites`             |                                                                                                            |
-| `org.gnome.desktop.wm.preferences button-layout`  | `org.toren.shell dock-position`         |                                                                                                            |
 | `org.gnome.desktop.screensaver lock-enabled`      | `org.toren.desktop lock-enabled`        |                                                                                                            |
 | `org.gnome.desktop.session idle-delay`            | `org.toren.desktop idle-delay`          |                                                                                                            |
 | `org.gnome.desktop.privacy lock-delay`            | `org.toren.desktop lock-delay`          |                                                                                                            |

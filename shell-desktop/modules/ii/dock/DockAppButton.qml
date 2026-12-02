@@ -76,7 +76,11 @@ DockButton {
     function hyprExec(argv) {
         const line = argv.map(root.shellQuote).join(" ");
         console.log("[dock] launching:", line);
-        Hyprland.dispatch("exec " + line);
+        // Through HyprDispatch, never Hyprland.dispatch("exec ..."): Toren runs
+        // Hyprland's Lua config (0.57+), where the old `exec` dispatcher text is
+        // rejected and nothing starts. HyprDispatch turns it into
+        // hl.dsp.exec_cmd(...), the same call Toren's own keybinds use.
+        HyprDispatch.run("exec " + line);
     }
 
     function launchApp() {
