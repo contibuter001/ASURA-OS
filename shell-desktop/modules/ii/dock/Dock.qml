@@ -83,13 +83,26 @@ Scope {
 
             implicitHeight: (Config.options?.dock.height ?? 70) + Appearance.sizes.elevationMargin + Appearance.sizes.hyprlandGapsOut + root.islandLift
 
+            Item {
+                id: dockInputBounds
+                anchors {
+                    top: parent.top
+                    bottom: parent.bottom
+                    horizontalCenter: parent.horizontalCenter
+                }
+                width: dockBackground.width
+            }
+
+            Region {
+                id: islandMaskRegion
+                item: dockInputBounds
+            }
+
             // Input: the island while it is shown, and the strip at the edge;
             // the rest is click-through to underlying windows.
             mask: Region {
                 item: revealArea
-                Region {
-                    item: dockRoot.reveal ? dockBackground : null
-                }
+                regions: dockRoot.reveal ? [islandMaskRegion] : []
             }
 
             Item {
@@ -158,13 +171,8 @@ Scope {
                     }
                 }
 
-                // Overlay above buttons so child MouseAreas cannot steal hover.
-                Item {
-                    anchors.fill: parent
-                    z: 100
-                    HoverHandler {
-                        id: islandHover
-                    }
+                HoverHandler {
+                    id: islandHover
                 }
             }
         }
