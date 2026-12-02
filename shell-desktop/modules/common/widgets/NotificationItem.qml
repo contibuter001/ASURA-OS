@@ -14,7 +14,7 @@ Item { // Notification item area
     property var notificationObject
     property bool expanded: false
     property bool onlyNotification: false
-    property bool sharp: false // square corners (the quick-settings panel)
+    property bool sharp: true // square corners
     property real fontSize: Appearance.font.pixelSize.small
     property real padding: onlyNotification ? 0 : 8
     property real summaryElideRatio: 0.85
@@ -263,6 +263,7 @@ Item { // Notification item area
 
                         RowLayout {
                             id: actionRowLayout
+                            width: Math.max(actionsFlickable.width, actionRowLayout.implicitWidth)
                             Layout.alignment: Qt.AlignBottom
 
                             NotificationActionButton {
@@ -281,8 +282,7 @@ Item { // Notification item area
                                 Layout.fillWidth: true
                                 buttonText: Translation.tr("Close")
                                 urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
-                                    (contentItem.implicitWidth + leftPadding + rightPadding)
+                                implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
 
                                 onClicked: {
                                     root.destroyWithAnimation()
@@ -318,8 +318,7 @@ Item { // Notification item area
                                 buttonRadius: root.sharp ? 0 : Appearance.rounding.small
                                 Layout.fillWidth: true
                                 urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
-                                    (contentItem.implicitWidth + leftPadding + rightPadding)
+                                implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
 
                                 onClicked: {
                                     Quickshell.clipboardText = notificationObject.body
