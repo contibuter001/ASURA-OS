@@ -218,6 +218,22 @@ DockButton {
                 }
             }
 
+            Rectangle {
+                visible: (appToplevel?.toplevels?.length ?? 0) > 0
+                anchors.top: iconImageLoader.bottom
+                anchors.topMargin: 2
+                anchors.horizontalCenter: iconImageLoader.horizontalCenter
+                width: root.appIsActive ? root.countDotWidth : root.countDotHeight
+                height: root.countDotHeight
+                radius: height / 2
+                color: root.appIsActive
+                    ? Appearance.colors.colPrimary
+                    : ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.35)
+                Behavior on width {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                }
+            }
+
             Loader {
                 active: Config.options.dock.monochromeIcons
                 anchors.fill: iconImageLoader
