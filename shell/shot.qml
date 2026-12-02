@@ -656,21 +656,40 @@ ShellRoot {
     function doUpload() {
         var tmp = "/tmp/toren-shot-upload.png";
         grabTo(tmp, function (ok) {
-            if (ok) { root.shutter(); uploadProc.run(tmp, false); }
+            if (ok) { root.shutter(); uploadProc.run(tmp); }
             else Qt.quit();
         });
     }
 
     /**
-     * Searches the shot with Google Lens. Lens takes an image by URL, so the shot
-     * goes to the same temporary host as Upload (kept for an hour, not 72) and
-     * the browser opens Lens on that link.
+     * Searches the shot with Google Lens, with no file host in between: the shot
+     * is written into a small local page (private to the user) that the browser
+     * opens and that posts the image straight to Lens, as Lens's own upload
+     * button does.
      */
+    readonly property string lensPage: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
+        + "/toren/lens.html"
     function doLens() {
+        if (root.exported) return;
         var tmp = "/tmp/toren-shot-lens.png";
+        var head = '<!doctype html><meta charset="utf-8"><title>Google Lens</title>'
+            + '<body style="background:#111;color:#bbb;font:15px sans-serif;padding:2em">Opening Google Lens…'
+            + '<form id="f" method="POST" enctype="multipart/form-data" '
+            + 'action="https://lens.google.com/v3/upload?ep=ccm&amp;s=&amp;st=' + Date.now() + '">'
+            + '<input type="file" name="encoded_image" id="i" hidden></form><script>const b=atob("';
+        var tail = '");const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);'
+            + 'const d=new DataTransfer();d.items.add(new File([u],"screenshot.png",{type:"image/png"}));'
+            + 'const i=document.getElementById("i");i.files=d.files;document.getElementById("f").submit();</script>';
         grabTo(tmp, function (ok) {
-            if (ok) { root.shutter(); uploadProc.run(tmp, true); }
-            else Qt.quit();
+            if (!ok) { Qt.quit(); return; }
+            root.exported = true;
+            root.shutter();
+            Quickshell.execDetached(["sh", "-c",
+                "umask 077; mkdir -p \"$(dirname \"$2\")\" && "
+                + "{ printf %s \"$3\"; base64 -w0 \"$1\"; printf %s \"$4\"; } > \"$2\" && rm -f \"$1\" "
+                + "&& xdg-open \"$2\" || notify-send -a toren \"Google Lens\" \"Could not open the browser\"",
+                "sh", tmp, root.lensPage, head, tail]);
+            root.quitSoon();
         });
     }
 
@@ -770,22 +789,16 @@ ShellRoot {
     Process {
         id: uploadProc
         stdout: StdioCollector { id: uploadOut }
-        property bool forLens: false
-        function run(file, lens) {
-            forLens = lens;
+        function run(file) {
             command = ["curl", "-sf", "--max-time", "30", "-A", "Mozilla/5.0", "-F", "reqtype=fileupload",
-                "-F", "time=" + (lens ? "1h" : "72h"), "-F", "fileToUpload=@" + file,
+                "-F", "time=72h", "-F", "fileToUpload=@" + file,
                 "https://litterbox.catbox.moe/resources/internals/api.php"];
             running = true;
         }
         onExited: (code) => {
             var url = uploadOut.text.trim();
             console.log("toren-shot: upload exit " + code + " url=" + JSON.stringify(url));
-            if (code === 0 && url.indexOf("http") === 0 && uploadProc.forLens) {
-                root.exported = true;
-                Quickshell.execDetached(["xdg-open", "https://lens.google.com/uploadbyurl?url=" + encodeURIComponent(url)]);
-                root.quitSoon();
-            } else if (code === 0 && url.indexOf("http") === 0) root.copyTextAndQuit(url);
+            if (code === 0 && url.indexOf("http") === 0) root.copyTextAndQuit(url);
             else {
                 root.notifySend(I18n.tr("Upload failed"), I18n.tr("The shot was not uploaded; check the network."));
                 Qt.quit();

@@ -38,18 +38,24 @@ AbstractQuickPanel {
     // Toggles Toren no longer offers. They are dropped from a saved layout
     // too, so an older config does not keep showing them.
     readonly property list<string> removedToggleTypes: ["gameMode", "colorPicker", "musicRecognition", "antiFlashbang", "easyEffects"]
-    function pruneRemovedToggles() {
+    // The panel has no edit mode: every toggle Toren offers is shown. A saved
+    // layout keeps its order; any toggle missing from it is added at the end.
+    function syncToggles() {
         const list = Config.options.sidebar.quickToggles.android.toggles;
         for (let i = list.length - 1; i >= 0; i--) {
-            if (list[i] && root.removedToggleTypes.includes(list[i].type))
+            if (!list[i] || root.removedToggleTypes.includes(list[i].type))
                 list.splice(i, 1);
         }
+        for (const type of root.availableToggleTypes) {
+            if (!list.some(t => t && t.type === type))
+                list.push({ type: type, size: 1 });
+        }
     }
-    Component.onCompleted: if (Config.ready) root.pruneRemovedToggles()
+    Component.onCompleted: if (Config.ready) root.syncToggles()
     Connections {
         target: Config
         function onReadyChanged() {
-            if (Config.ready) root.pruneRemovedToggles();
+            if (Config.ready) root.syncToggles();
         }
     }
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
