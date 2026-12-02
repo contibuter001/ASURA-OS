@@ -60,7 +60,9 @@ Item { // Player instance
     }
 
     onArtFilePathChanged: {
-        if (root.artUrl.length == 0) {
+        // The art URL comes from whatever is playing (a website, through the
+        // browser, can set it): only fetch http(s) and local files.
+        if (root.artUrl.length == 0 || !/^(https?|file):\/\//i.test(root.artUrl)) {
             root.artDominantColor = Appearance.m3colors.m3secondaryContainer
             return;
         }
@@ -77,7 +79,11 @@ Item { // Player instance
         id: coverArtDownloader
         property string targetFile: root.artUrl
         property string artFilePath: root.artFilePath
-        command: [ "bash", "-c", `[ -f ${artFilePath} ] || curl -4 -sSL '${targetFile}' -o '${artFilePath}'` ]
+        // The URL and path are arguments, never part of the script, so no
+        // character in them can run a command.
+        command: [ "bash", "-c",
+            '[ -f "$1" ] || curl -4 -sSL --proto =http,https,file --proto-redir =http,https -o "$1" -- "$2"',
+            "bash", artFilePath, targetFile ]
         onExited: (exitCode, exitStatus) => {
             root.downloaded = true
         }
