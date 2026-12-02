@@ -232,22 +232,41 @@ compdef _toren toren
 
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#8A8A8A'
-[[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
-  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+for _p in \
+  /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+  if [[ -r "$_p" ]]; then
+    source "$_p"
+    break
+  fi
+done
 
 # History substring search (up/down arrows search history with current buffer)
-if [[ -r /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
-  source /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh
-  bindkey '^[[A' history-substring-search-up
-  bindkey '^[[B' history-substring-search-down
-fi
+for _p in \
+  /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh \
+  /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh; do
+  if [[ -r "$_p" ]]; then
+    source "$_p"
+    bindkey '^[[A' history-substring-search-up
+    bindkey '^[[B' history-substring-search-down
+    break
+  fi
+done
 
 # Atuin for enhanced history (cached init)
 _toren_cache_eval atuin atuin init zsh --disable-up-arrow
 
 # Sourced last: the highlighter wraps the widgets that exist when it loads.
-if [[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
-  source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+for _p in \
+  /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  if [[ -r "$_p" ]]; then
+    source "$_p"
+    break
+  fi
+done
+unset _p
+if (( ${+ZSH_HIGHLIGHT_STYLES} )); then
   ZSH_HIGHLIGHT_STYLES[default]='fg=#F2F2F2'
   ZSH_HIGHLIGHT_STYLES[command]='fg=#F2F2F2,bold'
   ZSH_HIGHLIGHT_STYLES[hashed-command]='fg=#F2F2F2,bold'
