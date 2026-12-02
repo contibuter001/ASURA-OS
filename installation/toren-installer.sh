@@ -251,6 +251,15 @@ else
 	IS_UEFI=1
 fi
 
+# Alongside needs UEFI. Say so now, before any question is asked, rather than
+# after the user has answered them all (check_alongside_safety repeats it).
+if [ "$DUAL_BOOT" -eq 1 ] && [ "$IS_UEFI" -ne 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+	printf "${RED}Error: Alongside / dual-boot installation requires UEFI mode, and this live session started in Legacy BIOS mode.${RESET}\n" >&2
+	printf "  Restart, open the firmware boot menu and pick the USB entry marked UEFI, with CSM/Legacy boot turned off.\n" >&2
+	printf "  In a virtual machine, enable UEFI (EFI/OVMF) firmware. Or choose to erase the disk instead.\n" >&2
+	exit 1
+fi
+
 # ── STEP 1: Interactive Drive Selection ─────────────────────────────────────
 printf "${WHITE}╭──────────────────────────────────────────────────────────────╮
 │  ${BOLD}[ STEP 1/5 ]  Target Drive Selection${RESET}${WHITE}                        │

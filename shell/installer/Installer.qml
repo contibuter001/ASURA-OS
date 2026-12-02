@@ -47,6 +47,10 @@ Rectangle {
     property string diskError: ""
     property string selectedDisk: ""
     property string installMode: "wipe"        // "wipe" | "alongside"
+    // Alongside needs UEFI (the installer refuses it under Legacy BIOS), so the
+    // choice is offered only when this live session booted in UEFI mode.
+    property bool isUefi: true
+    onIsUefiChanged: if (!isUefi && installMode === "alongside") installMode = "wipe"
     property string filesystem: "btrfs"        // "btrfs" | "ext4"
     property bool encrypt: false
     property string luksPass: ""
@@ -268,6 +272,13 @@ Rectangle {
                 root.diskError = I18n.tr("lsblk failed to list drives.");
             }
         }
+    }
+
+    Process {
+        id: bootModeProc
+        command: ["sh", "-c", "[ -d /sys/firmware/efi ] && echo uefi || echo bios"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: root.isUefi = (this.text.trim() !== "bios") }
     }
 
     Process {
@@ -640,8 +651,17 @@ Rectangle {
                                 ChoiceChip {
                                     text: I18n.tr("Install alongside existing OS")
                                     selected: root.installMode === "alongside"
+                                    enabled: root.isUefi
+                                    opacity: enabled ? 1 : 0.4
                                     onClicked: root.installMode = "alongside"
                                 }
+                            }
+                            Text {
+                                visible: !root.isUefi
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: I18n.tr("Installing alongside another system needs UEFI, and this live session started in Legacy BIOS mode. Restart, pick the USB entry marked UEFI in the boot menu (with CSM/Legacy off), or in a virtual machine turn on UEFI firmware.")
+                                color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
                             }
                         }
 
