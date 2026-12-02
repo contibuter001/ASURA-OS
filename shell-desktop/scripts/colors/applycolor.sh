@@ -149,9 +149,10 @@ EOF
     fi
   done
 
-  # Signal ghostty instances to reload configuration file
-  pkill -SIGUSR1 ghostty 2>/dev/null || true
-  pkill -SIGUSR2 ghostty 2>/dev/null || true
+  # Ask Ghostty to reload its configuration. SIGUSR2 is its reload signal;
+  # it does not handle SIGUSR1, so that one ended Ghostty, closing every
+  # terminal window and everything started from them.
+  pkill -USR2 -x ghostty 2>/dev/null || true
 }
 
 apply_kitty() {  
