@@ -104,8 +104,133 @@ else
   compinit -d "$_cache/zcompdump"
 fi
 
+zstyle ':completion:*' menu select
+
+_toren() {
+  local -a subcmds
+  subcmds=(
+    'update:pull Toren, update packages, refresh the desktop'
+    'doctor:check this machine (config drift, services, session, desktop)'
+    'refresh:apply installed desktop changes to the running session'
+    'reload:reload the running shell and daemon'
+    'status:revision, paths, and how much drift'
+    'layout:manage workspace layout (tile, scroll, master, monocle, float)'
+    'channel:get or set update channel (stable, unstable)'
+    'theme:take the desktop colours from one image'
+    'config:read and write Toren settings'
+    'install:launch guided Toren Linux system installer'
+    'reinstall:re-apply Toren files for currently installed commit'
+    'rollback:re-materialize the previous revision'
+    'materialize:re-lay the base, clobbering shipped content'
+    'reset:drop one user edit back to the base'
+    'hardware:read this machine and profile database'
+    'kernel:manage Void Linux kernel series'
+    'power:manage CPU governors, battery thresholds, and sleep modes'
+    'gpu:inspect GPUs and offload commands'
+    'brightness:screen and keyboard backlight control'
+    'mirror:choose the Void mirror packages download from'
+    'pkg:install, remove, search or move packages'
+    'bundle:install curated app bundles (gaming, dev, editors, creative, office)'
+    'hold:hold packages back from updates'
+    'unhold:release held packages'
+    'clean:remove orphaned packages and package cache'
+    'firmware:check or install device firmware updates'
+    'notify-updates:check once for updates or reboot and notify'
+    'enable:switch an optional service on'
+    'disable:switch an optional service off'
+    'snapshot:take or list Btrfs snapshots'
+    'hibernate:manage hibernation and swapfile'
+    'fingerprint:manage fingerprint reader and PAM auth'
+    'greeter:toggle or preview Toren login screen'
+    'vm:manage virtual machines'
+    'plugin:manage shell plugins (new, audit, install, enable, remove)'
+    'role:switch system roles (developer, security, gamer)'
+    'share:share files across devices with Tailscale'
+    'hook:run or list user extension hooks'
+    'migrate:run pending one-time fixes'
+    'recovery:guided recovery menu on TTY'
+    'adopt:adopt Toren shell on existing Void Linux'
+    'menu:open the Toren menu'
+    'manual:read the user manual'
+    'map:write a machine map for people and AI agents'
+    'wm:compositor seam (status, caps, act)'
+    'ipc:call the running shell IPC surface'
+    'apps:list applications as JSON'
+    'binds:list keybindings as JSON'
+    'icons:list icon index as JSON'
+    'state:live desktop state as JSON'
+    'windows:switchable windows in MRU order'
+    'version:print version'
+    'help:show help'
+  )
+
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'toren command' subcmds
+    return
+  fi
+
+  case "${words[2]}" in
+    layout)
+      if (( CURRENT == 3 )); then
+        local -a verbs=('status:show current workspace layout' 'set:set workspace layout' 'next:next layout' 'prev:previous layout' 'toggle-float:toggle floating on current workspace')
+        _describe -t commands 'layout verb' verbs
+      elif (( CURRENT == 4 )) && [[ "${words[3]}" == "set" ]]; then
+        local -a layouts=(tile scroll master monocle float default)
+        _describe -t layouts 'layout' layouts
+      fi
+      ;;
+    update)
+      _arguments '--force[apply tip without waiting for CI]' '--unstable[follow dev-unstable]' '--branch[git branch]:branch:' '--channel[channel]:channel:(stable unstable)'
+      ;;
+    doctor)
+      _arguments '--json[output JSON]' '--fix[attempt automatic fixes]'
+      ;;
+    channel)
+      if (( CURRENT == 3 )); then
+        local -a cverbs=(get set)
+        _describe -t commands 'channel verb' cverbs
+      elif (( CURRENT == 4 )) && [[ "${words[3]}" == "set" ]]; then
+        local -a chans=(stable unstable)
+        _describe -t channels 'channel' chans
+      fi
+      ;;
+    hardware)
+      if (( CURRENT == 3 )); then
+        local -a hverbs=(report match lint-profiles capture quirks)
+        _describe -t commands 'hardware verb' hverbs
+      fi
+      ;;
+    bundle)
+      if (( CURRENT == 3 )); then
+        local -a bundles=(gaming dev editors apps creative office)
+        _describe -t bundles 'bundle' bundles
+      fi
+      ;;
+    mirror)
+      if (( CURRENT == 3 )); then
+        local -a mverbs=(list set fastest)
+        _describe -t commands 'mirror verb' mverbs
+      fi
+      ;;
+    snapshot)
+      if (( CURRENT == 3 )); then
+        local -a sverbs=(create list delete restore)
+        _describe -t commands 'snapshot verb' sverbs
+      fi
+      ;;
+    plugin)
+      if (( CURRENT == 3 )); then
+        local -a pverbs=(new audit install enable disable remove list)
+        _describe -t commands 'plugin verb' pverbs
+      fi
+      ;;
+  esac
+}
+compdef _toren toren
+
 [[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
   source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#8A8A8A'
 
 # History substring search (up/down arrows search history with current buffer)
