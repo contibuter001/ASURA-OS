@@ -665,7 +665,8 @@ ShellRoot {
      * Searches the shot with Google Lens, with no file host in between: the shot
      * is written into a small local page (private to the user) that the browser
      * opens and that posts the image straight to Lens, as Lens's own upload
-     * button does.
+     * button does. It is opened with the browser role (toren-app), not
+     * xdg-open: Toren hands .html files to the editor.
      */
     readonly property string lensPage: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
         + "/toren/lens.html"
@@ -687,7 +688,7 @@ ShellRoot {
             Quickshell.execDetached(["sh", "-c",
                 "umask 077; mkdir -p \"$(dirname \"$2\")\" && "
                 + "{ printf %s \"$3\"; base64 -w0 \"$1\"; printf %s \"$4\"; } > \"$2\" && rm -f \"$1\" "
-                + "&& xdg-open \"$2\" || notify-send -a toren \"Google Lens\" \"Could not open the browser\"",
+                + "&& toren-app browser -- \"file://$2\" || notify-send -a toren \"Google Lens\" \"Could not open the browser\"",
                 "sh", tmp, root.lensPage, head, tail]);
             root.quitSoon();
         });
