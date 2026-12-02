@@ -73,7 +73,7 @@ Flickable {
     }
 
     Process { id: wallProc; command: ["toren-wallpaper", "wallpaper", "next"] }
-    Process { id: barStudioProc; command: ["toren-shell", "hub", "open", "bar-studio"] }
+    Process { id: barStudioProc; command: ["toren-shell", "hub", "open", "desktop-shell"] }
 
     Component.onCompleted: { step.syncShell(); step.syncWidgets(); }
 
@@ -132,7 +132,7 @@ Flickable {
                 spacing: 16
                 WelcomeButton {
                     kind: "outline"
-                    label: I18n.tr("Open Bar Studio")
+                    label: I18n.tr("Open Desktop settings")
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: barStudioProc.running = true
                 }
@@ -140,7 +140,7 @@ Flickable {
                     width: parent.width - 190
                     anchors.verticalCenter: parent.verticalCenter
                     wrapMode: Text.WordWrap
-                    text: I18n.tr("Control Bar is the full top bar; Sumi is a minimal left rail. Arrange rails and widgets in Bar Studio.")
+                    text: I18n.tr("The bar, the dock, the clocks and the colours are all in Settings, on the Desktop page.")
                     color: Tokens.inkMuted
                     font.family: Tokens.ui
                     font.pixelSize: Tokens.fSmall
