@@ -200,25 +200,33 @@ Rectangle {
             "keyboard: " + keymap
         ].filter(Boolean).join("\n") + "\n";
 
+        // The answers hold the passwords. They travel in the environment (only
+        // this user and root can read a process's environment; any account can
+        // read its arguments), land in a 0600 file, and that file is removed
+        // when the installer ends, whether it succeeded or not.
         const b64 = Qt.btoa(cfg);
         const runner = [
             'set -eu',
-            'CFG=$(mktemp /tmp/toren-installer-XXXXXX.conf)',
-            'chmod 600 "$CFG"',
-            'trap "rm -f \\"$CFG\\"" EXIT',
-            'printf %s "$1" | base64 -d > "$CFG"',
+            'umask 077',
+            'CFG=$(mktemp "${TMPDIR:-/tmp}/toren-installer-XXXXXX.conf")',
+            'trap \'rm -f "$CFG"\' EXIT INT TERM',
+            'printf %s "$TOREN_INSTALL_ANSWERS" | base64 -d > "$CFG"',
+            'unset TOREN_INSTALL_ANSWERS',
             'BIN=/usr/bin/toren-installer',
             '[ -x "$BIN" ] || BIN=/usr/share/toren/installation/toren-installer.sh',
+            'rc=0',
             'if [ "$(id -u)" = 0 ]; then',
-            '  exec "$BIN" --config "$CFG"',
+            '  "$BIN" --config "$CFG" || rc=$?',
             'elif sudo -n true 2>/dev/null; then',
-            '  exec sudo "$BIN" --config "$CFG"',
+            '  sudo "$BIN" --config "$CFG" || rc=$?',
             'else',
-            '  exec pkexec "$BIN" --config "$CFG"',
-            'fi'
+            '  pkexec "$BIN" --config "$CFG" || rc=$?',
+            'fi',
+            'exit "$rc"'
         ].join("\n");
 
-        installProc.command = ["sh", "-c", runner, "toren-installer-ui", b64];
+        installProc.environment = { "TOREN_INSTALL_ANSWERS": b64 };
+        installProc.command = ["sh", "-c", runner, "toren-installer-ui"];
         installProc.running = true;
     }
 
