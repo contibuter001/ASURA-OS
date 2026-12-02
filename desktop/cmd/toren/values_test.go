@@ -121,17 +121,17 @@ func TestConfigValuesIsJSONTheShellCanRead(t *testing.T) {
 		t.Fatalf("no org.toren.shell in the output: %v", values)
 	}
 
-	// A number, because the shell compares an edge against a number.
-	if _, ok := shell["barHeight"].(float64); !ok {
-		t.Errorf("barHeight is %T, want a number", shell["barHeight"])
+	// An enum is a number, because the shell compares it against a number.
+	if _, ok := shell["desktopShell"].(float64); !ok {
+		t.Errorf("desktopShell is %T, want a number", shell["desktopShell"])
 	}
-	if _, ok := shell["dockPosition"].(float64); !ok {
-		t.Errorf("dockPosition is %T, want a number", shell["dockPosition"])
+	// A string stays a string.
+	if _, ok := shell["wallpaperPathDark"].(string); !ok {
+		t.Errorf("wallpaperPathDark is %T, want a string", shell["wallpaperPathDark"])
 	}
-
-	// A list, because the shell iterates it.
-	if _, ok := shell["barWidgets"].([]any); !ok {
-		t.Errorf("barWidgets is %T, want a list", shell["barWidgets"])
+	// An integer is a number.
+	if _, ok := values["org.toren.desktop"]["idleLockSeconds"].(float64); !ok {
+		t.Errorf("idleLockSeconds is %T, want a number", values["org.toren.desktop"]["idleLockSeconds"])
 	}
 
 	// The desktop's schema too: the colour scheme lives there, and a shell

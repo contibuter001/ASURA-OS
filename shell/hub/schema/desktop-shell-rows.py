@@ -18,6 +18,8 @@ def read_keys(path):
     stack=[]; out={}
     for line in src:
         s=line.strip()
+        if not s or s.startswith("//"):
+            continue  # a blank or comment line says nothing about nesting
         m=re.match(r'property JsonObject (\w+): JsonObject \{',s)
         ind=len(line)-len(line.lstrip())
         while stack and stack[-1][1]>=ind: stack.pop()
@@ -74,8 +76,6 @@ row("Look", "SCREEN", "appearance.fakeScreenRounding", "seg", "Rounded screen co
 row("Look", "APPS", "toren.gtkRoundedCorners", "sw", "Rounded app corners",
     "GTK and libadwaita apps (Files, settings dialogs) draw rounded window corners. Off keeps them square. Applies to apps opened after the change",
     store="gtk-corners", **{"def": False})
-row("Look", "OVERVIEW", "overview.rows", "step", "Rows", "Workspaces per column in the overview", **{"from": 1, "to": 5})
-row("Look", "OVERVIEW", "overview.columns", "step", "Columns", "Workspaces per row in the overview", **{"from": 1, "to": 10})
 
 row("Clock", "TIME", "time.format", "seg", "Time format", "How the bar and lock screen show the time",
     opts=["24-hour", "12-hour"], map={"24-hour": "hh:mm", "12-hour": "h:mm ap"})
@@ -104,7 +104,6 @@ row("System", "VOLUME", "audio.protection.enable", "sw", "Limit volume jumps", "
 # Moved from the desktop's own Settings app (shell-desktop/settings.qml), so
 # the Hub is the only settings panel.
 row("Bar & dock", "SHAPE", "bar.borderless", "sw", "Plain items", "Draws the bar's items without the boxes that group them")
-row("Bar & dock", "WORKSPACES", "bar.workspaces.showAppIcons", "sw", "App icons", "Shows each workspace's main app instead of a dot")
 row("Bar & dock", "INDICATORS", "bar.indicators.notifications.showUnreadCount", "sw", "Unread count", "Shows how many notifications are waiting")
 row("Bar & dock", "INDICATORS", "bar.tooltips.clickToShow", "sw", "Tooltips on click", "Shows the bar's tooltips on click instead of on hover")
 row("Bar & dock", "TRAY", "tray.monochromeIcons", "sw", "Monochrome tray icons", "Tints the tray's app icons to the colour scheme")
@@ -123,8 +122,6 @@ row("Look", "BACKGROUND", "background.parallax.workspaceZoom", "slid", "Parallax
 row("Look", "BACKGROUND", "background.widgets.weather.enable", "sw", "Weather on the desktop", "A weather widget drawn on the wallpaper")
 row("Look", "OVERVIEW", "overview.scale", "slid", "Overview size", "Each workspace's size in the overview, against the screen", **{"lo": 0.1, "hi": 0.4})
 row("Look", "OVERVIEW", "overview.centerIcons", "sw", "Centred app icons", "Draws each window's app icon in its middle")
-row("Look", "OVERVIEW", "overview.orderRightLeft", "sw", "Right to left", "Orders the workspaces from right to left")
-row("Look", "OVERVIEW", "overview.orderBottomUp", "sw", "Bottom to top", "Orders the rows from the bottom up")
 
 row("Tools", "SCREENSHOTS", "screenSnip.savePath", "text", "Screenshot folder", "Where screenshots are saved; empty copies them to the clipboard only", eg="~/Pictures/Screenshots")
 row("Tools", "SCREENSHOTS", "screenRecord.savePath", "text", "Recording folder", "Where screen recordings are saved; empty uses Videos", eg="~/Videos")
@@ -154,6 +151,53 @@ row("System", "SUSPEND", "battery.suspend", "step", "Suspend at", "The level at 
 row("System", "VOLUME", "audio.protection.maxAllowedIncrease", "step", "Largest jump", "The most the volume can rise in one step", unit="%", **{"from": 1, "to": 50})
 row("System", "VOLUME", "audio.protection.maxAllowed", "step", "Highest volume", "The volume never goes above this", unit="%", **{"from": 10, "to": 150})
 row("System", "PERFORMANCE", "resources.updateInterval", "step", "Resource refresh", "How often CPU and memory are read for the bar", unit="ms", **{"from": 1000, "to": 10000})
+
+# Features the desktop has that had no control (settings audit).
+row("Bar & dock", "POSITION", "bar.vertical", "sw", "Vertical bar", "Stands the bar on the left edge, or the right with Bar at the bottom on")
+row("Bar & dock", "SHAPE", "bar.showBackground", "sw", "Bar background", "Off leaves the bar's items floating on the wallpaper")
+row("Bar & dock", "POSITION", "bar.autoHide.pushWindows", "sw", "Make room for the hidden bar", "Windows move aside when the hidden bar comes back")
+row("Bar & dock", "POSITION", "bar.autoHide.showWhenPressingSuper.enable", "sw", "Show while holding Super", "The hidden bar comes back while the Super key is held")
+row("Bar & dock", "WORKSPACES", "bar.workspaces.shown", "step", "Workspaces shown", "How many workspaces the bar lists", **{"from": 1, "to": 20})
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showScreenSnip", "sw", "Screenshot", "A button that takes a screenshot")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showScreenRecord", "sw", "Screen recording", "A button that starts and stops a recording")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showColorPicker", "sw", "Colour picker", "A button that picks a colour from the screen")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showMicToggle", "sw", "Microphone", "A button that mutes the microphone")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showKeyboardToggle", "sw", "On-screen keyboard", "A button that opens the on-screen keyboard")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showDarkModeToggle", "sw", "Dark mode", "A button that switches light and dark mode")
+row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showPerformanceProfileToggle", "sw", "Power profile", "A button that cycles the power profile")
+row("Bar & dock", "DOCK", "dock.height", "step", "Dock size", "The dock's height", unit="px", **{"from": 40, "to": 100})
+row("Bar & dock", "TRAY", "tray.filterPassive", "sw", "Hide idle tray icons", "Hides tray icons of apps that say they have nothing to show")
+
+row("Look", "DESKTOP CLOCK", "widgets.clockEnabled", "sw", "Clock on the desktop", "The clock drawn on the wallpaper", store="widgets", **{"def": True})
+row("Look", "DESKTOP CLOCK", "widgets.clock24h", "sw", "24-hour", "Shows 14:30 rather than 2:30", store="widgets", **{"def": True})
+row("Look", "DESKTOP CLOCK", "widgets.clockSeconds", "sw", "Seconds", "Adds seconds to the desktop clock", store="widgets", **{"def": False})
+row("Look", "DESKTOP CLOCK", "widgets.dateShow", "sw", "Date", "Shows today's date under the time", store="widgets", **{"def": True})
+row("Look", "DESKTOP CLOCK", "widgets.clockAccent", "seg", "Colour", "Wallpaper follows the colour scheme; Mono stays grey", store="widgets",
+    opts=["Wallpaper", "Toren", "Mono"], map={"Wallpaper": "palette", "Toren": "brand", "Mono": "mono"}, **{"def": "palette"})
+row("Look", "DESKTOP CLOCK", "widgets.clockScale", "slid", "Size", "Scales the desktop clock", store="widgets", **{"lo": 0.5, "hi": 2.0, "def": 1.0})
+row("Look", "DESKTOP CLOCK", "widgets.clockAnchor", "chips", "Position", "Where the desktop clock sits", store="widgets",
+    opts=['Top left', 'Top', 'Top right', 'Left', 'Centre', 'Right', 'Bottom left', 'Bottom', 'Bottom right'], map={'Top left': 'top-left', 'Top': 'top', 'Top right': 'top-right', 'Left': 'left', 'Centre': 'center', 'Right': 'right', 'Bottom left': 'bottom-left', 'Bottom': 'bottom', 'Bottom right': 'bottom-right'}, **{"def": "top-left"})
+row("Look", "STYLED CLOCK", "background.widgets.clock.enable", "sw", "Styled clock", "A second, decorative clock drawn on the wallpaper")
+row("Look", "STYLED CLOCK", "background.widgets.clock.style", "seg", "Clock style", "An analogue dial or large digits",
+    opts=["Dial", "Digital"], map={"Dial": "cookie", "Digital": "digital"})
+row("Look", "STYLED CLOCK", "background.widgets.clock.showOnlyWhenLocked", "sw", "Only on the lock screen", "Hides the styled clock until the screen is locked")
+row("Look", "STYLED CLOCK", "background.widgets.clock.quote.enable", "sw", "Quote", "Shows a line of text under the clock")
+row("Look", "STYLED CLOCK", "background.widgets.clock.quote.text", "text", "Quote text", "The line shown under the clock", eg="Stay curious")
+row("Look", "DOCK", "appearance.transparency.automatic", "sw", "Automatic transparency", "Picks how see-through panels are from the wallpaper's brightness")
+row("Look", "LANGUAGE", "language.ui", "seg", "Desktop language", "The language of the bar, panels and menus. Auto follows the system",
+    opts=['Auto', 'Deutsch', 'English (US)', 'Español (MX)', 'Français', 'עברית', 'Bahasa Indonesia', 'Italiano', '日本語', 'Português (BR)', 'Русский', 'Türkçe', 'Українська', 'Tiếng Việt', '简体中文'], map={'Auto': 'auto', 'Deutsch': 'de_DE', 'English (US)': 'en_US', 'Español (MX)': 'es_MX', 'Français': 'fr_FR', 'עברית': 'he_HE', 'Bahasa Indonesia': 'id_ID', 'Italiano': 'it_IT', '日本語': 'ja_JP', 'Português (BR)': 'pt_BR', 'Русский': 'ru_RU', 'Türkçe': 'tr_TR', 'Українська': 'uk_UA', 'Tiếng Việt': 'vi_VN', '简体中文': 'zh_CN'})
+
+row("Clock", "DATE", "time.dateFormat", "text", "Date format", "How the bar shows the date (Qt date format)", eg="ddd, dd/MM")
+
+row("Tools", "SIDEBARS", "sidebar.cornerOpen.enable", "sw", "Open from screen corners", "Clicking a top corner opens that side's sidebar. Needs Rounded screen corners on")
+row("Tools", "SIDEBARS", "sidebar.cornerOpen.clickless", "sw", "Open on hover", "Opens the sidebar when the pointer reaches the corner, without a click")
+row("Tools", "SIDEBARS", "sidebar.quickToggles.style", "seg", "Quick settings layout", "Tiles of different sizes, or a row of round buttons",
+    opts=["Tiles", "Classic"], map={"Tiles": "android", "Classic": "classic"})
+row("Tools", "SIDEBARS", "sidebar.quickSliders.enable", "sw", "Quick sliders", "Volume and brightness sliders in the right sidebar")
+row("Tools", "SIDEBARS", "sidebar.translator.enable", "sw", "Translator", "A translator tab in the left sidebar")
+
+row("System", "SCREEN", "light.antiFlashbang.enable", "sw", "Dim bright screens", "Darkens very bright windows a little so a white page does not dazzle at night")
+row("System", "INPUT", "interactions.scrolling.fasterTouchpadScroll", "sw", "Faster touchpad scrolling", "Scrolls further per swipe in the desktop's panels")
 
 # tabs in this order; rows keep their order inside a tab
 TABS = ["Bar & dock", "Look", "Clock", "Lock screen", "Tools", "System"]

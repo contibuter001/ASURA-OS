@@ -59,29 +59,10 @@ var Pages = []Page{
 	},
 	{
 		Slug:    "desktop",
-		Title:   "Desktop & Dock",
-		Summary: "Bar and dock placement, autohide, pinned favorite applications, and rounded screen corners",
+		Title:   "Desktop",
+		Summary: "Which desktop shell runs",
 		Keys: []string{
-			"org.toren.shell.bar-position",
-			"org.toren.shell.dock-position",
-			"org.toren.shell.dock-autohide",
-			"org.toren.shell.favorites",
-			"org.toren.shell.screen-corners",
 			"org.toren.shell.desktop-shell",
-		},
-	},
-	{
-		Slug:    "region-selector",
-		Title:   "Region Selector",
-		Summary: "What the OCR selection snaps to and how it draws",
-		Keys: []string{
-			"org.toren.shell.region-selector-target-windows",
-			"org.toren.shell.region-selector-target-layers",
-			"org.toren.shell.region-selector-target-labels",
-			"org.toren.shell.region-selector-aim-lines",
-			"org.toren.shell.region-selector-selection-padding",
-			"org.toren.shell.region-selector-circle-stroke-width",
-			"org.toren.shell.region-selector-circle-padding",
 		},
 	},
 }
@@ -93,17 +74,12 @@ var Pages = []Page{
 // put here. The day something reads the key it comes off this list and onto a
 // page, and Check reports a key that is on both.
 //
-// The schemas still declare them: the legacy shell (legacy-shell.qml and the
-// files at the shell's root) reads them, and the importer in internal/adopt
-// writes some of them.
+// The schemas still declare them because toren-wallpaper reads them once, for
+// a fresh account's first wallpaper.
 var Unread = map[string]string{
 	"org.toren.desktop.color-scheme":      "read once by toren-wallpaper to pick a fresh account's starting wallpaper, never again",
 	"org.toren.shell.wallpaper-path":      "read once by toren-wallpaper for a fresh account's starting wallpaper, never again",
 	"org.toren.shell.wallpaper-path-dark": "read once by toren-wallpaper for a fresh account's starting wallpaper, never again",
-	"org.toren.shell.bar-height":          "no reader",
-	"org.toren.shell.bar-widgets":         "read only by the legacy shell's Bar.qml",
-	"org.toren.shell.launcher-apps":       "read only by the legacy shell's Launcher.qml",
-	"org.toren.shell.launcher-columns":    "no reader",
 }
 
 // Control is the widget a setting is edited with.
@@ -123,8 +99,6 @@ var Unread = map[string]string{
 var controls = map[string]string{
 	"s":    "text",
 	"i":    "spin",
-	"b":    "switch",
-	"as":   "list",
 	"enum": "choice",
 }
 

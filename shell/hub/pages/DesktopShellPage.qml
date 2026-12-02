@@ -106,6 +106,7 @@ Item {
             if (r.store === "gtk-corners") { view[r.key] = pg.gtkRounded; continue; }
             if (r.store === "action") continue;
             if (r.store === "charge-limit") { view[r.key] = pg.chargeLimit; continue; }
+            if (r.store === "widgets") { view[r.key] = pg.widgetShown(r); continue; }
             var v = pg.getPath(d, r.key);
             view[r.key] = pg.shown(r, v === undefined ? r.def : v);
         }
@@ -116,6 +117,7 @@ Item {
         var r = pg.rowFor(key);
         if (!r) return;
         if (r.store === "gtk-corners") { pg.setGtkRounded(v === true); return; }
+        if (r.store === "widgets") { pg.setWidget(r, v); return; }
         if (r.store === "charge-limit") {
             // root writes it (toren power threshold); pkexec asks for the password
             setCharge.command = ["pkexec", "toren", "power", "threshold", String(v)];
@@ -158,6 +160,48 @@ Item {
             pg.draft = view;
         }
     }
+    // The desktop clock: kept in ~/.config/toren/widgets.json, the file the
+    // desktop's background reads it from. A row's key is "widgets.<field>";
+    // only that field is written, so the file's other widgets stay as they were.
+    property var widgetsDoc: ({})
+    function widgetField(r) { return r.key.substring("widgets.".length); }
+    function widgetShown(r) {
+        var v = pg.widgetsDoc[pg.widgetField(r)];
+        return pg.shown(r, v === undefined ? r.def : v);
+    }
+    function setWidget(r, v) {
+        var d = JSON.parse(JSON.stringify(pg.widgetsDoc));
+        d[pg.widgetField(r)] = pg.stored(r, v);
+        pg.widgetsDoc = d;
+        widgetsFile.setText(JSON.stringify(d, null, 2) + "\n");
+        var view = Object.assign({}, pg.draft);
+        view[r.key] = v;
+        pg.draft = view;
+    }
+    function adoptWidgets(text) {
+        var d = {};
+        try { d = JSON.parse(text); } catch (e) { d = {}; }
+        if (d === null || typeof d !== "object") d = {};
+        pg.widgetsDoc = d;
+        var view = Object.assign({}, pg.draft);
+        for (var i = 0; i < DesktopShellSchema.rows.length; i++) {
+            var r = DesktopShellSchema.rows[i];
+            if (r.store === "widgets") view[r.key] = pg.widgetShown(r);
+        }
+        pg.draft = view;
+    }
+    FileView {
+        id: widgetsFile
+        path: pg.configHome + "/toren/widgets.json"
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        atomicWrites: true
+        onFileChanged: reload()
+        onLoaded: pg.adoptWidgets(text())
+        onLoadFailed: pg.adoptWidgets("{}")
+    }
+
     // The battery charge limit the user chose (toren power threshold), or 80,
     // Toren's default, when they have not.
     property int chargeLimit: 80

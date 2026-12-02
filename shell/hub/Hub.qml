@@ -124,7 +124,7 @@ Rectangle {
             { key: "desktop-shell", name: "Desktop", needs: { shell: "desktop" } },
             { key: "bar-studio", name: "Bar Studio", wired: true, needs: { shell: "toren" } }, { key: "desktop", name: "Desktop", wired: true, needs: { shell: "toren" } },
             { key: "widgets", name: "Widgets", needs: { shell: "toren" } }, { key: "launcher", name: "App Launcher", needs: { shell: "toren" } } ] },
-        { name: "OVERVIEW", items: [ { key: "profile", name: "Profile", needs: { shell: "toren" } }, { key: "global", name: "General", needs: { shell: "toren" } }, { key: "updates", name: "Updates", rail: false } ] },
+        { name: "OVERVIEW", items: [ { key: "profile", name: "Profile", needs: { shell: "toren" } }, { key: "global", name: "General" }, { key: "updates", name: "Updates", rail: false } ] },
         { name: "DEVICES", items: [
             { key: "displays", name: "Displays", needs: { cap: "monitorConfig" } }, { key: "connections", name: "Connections" },
             { key: "input", name: "Input" }, { key: "gpu", name: "Graphics & Power" } ] },
