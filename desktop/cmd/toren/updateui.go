@@ -23,12 +23,13 @@ import (
 )
 
 const (
-	uiReset = "\033[0m"
-	uiBold  = "\033[1m"
-	uiDim   = "\033[2m"
-	uiRed   = "\033[31m"
-	uiGreen = "\033[32m"
-	uiCyan  = "\033[36m"
+	uiReset  = "\033[0m"
+	uiBold   = "\033[1m"
+	uiDim    = "\033[2m"
+	uiRed    = "\033[31m"
+	uiGreen  = "\033[32m"
+	uiYellow = "\033[33m"
+	uiCyan   = "\033[36m"
 )
 
 var uiFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -109,7 +110,15 @@ func newUpdateUI(total int) *updateUI {
 	ui.stop = make(chan struct{})
 	ui.tickDone = make(chan struct{})
 	go ui.tick()
-	fmt.Fprintf(ui.term, "\n  %sUpdating Toren%s\n\n", uiBold, uiReset)
+	ruleW := termWidth(ui.term) - 4
+	if ruleW > 56 {
+		ruleW = 56
+	}
+	if ruleW < 20 {
+		ruleW = 20
+	}
+	fmt.Fprintf(ui.term, "\n  %s◆%s %sToren Update%s\n  %s%s%s\n\n",
+		uiCyan+uiBold, uiReset, uiBold, uiReset, uiDim, strings.Repeat("─", ruleW), uiReset)
 	ui.started = time.Now()
 	return ui
 }
@@ -191,12 +200,12 @@ func (ui *updateUI) redraw() {
 		barW = 10
 	}
 	filled := barW * ui.done / ui.total
-	bar := uiCyan + strings.Repeat("━", filled) + uiReset + uiDim + strings.Repeat("━", barW-filled) + uiReset
+	bar := uiCyan + strings.Repeat("█", filled) + uiReset + uiDim + strings.Repeat("░", barW-filled) + uiReset
 	pct := 100 * ui.done / ui.total
 	ui.clear()
-	fmt.Fprintf(ui.term, "  %s %3d%%  %s%d/%d%s\n", bar, pct, uiDim, ui.done, ui.total, uiReset)
-	head := fmt.Sprintf("  %s%s%s %s", uiCyan, uiFrames[ui.frame%len(uiFrames)], uiReset, ui.title)
-	room := w - len([]rune(ui.title)) - 8
+	fmt.Fprintf(ui.term, "  %s %3d%%  %s(%d/%d)%s\n", bar, pct, uiDim, ui.done, ui.total, uiReset)
+	head := fmt.Sprintf("  %s%s%s  %-22s", uiCyan, uiFrames[ui.frame%len(uiFrames)], uiReset, ui.title)
+	room := w - 30
 	detail := ""
 	if ui.last != "" && room > 10 {
 		detail = "  " + uiDim + fit(ui.last, room) + uiReset
@@ -260,8 +269,9 @@ func (ui *updateUI) end(err error, note string) {
 			fmt.Fprintf(ui.term, "    %s%s%s\n", uiDim, fit(l, w-6), uiReset)
 		}
 	} else {
-		room := w - len([]rune(ui.title)) - len(took) - 12
-		line := fmt.Sprintf("  %s✓%s %s  %s%s%s", uiGreen, uiReset, ui.title, uiDim, took, uiReset)
+		const nameCol = 22
+		room := w - nameCol - 18
+		line := fmt.Sprintf("  %s✓%s  %-*s  %s%4s%s", uiGreen, uiReset, nameCol, ui.title, uiDim, took, uiReset)
 		if summary != "" && room > 10 {
 			line += "  " + uiDim + "· " + fit(summary, room) + uiReset
 		}
@@ -280,7 +290,14 @@ func (ui *updateUI) skip(title, why string) {
 	ui.mu.Lock()
 	defer ui.mu.Unlock()
 	ui.clear()
-	fmt.Fprintf(ui.term, "  %s–%s %s  %s· %s%s\n", uiDim, uiReset, title, uiDim, why, uiReset)
+	const nameCol = 22
+	w := termWidth(ui.term)
+	room := w - nameCol - 18
+	line := fmt.Sprintf("  %s–%s  %-*s  %s   –%s", uiDim, uiReset, nameCol, title, uiDim, uiReset)
+	if why != "" && room > 10 {
+		line += "  " + uiDim + "· " + fit(why, room) + uiReset
+	}
+	fmt.Fprintln(ui.term, line)
 	ui.done++
 }
 
@@ -311,19 +328,30 @@ func (ui *updateUI) finish(ok bool, headline string) {
 	defer ui.mu.Unlock()
 	ui.clear()
 	took := elapsed(time.Since(ui.started))
+	ruleW := termWidth(ui.term) - 4
+	if ruleW > 56 {
+		ruleW = 56
+	}
+	if ruleW < 20 {
+		ruleW = 20
+	}
+	fmt.Fprintf(ui.term, "\n  %s%s%s\n", uiDim, strings.Repeat("─", ruleW), uiReset)
 	if ok && ui.failed > 0 {
 		steps := "step"
 		if ui.failed > 1 {
 			steps = "steps"
 		}
-		fmt.Fprintf(ui.term, "\n  %s! %s, but %d %s had a problem (above)%s  %s%s%s\n",
-			uiBold, headline, ui.failed, steps, uiReset, uiDim, took, uiReset)
+		fmt.Fprintf(ui.term, "  %s!  %s, but %d %s had a problem (above)%s  %s· %s%s\n",
+			uiYellow+uiBold, headline, ui.failed, steps, uiReset, uiDim, took, uiReset)
 	} else if ok {
-		bar := uiGreen + strings.Repeat("━", 40) + uiReset
-		fmt.Fprintf(ui.term, "\n  %s 100%%\n  %s✓ %s%s  %s%s%s\n", bar, uiGreen+uiBold, headline, uiReset, uiDim, took, uiReset)
+		fmt.Fprintf(ui.term, "  %s✓  %s%s  %s· %s%s\n", uiGreen+uiBold, headline, uiReset, uiDim, took, uiReset)
 	} else {
-		fmt.Fprintf(ui.term, "\n  %s✗ %s%s  %s%s%s\n", uiRed+uiBold, headline, uiReset, uiDim, took, uiReset)
+		fmt.Fprintf(ui.term, "  %s✗  %s%s  %s· %s%s\n", uiRed+uiBold, headline, uiReset, uiDim, took, uiReset)
 	}
-	fmt.Fprintf(ui.term, "  %sFull log: %s%s\n\n", uiDim, ui.logPath, uiReset)
+	displayLog := ui.logPath
+	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(displayLog, home+"/") {
+		displayLog = "~" + strings.TrimPrefix(displayLog, home)
+	}
+	fmt.Fprintf(ui.term, "     %sLog: %s%s\n\n", uiDim, displayLog, uiReset)
 	ui.logFile.Close()
 }

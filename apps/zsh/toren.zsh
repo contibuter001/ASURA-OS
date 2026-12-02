@@ -230,6 +230,40 @@ _toren() {
 }
 compdef _toren toren
 
+# Prioritized git subcommand recommendations, delegating args/branches/files to _git
+_toren_git() {
+  if (( CURRENT == 2 )); then
+    local -a gcmds
+    gcmds=(
+      'status:show working tree status'
+      'add:add file contents to the index'
+      'commit:record changes to the repository'
+      'push:update remote refs along with associated objects'
+      'pull:fetch from and integrate with another repository'
+      'switch:switch branches'
+      'checkout:switch branches or restore working tree files'
+      'branch:list, create, or delete branches'
+      'log:show commit logs'
+      'diff:show changes between commits or working tree'
+      'clone:clone a repository into a new directory'
+      'fetch:download objects and refs from another repository'
+      'stash:stash the changes in a dirty working directory'
+      'rebase:reapply commits on top of another base tip'
+      'merge:join two or more development histories together'
+      'reset:reset current HEAD to the specified state'
+      'restore:restore working tree files'
+      'remote:manage set of tracked repositories'
+      'tag:create, list, delete or verify a tag object'
+      'cherry-pick:apply the changes introduced by existing commits'
+    )
+    _describe -V -t commands 'git command' gcmds
+    return
+  fi
+  (( $+functions[_git] )) || autoload -Uz _git
+  _git "$@"
+}
+compdef _toren_git git
+
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#8A8A8A'
 for _p in \
@@ -297,6 +331,20 @@ if command -v eza >/dev/null 2>&1; then
   alias lsa='ls -a'
   alias lt='eza --tree --level=2 --long --git'
   alias lta='lt -a'
+fi
+
+if command -v git >/dev/null 2>&1; then
+  alias gs='git status -sb'
+  alias ga='git add'
+  alias gaa='git add -A'
+  alias gc='git commit -m'
+  alias gp='git push'
+  alias gpl='git pull'
+  alias gco='git checkout'
+  alias gsw='git switch'
+  alias gb='git branch'
+  alias gd='git diff'
+  alias gl='git log --oneline --graph --decorate -n 20'
 fi
 
 # Fastfetch wrapper and startup banner
