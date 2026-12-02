@@ -79,6 +79,7 @@ Item {
         NotificationStatusButton {
             enabled: false
             Layout.fillWidth: true
+            colBackground: "transparent"
             buttonText: Translation.tr("%1 notifications").arg(Notifications.list.length)
         }
         NotificationStatusButton {

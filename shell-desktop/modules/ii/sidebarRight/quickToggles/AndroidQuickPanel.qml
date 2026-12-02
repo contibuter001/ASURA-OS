@@ -18,13 +18,20 @@ AbstractQuickPanel {
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    property real spacing: 5
-    property real padding: 5
+    property real spacing: 6
+    property real padding: 6
     readonly property real baseCellWidth: {
         const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns - 1))
         return Math.floor(availableWidth / root.columns)
     }
     readonly property real baseCellHeight: 46
+    // Cell width for a row whose toggles fill `used` of the columns: a short
+    // last row widens its cells so it still spans the panel.
+    function rowCellWidth(used) {
+        if (root.editMode || used <= 0 || used >= root.columns) return root.baseCellWidth;
+        const fullWidth = root.baseCellWidth * root.columns + root.spacing * (root.columns - 1);
+        return Math.floor((fullWidth - root.spacing * (used - 1)) / used);
+    }
 
     // Toggles
     readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang"]
@@ -86,6 +93,7 @@ AbstractQuickPanel {
                         }
                         return sum;
                     }
+                    readonly property int usedColumns: (modelData ?? []).reduce((sum, t) => sum + (t?.size ?? 1), 0)
                     spacing: root.spacing
 
                     Repeater {
@@ -96,7 +104,7 @@ AbstractQuickPanel {
                         delegate: AndroidToggleDelegateChooser {
                             startingIndex: toggleRow.startingIndex
                             editMode: root.editMode
-                            baseCellWidth: root.baseCellWidth
+                            baseCellWidth: root.rowCellWidth(toggleRow.usedColumns)
                             baseCellHeight: root.baseCellHeight
                             spacing: root.spacing
                             onOpenAudioOutputDialog: root.openAudioOutputDialog()

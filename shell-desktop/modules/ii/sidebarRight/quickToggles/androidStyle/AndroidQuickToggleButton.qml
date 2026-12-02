@@ -179,12 +179,12 @@ GroupButton {
         }
     }
 
-    Rectangle { // Thin border: accent when on, outline when off
+    Rectangle { // Accent border on an active toggle; inactive tiles stay flat
         anchors.fill: parent
         color: "transparent"
         radius: 0
         border.width: 1
-        border.color: root.toggled && root.enabled ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+        border.color: root.toggled && root.enabled ? Appearance.colors.colPrimary : "transparent"
         Behavior on border.color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
