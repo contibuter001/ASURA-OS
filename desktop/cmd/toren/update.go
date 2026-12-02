@@ -106,18 +106,26 @@ func torenUpdate(args []string) int {
 
 	var torenErr error
 	var fetch func() error
+	var ui *updateUI
 	if !*dryRun {
 		runUserHooks("pre-update", nil)
+		// The password is asked for once, before the progress display takes
+		// the terminal, and kept fresh while the update runs.
+		stopSudo := primeSudo(isRoot)
+		defer stopSudo()
+		steps := 5 // system packages, Toren, one-time fixes, Flatpak, refresh
+		if updateSystemPkgs && isBtrfsRoot() {
+			steps++ // the boot menu
+		}
+		ui = newUpdateUI(steps)
 		fetch = func() error {
 			// System packages first, so ASURA is built and applied against the
 			// libraries it will run with (only as root or with --system).
 			if updateSystemPkgs {
-				fmt.Println("==> Step 1/4: Updating system packages (XBPS)...")
-				if err := voidFetch(); err != nil {
-					fmt.Fprintf(os.Stderr, "toren update: system packages: %v\n", err)
-				}
+				ui.begin("System packages (XBPS)")
+				ui.end(voidFetch(), "")
 			} else {
-				fmt.Println("==> Step 1/4: System packages: skipped (sudo toren update, or --system, updates them)")
+				ui.skip("System packages", "sudo toren update updates them")
 			}
 			// Then ASURA, from its branch (dev-unstable unless the channel or
 			// a flag names another).
@@ -125,19 +133,25 @@ func torenUpdate(args []string) int {
 			if b == "" {
 				b = "dev-unstable"
 			}
-			fmt.Printf("==> Step 2/4: Updating Toren to the latest '%s'...\n", b)
+			ui.begin(fmt.Sprintf("Toren (%s)", b))
 			if err := pullGitUpdates(b, *root); err != nil {
 				torenErr = err
-				fmt.Fprintf(os.Stderr, "toren update: Toren was not updated: %v\n", err)
+				ui.end(fmt.Errorf("Toren was not updated: %w", err), "")
+			} else {
+				ui.end(nil, "")
 			}
 			// The one-time fixes this machine has not had yet, run by the
 			// binary just applied, so a migration added in this update runs
 			// with the code that knows about it.
 			if *root == "" {
-				fmt.Println("==> Running one-time fixes (migrations)...")
-				if err := runUpdateMigrations(); err != nil && torenErr == nil {
+				ui.begin("One-time fixes")
+				err := runUpdateMigrations()
+				if err != nil && torenErr == nil {
 					torenErr = err
 				}
+				ui.end(err, "")
+			} else {
+				ui.skip("One-time fixes", "not for --root")
 			}
 			return nil
 		}
@@ -151,25 +165,33 @@ func torenUpdate(args []string) int {
 		return exitFail
 	}
 
-	// Step 3: Flatpak updates (if flatpak is present)
+	// Flatpak updates (if flatpak is present)
 	if !*dryRun {
-		updateFlatpaks()
+		if _, err := exec.LookPath("flatpak"); err == nil {
+			ui.begin("Flatpak apps")
+			ui.end(updateFlatpaks(), "")
+		} else {
+			ui.skip("Flatpak apps", "flatpak is not installed")
+		}
 	}
 
 	// Regenerate GRUB so the new Btrfs snapshot gets a boot entry (only on system updates)
 	if !*dryRun && updateSystemPkgs && isBtrfsRoot() {
 		if _, err := exec.LookPath("grub-mkconfig"); err == nil {
-			fmt.Println("==> Regenerating GRUB boot menu (snapshot entries)...")
+			ui.begin("Boot menu (snapshot entries)")
 			cmd := exec.Command("grub-mkconfig", "-o", "/boot/grub/grub.cfg")
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-			if err := cmd.Run(); err != nil {
-				fmt.Fprintf(os.Stderr, "toren update: grub-mkconfig: %v\n", err)
-			}
+			ui.end(cmd.Run(), "")
+		} else {
+			ui.skip("Boot menu", "grub-mkconfig is not installed")
 		}
 	}
 
 	status, err := overlay.StatusOf(paths)
 	if err != nil {
+		if ui != nil {
+			ui.finish(false, "Update failed")
+		}
 		fmt.Fprintln(os.Stderr, "toren update:", err)
 		return exitFail
 	}
@@ -181,20 +203,40 @@ func torenUpdate(args []string) int {
 		// The running desktop picks up what was just installed: services
 		// re-synced, Hyprland reloaded, the shell and daemons restarted. No
 		// logout needed.
-		fmt.Println("==> Step 4/4: Refreshing the running desktop...")
+		ui.begin("Refreshing the desktop")
+		var code int
 		if os.Geteuid() == 0 {
-			refreshAsSudoUser(os.Stdout, os.Stderr)
+			code = refreshAsSudoUser(os.Stdout, os.Stderr)
 		} else {
-			refreshMain(os.Stdout, os.Stderr, runner.Exec(20*time.Second))
+			code = refreshMain(os.Stdout, os.Stderr, runner.Exec(20*time.Second))
 		}
+		var rerr error
+		if code != exitOK {
+			rerr = fmt.Errorf("the desktop refresh exited %d; `toren refresh` tries again", code)
+		}
+		ui.end(rerr, fmt.Sprintf("revision %s", status.Revision))
 	}
 
 	if torenErr != nil {
+		if ui != nil {
+			ui.finish(false, "Toren was not updated")
+		}
 		fmt.Fprintln(os.Stderr, "\n==> Toren update FAILED:", torenErr)
 		fmt.Fprintln(os.Stderr, "==> The desktop was refreshed, but runs the code it had before. `toren doctor` checks the system.")
 		return exitFail
 	}
-	if !updateSystemPkgs && !*torenOnly {
+	if ui != nil && ui.fancy {
+		switch {
+		case !updateSystemPkgs && !*torenOnly:
+			ui.finish(true, "Toren is up to date")
+			fmt.Printf("  %sSystem packages too: sudo toren update%s\n\n", uiDim, uiReset)
+		case *torenOnly:
+			ui.finish(true, "Toren is up to date")
+		default:
+			ui.finish(true, "System and Toren are up to date")
+			reportRebootNeeded()
+		}
+	} else if !updateSystemPkgs && !*torenOnly {
 		fmt.Println("\n--------------------------------------------------------------------------------")
 		fmt.Println("==> Toren packages and desktop components are up to date.")
 		fmt.Println("==> Recommendation: To update all base system packages (XBPS) and OS, run:")
@@ -372,14 +414,48 @@ func uniqueStrings(in []string) []string {
 }
 
 // updateFlatpaks executes flatpak update -y if Flatpak is installed.
-func updateFlatpaks() {
+func updateFlatpaks() error {
 	if _, err := exec.LookPath("flatpak"); err != nil {
-		return
+		return nil
 	}
-	fmt.Println("==> Step 3/4: Updating Flatpak applications...")
-	cmd := exec.Command("flatpak", "update", "-y")
+	cmd := exec.Command("flatpak", "update", "-y", "--noninteractive")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	_ = cmd.Run()
+	return cmd.Run()
+}
+
+// primeSudo asks for the sudo password before the progress display starts
+// (the apply step runs as root), and refreshes it while the update runs so a
+// long step never leaves a password prompt behind a spinner. The returned
+// func stops the refresher.
+func primeSudo(isRoot bool) func() {
+	if isRoot || !isTerminal(os.Stdout) {
+		return func() {}
+	}
+	if _, err := exec.LookPath("sudo"); err != nil {
+		return func() {}
+	}
+	if exec.Command("sudo", "-n", "-v").Run() != nil {
+		fmt.Println("Toren needs your password to install the update.")
+		cmd := exec.Command("sudo", "-v")
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if cmd.Run() != nil {
+			return func() {}
+		}
+	}
+	stop := make(chan struct{})
+	go func() {
+		t := time.NewTicker(45 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				_ = exec.Command("sudo", "-n", "-v").Run()
+			}
+		}
+	}()
+	return func() { close(stop) }
 }
 
 // isBtrfsRoot checks if the root filesystem is Btrfs.
