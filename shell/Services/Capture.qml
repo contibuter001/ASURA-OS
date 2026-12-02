@@ -151,7 +151,7 @@ Singleton {
         var saveToFolder = root._save !== "clipboard";
         root._outPath = saveToFolder
             ? (root.shotsDir + "/" + root._stamp() + "_screenshot.png")
-            : "/tmp/toren-shot-clipboard.png";
+            : ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/toren-shot-clipboard.png");
         // Detached so wl-copy's clipboard daemon outlives this call: a managed
         // Process reaps its child tree on exit, which kills that daemon and the
         // selection vanishes even though grim's file is written. grim, the

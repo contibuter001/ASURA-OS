@@ -24,4 +24,4 @@ if [ ! -x "$QUICKSHELL_BIN" ]; then
     exit 1
 fi
 
-exec flock -n -o /tmp/toren-shot.lock "$QUICKSHELL_BIN" -p "$ENTRY"
+exec flock -n -o "${XDG_RUNTIME_DIR:-/tmp}/toren-shot.lock" "$QUICKSHELL_BIN" -p "$ENTRY"

@@ -525,7 +525,7 @@ ShellRoot {
         var parts = [], done = 0, okAll = true;
         for (var j = 0; j < plan.slices.length; j++) {
             (function (sl, idx) {
-                var tmp = "/tmp/toren-shot-seam-" + idx + ".png";
+                var tmp = root.scratch + "seam-" + idx + ".png";
                 parts.push({ tmp: tmp, ox: sl.ox, oy: sl.oy });
                 overlays[sl.screen].grabExport(tmp, function (ok) {
                     if (!ok) okAll = false;
@@ -654,7 +654,7 @@ ShellRoot {
     }
 
     function doUpload() {
-        var tmp = "/tmp/toren-shot-upload.png";
+        var tmp = root.scratch + "upload.png";
         grabTo(tmp, function (ok) {
             if (ok) { root.shutter(); uploadProc.run(tmp); }
             else Qt.quit();
@@ -668,11 +668,14 @@ ShellRoot {
      * button does. It is opened with the browser role (toren-app), not
      * xdg-open: Toren hands .html files to the editor.
      */
+    // Scratch files live in the user's runtime directory (mode 0700), not in
+    // /tmp where other accounts could read a screenshot.
+    readonly property string scratch: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/toren-shot-"
     readonly property string lensPage: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
         + "/toren/lens.html"
     function doLens() {
         if (root.exported) return;
-        var tmp = "/tmp/toren-shot-lens.png";
+        var tmp = root.scratch + "lens.png";
         var head = '<!doctype html><meta charset="utf-8"><title>Google Lens</title>'
             + '<body style="background:#111;color:#bbb;font:15px sans-serif;padding:2em">Opening Google Lens…'
             + '<form id="f" method="POST" enctype="multipart/form-data" '
@@ -705,7 +708,7 @@ ShellRoot {
         var id = String(Date.now()) + "-" + String(Math.floor(Math.random() * 100000));
         var path = root.pinDir + "/pin-" + id + ".png";
         Quickshell.execDetached(["mkdir", "-p", root.pinDir]);
-        grabTo("/tmp/toren-shot-pin.png", function (ok) {
+        grabTo(root.scratch + "pin.png", function (ok) {
             if (!ok) { Qt.quit(); return; }
             root.exported = true;
             root.shutter();
@@ -713,7 +716,7 @@ ShellRoot {
                 "mkdir -p \"$1\"; cp -- \"$2\" \"$3\"; date +%s%N > \"$1/.poke\"; "
                 + "if command -v toren-pin >/dev/null 2>&1; then toren-pin >/dev/null 2>&1 & "
                 + "else notify-send -a toren \"Pinning is not available\" \"toren-pin is not installed\"; fi",
-                "sh", root.pinDir, "/tmp/toren-shot-pin.png", path]);
+                "sh", root.pinDir, root.scratch + "pin.png", path]);
             root.quitSoon();
         });
     }
@@ -729,7 +732,7 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) { bumpAnn(); return; }
         var s = ov.modelData;
-        var tmp = "/tmp/toren-shot-ocr.png";
+        var tmp = root.scratch + "ocr.png";
         ov.grabRegion({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (!ok) { root.notifySend(I18n.tr("Could not read that region"), ""); return; }
             root.exported = true;
@@ -751,7 +754,7 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) return;
         var s = ov.modelData;
-        var tmp = "/tmp/toren-shot-redact.png";
+        var tmp = root.scratch + "redact.png";
         a.seed = Redact.seedFor({ x: Math.round(gx), y: Math.round(gy), w: Math.round(w), h: Math.round(h) });
         ov.grabPlate({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (ok) palProc.read(index, tmp);

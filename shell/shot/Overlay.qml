@@ -52,7 +52,9 @@ Item {
     readonly property bool forceFallback: CaptureBackend.shouldUseGrim(
         Quickshell.env("ASURA_SHOT_FORCE_FALLBACK"))
     property bool fallbackActive: false
-    readonly property string fallbackPath: "/tmp/toren-shot-fallback-" + scrName + ".png"
+    // Scratch files in the user's runtime directory (0700), not /tmp.
+    readonly property string scratch: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/toren-shot-"
+    readonly property string fallbackPath: scratch + "fallback-" + scrName + ".png"
 
     function selectionBox() {
         if (selectedIndex === null || !model
@@ -398,7 +400,7 @@ Item {
         id: pickProc
         stdout: StdioCollector { id: pickOut }
         function read() {
-            command = ["magick", "/tmp/toren-shot-pick.png", "-alpha", "off", "-format", "#%[hex:p{0,0}]", "info:"];
+            command = ["magick", overlay.scratch + "pick.png", "-alpha", "off", "-format", "#%[hex:p{0,0}]", "info:"];
             running = true;
         }
         onExited: (code) => {
@@ -410,7 +412,7 @@ Item {
 
     function sampleAt(lx, ly) {
         plateClip.rect = { x: Math.max(0, lx - 0.5), y: Math.max(0, ly - 0.5), w: 1, h: 1 };
-        plateClip.grab("/tmp/toren-shot-pick.png", function (ok) {
+        plateClip.grab(overlay.scratch + "pick.png", function (ok) {
             if (ok) pickProc.read();
         }, Qt.size(1, 1));
     }
