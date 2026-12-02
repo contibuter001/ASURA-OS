@@ -17,7 +17,9 @@ Rectangle {
 
     implicitWidth: contentItem.implicitWidth + root.horizontalPadding * 2
     implicitHeight: contentItem.implicitHeight + root.verticalPadding * 2
-    radius: Appearance.rounding.normal
+    radius: 0
+    border.width: 1
+    border.color: Appearance.colors.colOutlineVariant
     color: Appearance.colors.colLayer1
     property real verticalPadding: 6
     property real horizontalPadding: 10
@@ -102,6 +104,8 @@ Rectangle {
 
     component QuickSlider: StyledSlider { 
         id: quickSlider
+        trackRadius: 0
+        unsharpenRadius: 0
         required property string materialSymbol
         property string secondaryMaterialSymbol
         configuration: StyledSlider.Configuration.S

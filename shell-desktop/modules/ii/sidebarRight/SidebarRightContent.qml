@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -54,9 +55,10 @@ Item {
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
         color: Appearance.colors.colLayer0
-        border.width: 1
-        border.color: Appearance.colors.colLayer0Border
-        radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        // Hyprland style: square corners and an accent border, like a focused window.
+        border.width: 2
+        border.color: Appearance.colors.colPrimary
+        radius: 0
 
         ColumnLayout {
             anchors.fill: parent
@@ -99,8 +101,10 @@ Item {
             Rectangle {
                 id: layoutCard
                 Layout.fillWidth: true
-                radius: Appearance.rounding.normal
+                radius: 0
                 color: Appearance.colors.colLayer1
+                border.width: 1
+                border.color: Appearance.colors.colOutlineVariant
                 implicitHeight: layoutCol.implicitHeight + 16
 
                 readonly property int workspaceId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 0
@@ -189,12 +193,14 @@ Item {
                                 required property int index
                                 Layout.fillWidth: true
                                 implicitHeight: 32
-                                radius: Appearance.rounding.small
+                                radius: 0
                                 readonly property bool isSelected: layoutCard.current === modelData.id || (layoutCard.current === "default" && modelData.id === "tile")
 
                                 color: isSelected
-                                    ? Appearance.colors.colPrimary
-                                    : (btnMouse.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colSecondaryContainer)
+                                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                                    : (btnMouse.containsMouse ? Appearance.colors.colLayer2 : "transparent")
+                                border.width: 1
+                                border.color: isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
 
                                 Behavior on color {
                                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -206,13 +212,13 @@ Item {
                                     MaterialSymbol {
                                         text: modelData.icon
                                         iconSize: 15
-                                        color: btn.isSelected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                        color: btn.isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                                     }
                                     StyledText {
                                         text: modelData.label
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         font.weight: btn.isSelected ? Font.Bold : Font.Normal
-                                        color: btn.isSelected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                        color: btn.isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                                     }
                                 }
 
@@ -343,41 +349,6 @@ Item {
     component SystemButtonRow: Item {
         implicitHeight: 32
 
-        Rectangle {
-            id: uptimeContainer
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: parent.left
-            }
-            color: Appearance.colors.colLayer1
-            radius: height / 2
-            implicitWidth: uptimeRow.implicitWidth + 16
-            implicitHeight: 32
-            
-            Row {
-                id: uptimeRow
-                anchors.centerIn: parent
-                spacing: 6
-                CustomIcon {
-                    id: distroIcon
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 18
-                    height: 18
-                    source: SystemInfo.distroIcon
-                    colorize: true
-                    color: Appearance.colors.colOnLayer0
-                }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnLayer0
-                    text: Translation.tr("Up %1").arg(DateTime.uptime)
-                    textFormat: Text.MarkdownText
-                }
-            }
-        }
-
         ButtonGroup {
             id: systemButtonsRow
             anchors {
@@ -386,7 +357,7 @@ Item {
                 right: parent.right
             }
             color: Appearance.colors.colLayer1
-            padding: 2
+            padding: 0
             implicitHeight: 32
 
             QuickToggleButton {

@@ -9,8 +9,10 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    radius: Appearance.rounding.normal
+    radius: 0
     color: Appearance.colors.colLayer1
+    border.width: 1
+    border.color: Appearance.colors.colOutlineVariant
 
     NotificationList {
         anchors.fill: parent

@@ -12,8 +12,8 @@ GroupButton {
     baseWidth: content.implicitWidth + 36
     clickedWidth: baseWidth + 4
 
-    buttonRadius: baseHeight / 2
-    buttonRadiusPressed: Appearance.rounding.small
+    buttonRadius: 0
+    buttonRadiusPressed: 0
     colBackground: Appearance.colors.colLayer2
     colBackgroundHover: Appearance.colors.colLayer2Hover
     colBackgroundActive: Appearance.colors.colLayer2Active

@@ -59,13 +59,15 @@ GroupButton {
     horizontalPadding: 8
     verticalPadding: 4
 
+    // Hyprland style: flat square tiles; an active toggle gets an accent tint
+    // and an accent border, like a focused window.
     colBackground: Appearance.colors.colLayer2
-    colBackgroundToggled: Appearance.colors.colPrimary
-    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: Appearance.colors.colPrimaryActive
-    buttonRadius: Appearance.rounding.normal
-    buttonRadiusPressed: Appearance.rounding.small
-    property color colText: (root.toggled && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
+    colBackgroundToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+    colBackgroundToggledHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
+    colBackgroundToggledActive: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.66)
+    buttonRadius: 0
+    buttonRadiusPressed: 0
+    property color colText: (root.toggled && enabled) ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
     property color colIcon: colText
 
     onClicked: {
@@ -110,9 +112,9 @@ GroupButton {
                 Rectangle {
                     id: iconBackground
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: 0
                     color: root.toggled
-                        ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, iconMouseArea.containsMouse ? 0.75 : 0.85)
+                        ? ColorUtils.transparentize(Appearance.colors.colPrimary, iconMouseArea.containsMouse ? 0.7 : 0.8)
                         : ColorUtils.transparentize(Appearance.colors.colOnLayer2, iconMouseArea.containsMouse ? 0.85 : 0.92)
 
                     Behavior on color {
@@ -174,6 +176,17 @@ GroupButton {
                 opacity: 0.6
                 text: "chevron_right"
             }
+        }
+    }
+
+    Rectangle { // Thin border: accent when on, outline when off
+        anchors.fill: parent
+        color: "transparent"
+        radius: 0
+        border.width: 1
+        border.color: root.toggled && root.enabled ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+        Behavior on border.color {
+            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
     }
 

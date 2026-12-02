@@ -14,6 +14,7 @@ Item { // Notification item area
     property var notificationObject
     property bool expanded: false
     property bool onlyNotification: false
+    property bool sharp: false // square corners (the quick-settings panel)
     property real fontSize: Appearance.font.pixelSize.small
     property real padding: onlyNotification ? 0 : 8
     property real summaryElideRatio: 0.85
@@ -129,7 +130,7 @@ Item { // Notification item area
         id: background
         width: parent.width
         anchors.left: parent.left
-        radius: Appearance.rounding.small
+        radius: root.sharp ? 0 : Appearance.rounding.small
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -235,7 +236,7 @@ Item { // Notification item area
                         maskSource: Rectangle {
                             width: actionsFlickable.width
                             height: actionsFlickable.height
-                            radius: Appearance.rounding.small
+                            radius: root.sharp ? 0 : Appearance.rounding.small
                         }
                     }
 
@@ -265,6 +266,8 @@ Item { // Notification item area
                             Layout.alignment: Qt.AlignBottom
 
                             NotificationActionButton {
+
+                                buttonRadius: root.sharp ? 0 : Appearance.rounding.small
                                 visible: root.isCrashNotification
                                 Layout.fillWidth: true
                                 buttonText: Translation.tr("Diagnose")
@@ -273,6 +276,8 @@ Item { // Notification item area
                             }
 
                             NotificationActionButton {
+
+                                buttonRadius: root.sharp ? 0 : Appearance.rounding.small
                                 Layout.fillWidth: true
                                 buttonText: Translation.tr("Close")
                                 urgency: notificationObject.urgency
@@ -296,6 +301,7 @@ Item { // Notification item area
                                 id: actionRepeater
                                 model: notificationObject.actions
                                 NotificationActionButton {
+                                    buttonRadius: root.sharp ? 0 : Appearance.rounding.small
                                     id: notifAction
                                     required property var modelData
                                     Layout.fillWidth: true
@@ -308,6 +314,8 @@ Item { // Notification item area
                             }
 
                             NotificationActionButton {
+
+                                buttonRadius: root.sharp ? 0 : Appearance.rounding.small
                                 Layout.fillWidth: true
                                 urgency: notificationObject.urgency
                                 implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
