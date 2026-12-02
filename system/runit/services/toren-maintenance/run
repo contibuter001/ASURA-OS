@@ -7,6 +7,29 @@ mkdir -p "$STATE_DIR"
 WEEK=604800
 MONTH=2592000
 
+# The package mirror: once per installed system, pick the quickest Void mirror
+# (toren mirror fastest), as soon as the machine is online. The installer tries
+# too, but an install made offline, or one where no mirror answered in time,
+# is left on the default; this finishes the job in the background. A mirror the
+# user chose (toren mirror set) is never replaced.
+(
+	stamp="$STATE_DIR/mirror"
+	tries=0
+	while [ ! -f "$stamp" ] && [ "$tries" -lt 60 ]; do
+		if [ -s /etc/xbps.d/00-toren-mirror.conf ]; then
+			date +%s >"$stamp" 2>/dev/null || true
+			break
+		fi
+		if command -v toren >/dev/null 2>&1 && ip route show default 2>/dev/null | grep -q . \
+			&& timeout 30 toren mirror fastest >/dev/null 2>&1; then
+			date +%s >"$stamp" 2>/dev/null || true
+			break
+		fi
+		tries=$((tries + 1))
+		sleep 30
+	done
+) &
+
 while true; do
 	now=$(date +%s 2>/dev/null || echo 0)
 
