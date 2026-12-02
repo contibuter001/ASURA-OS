@@ -39,6 +39,12 @@ _toren_cfg=${XDG_CONFIG_HOME:-$HOME/.config}
 _cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
 mkdir -p "$_cache"
 
+# Persistent command history across terminals and restarts
+HISTFILE="${HISTFILE:-$HOME/.zsh_history}"
+HISTSIZE="${HISTSIZE:-50000}"
+SAVEHIST="${SAVEHIST:-50000}"
+setopt APPEND_HISTORY SHARE_HISTORY INC_APPEND_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS
+
 # Helper: evaluate and cache CLI init hooks, invalidating only when binary mtime changes
 _toren_cache_eval() {
   local tool="$1"
