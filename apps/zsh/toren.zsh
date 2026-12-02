@@ -105,6 +105,8 @@ else
 fi
 
 zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
 
 _toren() {
   local -a subcmds
@@ -165,7 +167,7 @@ _toren() {
   )
 
   if (( CURRENT == 2 )); then
-    _describe -t commands 'toren command' subcmds
+    _describe -V -t commands 'toren command' subcmds
     return
   fi
 
@@ -228,10 +230,10 @@ _toren() {
 }
 compdef _toren toren
 
-[[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
-  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#8A8A8A'
+[[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
+  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # History substring search (up/down arrows search history with current buffer)
 if [[ -r /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
