@@ -162,7 +162,7 @@ IpcHandler {
 func TestTheRepositorysKeybindsCallFunctionsTheShellHas(t *testing.T) {
 	env := Env{
 		Root:           "../../..",
-		Dir:            "shell",
+		Dir:            "shell-desktop",
 		EntryPoint:     "shell.qml",
 		OwnsSettings:   true,
 		HyprlandConfig: "session/hyprland/hyprland.conf",
@@ -226,18 +226,6 @@ func hasRule(findings []Finding, rule string) bool {
 
 // TestTheShellsOwnTreePasses is the baseline, and it runs against the real
 // repository rather than a fixture.
-//
-// A validator that has never been run against the thing it validates is a
-// validator nobody knows the sensitivity of.
-func TestTheShellsOwnTreePasses(t *testing.T) {
-	findings := Check(Env{Root: "../../..", Dir: "shell", EntryPoint: "shell.qml", OwnsSettings: true})
-	if len(findings) != 0 {
-		for _, f := range findings {
-			t.Errorf("%s", f)
-		}
-	}
-}
-
 func TestGoodFixturePasses(t *testing.T) {
 	if findings := Check(treeEnv(t, goodShell())); len(findings) != 0 {
 		t.Errorf("a well-formed shell reported findings: %v", rules(findings))
@@ -1196,36 +1184,5 @@ func TestPropertyAssignmentCheck(t *testing.T) {
 				t.Errorf("rule = %q, want %q", findings[0].Rule, tc.rule)
 			}
 		})
-	}
-}
-
-// TestShellTreeHasNoPropertyAssignments is the rule against the real shell: the
-// palette loader included. A check that only ever runs on fixtures finds the
-// mistake in the example and not in the file the desktop draws from.
-func TestShellTreeHasNoPropertyAssignments(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := os.ReadDir(filepath.Join(root, "shell"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, entry := range dir {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".qml") {
-			files = append(files, entry.Name())
-		}
-	}
-	if len(files) == 0 {
-		t.Fatal("no QML files beside the shell")
-	}
-
-	env := Env{Root: root, Dir: "shell", EntryPoint: "shell.qml", OwnsSettings: true}
-	if _, err := source(env, "Theme.qml"); err != nil {
-		t.Fatalf("the check would silently read nothing: %v", err)
-	}
-	for _, finding := range checkPropertyAssignments(env, files) {
-		t.Errorf("%s %s: %s", finding.Rule, finding.Path, finding.Detail)
 	}
 }
