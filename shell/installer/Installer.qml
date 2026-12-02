@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Ui
 import qs.Ui.Singletons
+import "../hub" as HubUi
 
 Rectangle {
     id: root
@@ -28,17 +29,67 @@ Rectangle {
         { "code": "en_GB.UTF-8", "label": "English (UK)" },
         { "code": "de_DE.UTF-8", "label": "Deutsch" },
         { "code": "fr_FR.UTF-8", "label": "Fran\u00e7ais" },
+        { "code": "en_IN.UTF-8", "label": "English (India)" },
         { "code": "es_ES.UTF-8", "label": "Espa\u00f1ol" },
-        { "code": "ja_JP.UTF-8", "label": "\u65e5\u672c\u8a9e" }
+        { "code": "es_MX.UTF-8", "label": "Espa\u00f1ol (M\u00e9xico)" },
+        { "code": "it_IT.UTF-8", "label": "Italiano" },
+        { "code": "pt_BR.UTF-8", "label": "Portugu\u00eas (Brasil)" },
+        { "code": "pt_PT.UTF-8", "label": "Portugu\u00eas" },
+        { "code": "nl_NL.UTF-8", "label": "Nederlands" },
+        { "code": "pl_PL.UTF-8", "label": "Polski" },
+        { "code": "sv_SE.UTF-8", "label": "Svenska" },
+        { "code": "tr_TR.UTF-8", "label": "T\u00fcrk\u00e7e" },
+        { "code": "ru_RU.UTF-8", "label": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439" },
+        { "code": "uk_UA.UTF-8", "label": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430" },
+        { "code": "ja_JP.UTF-8", "label": "\u65e5\u672c\u8a9e" },
+        { "code": "ko_KR.UTF-8", "label": "\ud55c\uad6d\uc5b4" },
+        { "code": "zh_CN.UTF-8", "label": "\u7b80\u4f53\u4e2d\u6587" }
     ]
-    readonly property var keymaps: ["us", "uk", "de", "fr", "es", "jp"]
-    readonly property var timezones: [
-        "UTC", "America/New_York", "America/Los_Angeles",
-        "Europe/London", "Europe/Berlin", "Asia/Kolkata", "Asia/Tokyo"
+    // XKB layout names (what the desktop uses); the installer translates the few
+    // the text console names differently.
+    readonly property var keymaps: [
+        { "code": "us", "label": "English (US)" }, { "code": "gb", "label": "English (UK)" },
+        { "code": "in", "label": "India" }, { "code": "de", "label": "German" },
+        { "code": "fr", "label": "French" }, { "code": "es", "label": "Spanish" },
+        { "code": "latam", "label": "Latin American" }, { "code": "it", "label": "Italian" },
+        { "code": "pt", "label": "Portuguese" }, { "code": "br", "label": "Brazilian" },
+        { "code": "nl", "label": "Dutch" }, { "code": "be", "label": "Belgian" },
+        { "code": "ch", "label": "Swiss" }, { "code": "se", "label": "Swedish" },
+        { "code": "no", "label": "Norwegian" }, { "code": "dk", "label": "Danish" },
+        { "code": "fi", "label": "Finnish" }, { "code": "pl", "label": "Polish" },
+        { "code": "cz", "label": "Czech" }, { "code": "hu", "label": "Hungarian" },
+        { "code": "tr", "label": "Turkish" }, { "code": "ru", "label": "Russian" },
+        { "code": "ua", "label": "Ukrainian" }, { "code": "gr", "label": "Greek" },
+        { "code": "jp", "label": "Japanese" }, { "code": "kr", "label": "Korean" },
+        { "code": "ca", "label": "Canadian French" }
     ]
     property string locale: "en_US.UTF-8"
     property string keymap: "us"
     property string timezone: "UTC"
+    // Detected from the network (ipwho.is, the service the desktop's weather
+    // already uses for "auto"), and only used while the user has not picked one.
+    property string detectedTimezone: ""
+    property bool timezoneTouched: false
+    function setTimezone(z) { root.timezone = z; root.timezoneTouched = true; }
+    function detectTimezone() { tzDetectProc.running = false; tzDetectProc.running = true; }
+
+    // Network: an install works offline, but updates, the mirror choice and the
+    // time zone guess need a connection, so the first page offers Wi-Fi.
+    property bool online: false
+    property var wifiList: []
+    property string wifiSsid: ""
+    property string wifiPass: ""
+    property string wifiStatus: ""
+    function refreshNetwork() { netStateProc.running = false; netStateProc.running = true; }
+    function scanWifi() { wifiScanProc.running = false; wifiScanProc.running = true; }
+    function connectWifi() {
+        if (!root.wifiSsid) return;
+        root.wifiStatus = I18n.tr("Connecting to %1...").arg(root.wifiSsid);
+        wifiConnectProc.command = root.wifiPass.length > 0
+            ? ["nmcli", "device", "wifi", "connect", root.wifiSsid, "password", root.wifiPass]
+            : ["nmcli", "device", "wifi", "connect", root.wifiSsid];
+        wifiConnectProc.running = true;
+    }
 
     // Storage
     property var disks: []
@@ -50,9 +101,41 @@ Rectangle {
     // Alongside needs UEFI (the installer refuses it under Legacy BIOS), so the
     // choice is offered only when this live session booted in UEFI mode.
     property bool isUefi: true
+
+    // What is on the selected disk (toren-installer --probe): other systems,
+    // the largest free gap, and the partitions that could make room.
+    property var probe: null
+    property bool probing: false
+    property string shrinkPart: ""        // the partition to shrink, or "" for free space
+    property real shrinkTorenMiB: 0       // how much of it goes to Toren
+    readonly property var shrinkInfo: {
+        if (!probe || !probe.partitions) return null;
+        for (var i = 0; i < probe.partitions.length; i++)
+            if (probe.partitions[i].device === shrinkPart) return probe.partitions[i];
+        return null;
+    }
+    readonly property var shrinkable: (probe && probe.partitions) ? probe.partitions.filter(function (p) { return p.shrinkable; }) : []
+    function gib(mib) { return (mib / 1024).toFixed(mib >= 102400 ? 0 : 1) + " GB"; }
+    function runProbe() {
+        root.probe = null;
+        root.shrinkPart = "";
+        if (root.selectedDisk === "" || root.installMode !== "alongside") return;
+        root.probing = true;
+        probeProc.command = ["sh", "-c", [
+            'BIN=/usr/bin/toren-installer',
+            '[ -x "$BIN" ] || BIN=/usr/share/toren/installation/toren-installer.sh',
+            'if [ "$(id -u)" = 0 ]; then exec "$BIN" --probe "$1"',
+            'elif sudo -n true 2>/dev/null; then exec sudo "$BIN" --probe "$1"',
+            'else exec pkexec "$BIN" --probe "$1"; fi'
+        ].join("\n"), "toren-installer-ui", root.selectedDisk];
+        probeProc.running = false;
+        probeProc.running = true;
+    }
+    onSelectedDiskChanged: runProbe()
+    onInstallModeChanged: runProbe()
     onIsUefiChanged: if (!isUefi && installMode === "alongside") installMode = "wipe"
     property string filesystem: "btrfs"        // "btrfs" | "ext4"
-    property bool encrypt: false
+    property bool encrypt: true
     property string luksPass: ""
     property string luksConfirm: ""
 
@@ -85,8 +168,17 @@ Rectangle {
 
     readonly property bool storageValid: {
         if (selectedDisk === "") return false;
-        if (encrypt && (luksPass.length < 4 || luksPass !== luksConfirm)) return false;
+        // 8, as the installer itself asks for when it runs in a terminal
+        if (encrypt && (luksPass.length < 8 || luksPass !== luksConfirm)) return false;
+        if (installMode === "alongside" && !alongsideReady) return false;
         return true;
+    }
+    // Alongside: room for Toren is either free space already there, or space
+    // freed by shrinking one partition (the probe says which can be shrunk).
+    readonly property bool alongsideReady: {
+        if (!probe || probe.error) return false;
+        if (shrinkPart !== "") return shrinkInfo !== null && shrinkTorenMiB >= 20480;
+        return (probe.largestFreeMiB || 0) >= 20480;
     }
     readonly property bool accountValid: {
         if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(username)) return false;
@@ -215,7 +307,11 @@ Rectangle {
             "password: " + password,
             "timezone: " + timezone.trim(),
             "locale: " + locale,
-            "keyboard: " + keymap
+            "keyboard: " + keymap,
+            (installMode === "alongside" && shrinkPart !== "" && shrinkInfo)
+                ? ("shrink_partition: " + shrinkPart) : "",
+            (installMode === "alongside" && shrinkPart !== "" && shrinkInfo)
+                ? ("shrink_to_mb: " + Math.floor(shrinkInfo.sizeMiB - shrinkTorenMiB)) : ""
         ].filter(Boolean).join("\n") + "\n";
 
         // The answers hold the passwords. They travel in the environment (only
@@ -248,7 +344,73 @@ Rectangle {
         installProc.running = true;
     }
 
-    Component.onCompleted: refreshDisks()
+    Component.onCompleted: { refreshDisks(); refreshNetwork(); }
+
+    Process {
+        id: netStateProc
+        command: ["sh", "-c", "nmcli -t -f STATE general 2>/dev/null || (ip route show default | grep -q . && echo connected)"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var wasOnline = root.online;
+                var st = this.text.trim();
+                // "connected (local only)" and "(site only)" reach no internet
+                root.online = st === "connected";
+                if (root.online && !wasOnline) root.detectTimezone();
+                if (!root.online && root.wifiList.length === 0) root.scanWifi();
+            }
+        }
+    }
+    // Rechecked while the first page is open, so a cable plugged in, or a
+    // network joined from the panel, is noticed.
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root.step === 0 && !root.installing
+        onTriggered: root.refreshNetwork()
+    }
+    Process {
+        id: wifiScanProc
+        command: ["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var seen = {}, out = [];
+                var lines = this.text.split("\n");
+                for (var i = 0; i < lines.length; i++) {
+                    // nmcli -t escapes ':' inside a field as '\:'
+                    var parts = lines[i].replace(/\\:/g, "\u0001").split(":");
+                    if (parts.length < 3) continue;
+                    var ssid = parts[0].replace(/\u0001/g, ":");
+                    if (ssid === "" || seen[ssid]) continue;
+                    seen[ssid] = true;
+                    out.push({ "ssid": ssid, "signal": parseInt(parts[1]) || 0, "secure": parts[2] !== "" && parts[2] !== "--" });
+                }
+                out.sort(function (a, b) { return b.signal - a.signal; });
+                root.wifiList = out.slice(0, 8);
+            }
+        }
+    }
+    Process {
+        id: wifiConnectProc
+        stdout: StdioCollector {}
+        stderr: StdioCollector { id: wifiErr }
+        onExited: (code) => {
+            if (code === 0) { root.wifiStatus = ""; root.wifiPass = ""; root.refreshNetwork(); }
+            else root.wifiStatus = I18n.tr("Could not connect: %1").arg(wifiErr.text.trim() || I18n.tr("check the password"));
+        }
+    }
+    Process {
+        id: tzDetectProc
+        command: ["curl", "-fsS", "--max-time", "6", "https://ipwho.is/?fields=timezone"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var z = "";
+                try { var d = JSON.parse(this.text); z = (d && d.timezone && d.timezone.id) ? d.timezone.id : ""; } catch (e) { z = ""; }
+                if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+$/.test(z) && z !== "UTC") return;
+                root.detectedTimezone = z;
+                if (!root.timezoneTouched) root.timezone = z;
+            }
+        }
+    }
 
     Process {
         id: diskProc
@@ -271,6 +433,16 @@ Rectangle {
                 root.disksLoading = false;
                 root.diskError = I18n.tr("lsblk failed to list drives.");
             }
+        }
+    }
+
+    Process {
+        id: probeProc
+        stdout: StdioCollector { id: probeOut }
+        onExited: (code) => {
+            root.probing = false;
+            try { root.probe = JSON.parse(probeOut.text); }
+            catch (e) { root.probe = { "error": I18n.tr("Could not read the disk (%1)").arg(code) }; }
         }
     }
 
@@ -490,6 +662,62 @@ Rectangle {
                         Column {
                             width: parent.width
                             spacing: Tokens.s2
+                            Text { text: I18n.tr("NETWORK"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: root.online
+                                    ? I18n.tr("Connected to the internet.")
+                                    : I18n.tr("Not connected. Toren installs without a connection, but connect now to get the time zone and the fastest package mirror set up for you.")
+                                color: root.online ? Tokens.ink : Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: Tokens.s2
+                                visible: !root.online && root.wifiList.length > 0
+                                Repeater {
+                                    model: root.wifiList
+                                    delegate: ChoiceChip {
+                                        required property var modelData
+                                        text: modelData.ssid + "  " + modelData.signal + "%" + (modelData.secure ? "  " + I18n.tr("secured") : "")
+                                        selected: root.wifiSsid === modelData.ssid
+                                        onClicked: { root.wifiSsid = modelData.ssid; root.wifiPass = ""; }
+                                    }
+                                }
+                            }
+                            Row {
+                                spacing: Tokens.s2
+                                visible: !root.online
+                                FieldBox {
+                                    width: 260
+                                    visible: root.wifiSsid !== ""
+                                    echoMode: TextInput.Password
+                                    placeholderText: I18n.tr("Wi-Fi password")
+                                    text: root.wifiPass
+                                    onTextEdited: root.wifiPass = text
+                                    onAccepted: root.connectWifi()
+                                }
+                                ActionBtn {
+                                    visible: root.wifiSsid !== ""
+                                    primary: true
+                                    text: I18n.tr("Connect")
+                                    onClicked: root.connectWifi()
+                                }
+                                ActionBtn {
+                                    text: I18n.tr("Scan for Wi-Fi")
+                                    onClicked: root.scanWifi()
+                                }
+                            }
+                            Text {
+                                visible: root.wifiStatus !== "" && !root.online
+                                text: root.wifiStatus
+                                color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                            }
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s2
                             Text { text: I18n.tr("LANGUAGE & LOCALE"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
                             Flow {
                                 width: parent.width
@@ -516,10 +744,10 @@ Rectangle {
                                 Repeater {
                                     model: root.keymaps
                                     delegate: ChoiceChip {
-                                        required property string modelData
-                                        text: modelData.toUpperCase()
-                                        selected: root.keymap === modelData
-                                        onClicked: root.keymap = modelData
+                                        required property var modelData
+                                        text: modelData.label
+                                        selected: root.keymap === modelData.code
+                                        onClicked: root.keymap = modelData.code
                                     }
                                 }
                             }
@@ -529,24 +757,37 @@ Rectangle {
                             width: parent.width
                             spacing: Tokens.s2
                             Text { text: I18n.tr("TIMEZONE"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
-                            Flow {
-                                width: parent.width
-                                spacing: Tokens.s2
-                                Repeater {
-                                    model: root.timezones
-                                    delegate: ChoiceChip {
-                                        required property string modelData
-                                        text: modelData
-                                        selected: root.timezone === modelData
-                                        onClicked: root.timezone = modelData
-                                    }
+                            Row {
+                                spacing: Tokens.s3
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.timezone
+                                    color: Tokens.ink; font.family: Tokens.mono; font.pixelSize: Tokens.fBody
                                 }
+                                ActionBtn {
+                                    text: I18n.tr("Choose on map")
+                                    onClicked: tzMap.open()
+                                }
+                                ActionBtn {
+                                    visible: root.online
+                                    text: I18n.tr("Detect again")
+                                    onClicked: { root.timezoneTouched = false; root.detectTimezone(); }
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: (root.detectedTimezone !== "" && root.timezone === root.detectedTimezone)
+                                    ? I18n.tr("Detected from your internet connection. Change it if it is wrong.")
+                                    : (root.online ? "" : I18n.tr("Connect to the internet to detect your time zone, or choose it on the map."))
+                                visible: text !== ""
+                                color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
                             }
                             FieldBox {
                                 width: parent.width
                                 placeholderText: I18n.tr("Or enter IANA timezone (e.g. Europe/Paris)")
                                 text: root.timezone
-                                onTextEdited: root.timezone = text
+                                onTextEdited: root.setTimezone(text)
                             }
                         }
                     }
@@ -662,6 +903,106 @@ Rectangle {
                                 wrapMode: Text.WordWrap
                                 text: I18n.tr("Installing alongside another system needs UEFI, and this live session started in Legacy BIOS mode. Restart, pick the USB entry marked UEFI in the boot menu (with CSM/Legacy off), or in a virtual machine turn on UEFI firmware.")
                                 color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                            }
+                        }
+
+                        // ── Alongside: what is on the disk, and where Toren goes ──
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s2
+                            visible: root.installMode === "alongside" && root.selectedDisk !== ""
+
+                            Text { text: I18n.tr("FOUND ON THIS DISK"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                                text: root.probing ? I18n.tr("Looking at the disk...")
+                                    : (root.probe && root.probe.error) ? root.probe.error
+                                    : (root.probe && root.probe.systems && root.probe.systems.length > 0)
+                                        ? I18n.tr("These stay as they are and are added to Toren's boot menu:")
+                                        : I18n.tr("No other system was found on this disk.")
+                            }
+                            Repeater {
+                                model: (root.probe && root.probe.systems) ? root.probe.systems : []
+                                delegate: Text {
+                                    required property var modelData
+                                    text: "\u2022  " + modelData.name + "   (" + modelData.device + ")"
+                                    color: Tokens.ink; font.family: Tokens.ui; font.pixelSize: Tokens.fBody
+                                }
+                            }
+
+                            Text { visible: root.probe !== null && !root.probe.error; text: I18n.tr("ROOM FOR TOREN"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Flow {
+                                width: parent.width
+                                spacing: Tokens.s2
+                                visible: root.probe !== null && !root.probe.error
+                                ChoiceChip {
+                                    visible: root.probe !== null && (root.probe.largestFreeMiB || 0) >= 20480
+                                    text: I18n.tr("Use free space (%1)").arg(root.probe ? root.gib(root.probe.largestFreeMiB || 0) : "")
+                                    selected: root.shrinkPart === ""
+                                    onClicked: root.shrinkPart = ""
+                                }
+                                Repeater {
+                                    model: root.shrinkable
+                                    delegate: ChoiceChip {
+                                        required property var modelData
+                                        text: I18n.tr("Shrink %1").arg((modelData.label || modelData.device) + " (" + modelData.fs.toUpperCase() + ", " + root.gib(modelData.sizeMiB) + ")")
+                                        selected: root.shrinkPart === modelData.device
+                                        onClicked: {
+                                            root.shrinkPart = modelData.device;
+                                            // start in the middle of what is possible
+                                            var most = modelData.sizeMiB - modelData.keepMiB;
+                                            root.shrinkTorenMiB = Math.max(20480, Math.min(most, Math.round((20480 + most) / 2)));
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                visible: root.probe !== null && !root.probe.error && (root.probe.largestFreeMiB || 0) < 20480 && root.shrinkable.length === 0
+                                text: I18n.tr("There is not 20 GB of free space, and no partition can be shrunk to make it. Free some space in the other system first, or erase the disk instead.")
+                                color: Tokens.ink; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                            }
+                            Repeater {
+                                model: (root.probe && root.probe.partitions) ? root.probe.partitions.filter(function (p) { return !p.shrinkable; }) : []
+                                delegate: Text {
+                                    required property var modelData
+                                    width: parent ? parent.width : 0
+                                    wrapMode: Text.WordWrap
+                                    text: I18n.tr("%1 cannot be shrunk: %2").arg(modelData.label || modelData.device).arg(modelData.reason)
+                                    color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                                }
+                            }
+
+                            Column {
+                                width: parent.width
+                                spacing: Tokens.s1
+                                visible: root.shrinkInfo !== null
+                                Slider {
+                                    id: shrinkSlider
+                                    width: parent.width
+                                    from: 20480
+                                    to: root.shrinkInfo ? Math.max(20480, root.shrinkInfo.sizeMiB - root.shrinkInfo.keepMiB) : 20480
+                                    stepSize: 1024
+                                    value: root.shrinkTorenMiB
+                                    onMoved: root.shrinkTorenMiB = value
+                                }
+                                Text {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: root.shrinkInfo
+                                        ? I18n.tr("Toren gets %1. %2 keeps %3.").arg(root.gib(root.shrinkTorenMiB)).arg(root.shrinkInfo.label || root.shrinkInfo.device).arg(root.gib(root.shrinkInfo.sizeMiB - root.shrinkTorenMiB))
+                                        : ""
+                                    color: Tokens.ink; font.family: Tokens.ui; font.pixelSize: Tokens.fBody
+                                }
+                                Text {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: I18n.tr("Back up anything important first. Windows checks its disk once the next time it starts; that is expected.")
+                                    color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+                                }
                             }
                         }
 
@@ -787,6 +1128,16 @@ Rectangle {
                                 SummaryRow { label: I18n.tr("Timezone"); value: root.timezone }
                                 SummaryRow { label: I18n.tr("Target Drive"); value: root.selectedDisk }
                                 SummaryRow { label: I18n.tr("Mode"); value: root.installMode === "wipe" ? I18n.tr("Erase disk & clean install") : I18n.tr("Install alongside existing OS") }
+                                SummaryRow {
+                                    visible: root.installMode === "alongside" && root.shrinkInfo !== null
+                                    label: I18n.tr("Make room")
+                                    value: root.shrinkInfo ? I18n.tr("Shrink %1 to %2; Toren gets %3").arg(root.shrinkInfo.label || root.shrinkInfo.device).arg(root.gib(root.shrinkInfo.sizeMiB - root.shrinkTorenMiB)).arg(root.gib(root.shrinkTorenMiB)) : ""
+                                }
+                                SummaryRow {
+                                    visible: root.installMode === "alongside" && root.probe !== null && !!root.probe.systems && root.probe.systems.length > 0
+                                    label: I18n.tr("Boot menu")
+                                    value: (root.probe && root.probe.systems) ? ["Toren Linux"].concat(root.probe.systems.map(function (x) { return x.name; })).join(", ") : ""
+                                }
                                 SummaryRow { label: I18n.tr("Filesystem"); value: root.filesystem + (root.encrypt ? " + LUKS2" : "") }
                                 SummaryRow { label: I18n.tr("User & Hostname"); value: root.username + "@" + root.hostname }
                             }
@@ -961,6 +1312,16 @@ Rectangle {
     }
 
     // ── local reusable controls ─────────────────────────────────────────────
+    // The time zone map (the Hub's), the fallback when detection is off or wrong.
+    HubUi.TimezoneMap {
+        id: tzMap
+        anchors.fill: parent
+        z: 100
+        currentZone: root.timezone
+        onApplied: (z) => { root.setTimezone(z); tzMap.close(); }
+        onCanceled: tzMap.close()
+    }
+
     component ChoiceChip: Rectangle {
         id: chip
         property string text: ""

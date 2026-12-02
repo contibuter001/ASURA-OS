@@ -6,6 +6,9 @@ set -eu
 
 DUAL_BOOT=0
 DRY_RUN=0
+PROBE_DISK=""
+SHRINK_PART=""
+SHRINK_TO_MB=""
 ENCRYPT_ARG=""
 TARGET_DISK_ARG=""
 CONFIG_ARG=""
@@ -44,6 +47,14 @@ while [ $# -gt 0 ]; do
 			CONFIG_ARG="${1#*=}"
 			shift
 			;;
+		--probe)
+			if [ $# -lt 2 ]; then
+				echo "Error: --probe requires a disk argument" >&2
+				exit 1
+			fi
+			PROBE_DISK="$2"
+			shift 2
+			;;
 		-h|--help|help)
 			echo "Usage: toren-installer [options] [TARGET_DISK]"
 			echo "Options:"
@@ -54,6 +65,12 @@ while [ $# -gt 0 ]; do
 			echo "  --dry-run              print installation plan without making changes"
 			echo "  --encrypt              enable LUKS2 root filesystem encryption"
 			echo "  --no-encrypt           disable encryption"
+			echo "  --probe DISK           describe DISK as JSON (other systems, free space,"
+			echo "                         partitions that can be shrunk) and change nothing"
+			echo ""
+			echo "Answer-file keys for alongside installs that make room first:"
+			echo "  shrink_partition: /dev/X   an NTFS or ext4 partition on the target disk"
+			echo "  shrink_to_mb: N            its new size in MiB; the space freed holds Toren"
 			exit 0
 			;;
 		-*)
@@ -115,6 +132,8 @@ if [ -n "$CONFIG_ARG" ]; then
 	CFG_LOCK_ROOT=$(get_answer_val "lock_root" "$CONFIG_ARG")
 	CFG_TIMEZONE=$(get_answer_val "timezone" "$CONFIG_ARG")
 	CFG_LOCALE=$(get_answer_val "locale" "$CONFIG_ARG")
+	SHRINK_PART=$(get_answer_val "shrink_partition" "$CONFIG_ARG")
+	SHRINK_TO_MB=$(get_answer_val "shrink_to_mb" "$CONFIG_ARG")
 	CFG_KEYMAP=$(get_answer_val "keyboard" "$CONFIG_ARG")
 	[ -z "$CFG_KEYMAP" ] && CFG_KEYMAP=$(get_answer_val "keymap" "$CONFIG_ARG")
 
@@ -127,6 +146,125 @@ if [ -n "$CONFIG_ARG" ]; then
 		yes|true|1) ENCRYPT_ARG=1 ;;
 		no|false|0) ENCRYPT_ARG=0 ;;
 	esac
+fi
+
+# ── Probe: what is on a disk, for the graphical installer ─────────────────────
+# Read-only. Prints one JSON object: the boot mode, the partition table, the
+# largest free gap, the other systems os-prober finds there, and the NTFS and
+# ext4 partitions with the smallest size each could be shrunk to.
+json_str() {
+	printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')"
+}
+
+# The smallest size, in MiB, a partition's filesystem can be shrunk to, or
+# nothing (with the reason on stderr) when it cannot be shrunk.
+fs_min_mb() {
+	dev="$1"
+	fstype=$(blkid -s TYPE -o value "$dev" 2>/dev/null || true)
+	case "$fstype" in
+		ntfs)
+			command -v ntfsresize >/dev/null 2>&1 || { echo "ntfsresize is missing" >&2; return 1; }
+			info=$(ntfsresize --info --no-progress-bar "$dev" 2>&1) || {
+				if echo "$info" | grep -qiE "hibernat|unclean|fast restart|chkdsk|inconsistent"; then
+					echo "Windows did not shut down fully: turn off Fast Startup, then shut down Windows" >&2
+				else
+					echo "ntfsresize cannot read this partition" >&2
+				fi
+				return 1
+			}
+			bytes=$(echo "$info" | sed -n 's/.*resize at \([0-9][0-9]*\) bytes.*/\1/p' | head -n1)
+			[ -n "$bytes" ] || { echo "ntfsresize gave no minimum size" >&2; return 1; }
+			echo $(((bytes + 1048575) / 1048576))
+			;;
+		ext4)
+			command -v resize2fs >/dev/null 2>&1 || { echo "resize2fs is missing" >&2; return 1; }
+			blocks=$(resize2fs -P "$dev" 2>/dev/null | sed -n 's/.*minimum size of the filesystem: \([0-9][0-9]*\).*/\1/p')
+			bsize=$(dumpe2fs -h "$dev" 2>/dev/null | sed -n 's/^Block size:[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+			[ -n "$blocks" ] && [ -n "$bsize" ] || { echo "resize2fs gave no minimum size" >&2; return 1; }
+			echo $(((blocks * bsize + 1048575) / 1048576))
+			;;
+		*)
+			echo "only NTFS and ext4 partitions can be shrunk" >&2
+			return 1
+			;;
+	esac
+}
+
+# Room left above the smallest size, so the other system still has space to
+# work in after the shrink: 10% of what it holds, and never under 2 GiB.
+shrink_headroom_mb() {
+	h=$(($1 / 10))
+	[ "$h" -lt 2048 ] && h=2048
+	echo "$h"
+}
+
+probe_disk() {
+	disk="$1"
+	if [ ! -b "$disk" ]; then
+		echo "{\"error\": $(json_str "not a block device: $disk")}"
+		return 1
+	fi
+	uefi=false
+	[ -d /sys/firmware/efi ] && uefi=true
+	ptable=$(parted -s "$disk" print 2>/dev/null | awk -F': ' '/^Partition Table:/ {print $2}')
+	free_mb=$(parted -s "$disk" unit MiB print free 2>/dev/null | awk '/Free Space/ { sz = $3; sub(/MiB/, "", sz); if (sz + 0 > m) m = sz + 0 } END { printf "%d", m }')
+
+	# Other systems on this disk (os-prober finds them on every disk; keep this one's).
+	systems=""
+	if command -v os-prober >/dev/null 2>&1; then
+		os-prober 2>/dev/null | while IFS= read -r line; do
+			pdev=${line%%:*}
+			pdev=${pdev%%@*}
+			case "$(lsblk -no PKNAME "$pdev" 2>/dev/null | head -n1)" in
+				"${disk##*/}") ;;
+				*) continue ;;
+			esac
+			rest=${line#*:}
+			long=${rest%%:*}
+			kind=${line##*:}
+			printf '{"device": %s, "name": %s, "kind": %s}\n' "$(json_str "$pdev")" "$(json_str "$long")" "$(json_str "$kind")"
+		done >"/tmp/toren-probe-os.$$" || true
+		systems=$(paste -sd, "/tmp/toren-probe-os.$$" 2>/dev/null || true)
+		rm -f "/tmp/toren-probe-os.$$"
+	fi
+
+	# Partitions that could make room.
+	parts=""
+	for name in $(lsblk -lno NAME,TYPE "$disk" 2>/dev/null | awk '$2 == "part" {print $1}'); do
+		dev="/dev/$name"
+		fstype=$(blkid -s TYPE -o value "$dev" 2>/dev/null || true)
+		case "$fstype" in ntfs | ext4) ;; *) continue ;; esac
+		size_mb=$(($(cat "/sys/class/block/$name/size" 2>/dev/null || echo 0) * 512 / 1048576))
+		label=$(blkid -s LABEL -o value "$dev" 2>/dev/null || true)
+		mounted=false
+		[ -n "$(lsblk -no MOUNTPOINTS "$dev" 2>/dev/null | tr -d '[:space:]')" ] && mounted=true
+		reason=""
+		min_mb=0
+		if [ "$mounted" = true ]; then
+			reason="it is in use (mounted)"
+		elif ! min_mb=$(fs_min_mb "$dev" 2>"/tmp/toren-probe-err.$$"); then
+			reason=$(cat "/tmp/toren-probe-err.$$" 2>/dev/null)
+			min_mb=0
+		fi
+		rm -f "/tmp/toren-probe-err.$$"
+		keep_mb=0
+		[ "$min_mb" -gt 0 ] && keep_mb=$((min_mb + $(shrink_headroom_mb "$min_mb")))
+		if [ -z "$reason" ] && [ $((size_mb - keep_mb)) -lt 20480 ]; then
+			reason="not enough free room inside it for Toren (needs 20 GiB)"
+		fi
+		entry=$(printf '{"device": %s, "fs": %s, "label": %s, "sizeMiB": %d, "keepMiB": %d, "shrinkable": %s, "reason": %s}' \
+			"$(json_str "$dev")" "$(json_str "$fstype")" "$(json_str "$label")" "$size_mb" "$keep_mb" \
+			"$([ -z "$reason" ] && echo true || echo false)" "$(json_str "$reason")")
+		parts="${parts:+$parts,}$entry"
+	done
+
+	printf '{"uefi": %s, "ptable": %s, "largestFreeMiB": %d, "systems": [%s], "partitions": [%s]}\n' \
+		"$uefi" "$(json_str "$ptable")" "${free_mb:-0}" "$systems" "$parts"
+}
+
+if [ -n "$PROBE_DISK" ]; then
+	probe_disk "$PROBE_DISK"
+	exit $?
 fi
 
 BOLD=$(printf '\033[1m')
@@ -584,17 +722,22 @@ check_alongside_safety() {
 		fi
 	done
 
-	# 5. Discover existing ESP
+	# 5. Discover existing ESP: by its GPT type, so a FAT data partition is not
+	# mistaken for it; the first FAT partition only when no type says so.
 	EXISTING_ESP=""
+	first_vfat=""
 	for part in $(lsblk -l -n -o NAME,TYPE "$disk" 2>/dev/null | grep 'part' | awk '{print $1}'); do
 		pdev="/dev/$part"
 		[ -b "$pdev" ] || continue
-		btype=$(blkid -s TYPE -o value "$pdev" 2>/dev/null || true)
-		if [ "$btype" = "vfat" ]; then
+		ptype_guid=$(blkid -p -s PART_ENTRY_TYPE -o value "$pdev" 2>/dev/null | tr 'A-Z' 'a-z' || true)
+		if [ "$ptype_guid" = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" ]; then
 			EXISTING_ESP="$pdev"
 			break
 		fi
+		btype=$(blkid -s TYPE -o value "$pdev" 2>/dev/null || true)
+		[ -z "$first_vfat" ] && [ "$btype" = "vfat" ] && first_vfat="$pdev"
 	done
+	[ -n "$EXISTING_ESP" ] || EXISTING_ESP="$first_vfat"
 
 	if [ -z "$EXISTING_ESP" ] && [ "$DRY_RUN" -eq 0 ]; then
 		printf "${RED}Error: No existing EFI System Partition (ESP) found on %s.${RESET}\n" "$disk" >&2
@@ -629,6 +772,103 @@ if [ "$DUAL_BOOT" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
 	check_alongside_safety "$TARGET_DISK"
 fi
 
+# ── Making room: shrink one partition so the freed space holds Toren ─────────
+# Checked here, before anything is confirmed; done at the partitioning step.
+# The installer works the numbers out again rather than trusting the answer
+# file: the new size must leave the partition's data plus headroom, and free
+# at least 20 GiB.
+check_shrink_plan() {
+	[ -n "$SHRINK_PART" ] || return 0
+	fail_shrink() {
+		printf "${RED}Error: cannot shrink %s: %s${RESET}\n" "$SHRINK_PART" "$1" >&2
+		exit 1
+	}
+	[ "$DUAL_BOOT" -eq 1 ] || fail_shrink "shrinking is only for installing alongside another system"
+	[ -b "$SHRINK_PART" ] || fail_shrink "no such partition"
+	case "$SHRINK_TO_MB" in '' | *[!0-9]*) fail_shrink "shrink_to_mb must be a whole number of MiB" ;; esac
+	shrink_name=${SHRINK_PART##*/}
+	[ "$(lsblk -no PKNAME "$SHRINK_PART" 2>/dev/null | head -n1)" = "${TARGET_DISK##*/}" ] \
+		|| [ -e "/sys/class/block/${TARGET_DISK##*/}/$shrink_name" ] \
+		|| fail_shrink "it is not on $TARGET_DISK"
+	[ -z "$(lsblk -no MOUNTPOINTS "$SHRINK_PART" 2>/dev/null | tr -d '[:space:]')" ] || fail_shrink "it is mounted"
+	SHRINK_NUM=$(cat "/sys/class/block/$shrink_name/partition" 2>/dev/null || echo "")
+	[ -n "$SHRINK_NUM" ] || fail_shrink "cannot read its partition number"
+	shrink_cur_mb=$(($(cat "/sys/class/block/$shrink_name/size") * 512 / 1048576))
+	SHRINK_FS=$(blkid -s TYPE -o value "$SHRINK_PART" 2>/dev/null || true)
+	shrink_min_mb=$(fs_min_mb "$SHRINK_PART") || fail_shrink "its filesystem cannot be shrunk"
+	shrink_keep_mb=$((shrink_min_mb + $(shrink_headroom_mb "$shrink_min_mb")))
+	[ "$SHRINK_TO_MB" -ge "$shrink_keep_mb" ] || fail_shrink "it must stay at least ${shrink_keep_mb} MiB to keep its data and some room"
+	[ $((shrink_cur_mb - SHRINK_TO_MB)) -ge 20480 ] || fail_shrink "that frees less than the 20 GiB Toren needs"
+}
+
+# Shrinks the filesystem, then the partition, and checks the partition really
+# changed. NTFS is shrunk to the new partition size exactly, as GParted does:
+# ntfsresize marks the volume for a check afterwards (Windows runs chkdsk once
+# at its next start), and that mark stops any second resize. ext4 is shrunk a
+# little below the target and grown to fill the partition. If the partition
+# step fails, the filesystem is grown back, so the disk is left as it was.
+shrink_partition() {
+	part="$SHRINK_PART"
+	name=${part##*/}
+	start_s=$(cat "/sys/class/block/$name/start")
+	new_s=$((SHRINK_TO_MB * 2048))
+	end_s=$((start_s + new_s - 1))
+	fs_bytes=$((SHRINK_TO_MB * 1048576))
+	[ "$SHRINK_FS" = ext4 ] && fs_bytes=$(((SHRINK_TO_MB - 16) * 1048576))
+	printf "  Shrinking %s (%s) to %s MiB to make room...\n" "$part" "$SHRINK_FS" "$SHRINK_TO_MB"
+
+	case "$SHRINK_FS" in
+		ntfs)
+			ntfsresize --no-action --no-progress-bar --size "$fs_bytes" "$part" >/dev/null \
+				|| { echo "ERROR: ntfsresize refused the new size (nothing was changed)" >&2; exit 1; }
+			printf 'y\n' | ntfsresize --no-progress-bar --size "$fs_bytes" "$part" >/dev/null \
+				|| { echo "ERROR: ntfsresize failed while shrinking $part" >&2; exit 1; }
+			;;
+		ext4)
+			rc=0; e2fsck -f -y "$part" >/dev/null 2>&1 || rc=$?
+			[ "$rc" -lt 4 ] || { echo "ERROR: e2fsck found errors on $part it could not fix (nothing was changed)" >&2; exit 1; }
+			resize2fs "$part" "$((fs_bytes / 1024))K" >/dev/null 2>&1 \
+				|| { echo "ERROR: resize2fs failed while shrinking $part" >&2; exit 1; }
+			;;
+	esac
+
+	grow_back() {
+		case "$SHRINK_FS" in
+			ntfs) printf 'y\n' | ntfsresize --force --no-progress-bar "$part" >/dev/null 2>&1 || true ;;
+			ext4) resize2fs "$part" >/dev/null 2>&1 || true ;;
+		esac
+	}
+
+	printf 'Yes\n' | parted ---pretend-input-tty "$TARGET_DISK" unit s resizepart "$SHRINK_NUM" "${end_s}s" >/dev/null 2>&1 || true
+	partx -u "$TARGET_DISK" 2>/dev/null || true
+	command -v udevadm >/dev/null 2>&1 && udevadm settle --timeout=10 2>/dev/null || true
+	got_s=$(cat "/sys/class/block/$name/size" 2>/dev/null || echo 0)
+	if [ "$got_s" -ne "$new_s" ]; then
+		echo "ERROR: the partition table did not take the new size of $part; growing its filesystem back" >&2
+		grow_back
+		exit 1
+	fi
+	# ext4 was left 16 MiB short: fill the partition exactly.
+	[ "$SHRINK_FS" = ext4 ] && grow_back
+	printf "  %s now %s MiB.\n" "$part" "$SHRINK_TO_MB"
+}
+
+if [ "$DRY_RUN" -eq 0 ]; then
+	check_shrink_plan
+fi
+
+# The other systems on the target disk, found from the live system (where
+# os-prober sees every partition) before anything changes. After GRUB is set
+# up, any Windows it missed from inside the chroot is added by hand.
+OTHER_OSES=""
+if [ "$DUAL_BOOT" -eq 1 ] && command -v os-prober >/dev/null 2>&1; then
+	OTHER_OSES=$(os-prober 2>/dev/null | while IFS= read -r line; do
+		pdev=${line%%:*}
+		pdev=${pdev%%@*}
+		[ "$(lsblk -no PKNAME "$pdev" 2>/dev/null | head -n1)" = "${TARGET_DISK##*/}" ] && printf '%s\n' "$line"
+	done || true)
+fi
+
 # ── STEP 5: Review & Final Confirmation ────────────────────────────────────
 FS_DISPLAY="Btrfs (subvolumes @, @home, @snapshots, compress=zstd:1)"
 [ "$FS_CHOICE" = "2" ] && FS_DISPLAY="ext4 (defaults, noatime)"
@@ -656,6 +896,19 @@ printf "${WHITE}│${RESET} Filesystem:     ${BOLD}%-44s${RESET} ${WHITE}│${RE
 printf "${WHITE}│${RESET} Hostname:       ${BOLD}%-44s${RESET} ${WHITE}│${RESET}\n" "$HOSTNAME_INPUT"
 printf "${WHITE}│${RESET} User Account:   ${BOLD}%-44s${RESET} ${WHITE}│${RESET}\n" "$USERNAME_INPUT (wheel, toren-hw)"
 printf "${WHITE}│${RESET} Root Account:   ${BOLD}%-44s${RESET} ${WHITE}│${RESET}\n" "$ROOT_STATUS"
+if [ -n "$SHRINK_PART" ]; then
+	printf "${WHITE}│${RESET} Make room:      ${BOLD}%-44s${RESET} ${WHITE}│${RESET}\n" "shrink $SHRINK_PART to $SHRINK_TO_MB MiB"
+fi
+if [ "$DUAL_BOOT" -eq 1 ]; then
+	if [ -n "$OTHER_OSES" ]; then
+		printf '%s\n' "$OTHER_OSES" | while IFS= read -r line; do
+			rest=${line#*:}
+			printf "${WHITE}│${RESET} Boot menu adds: ${BOLD}%-44.44s${RESET}${WHITE}│${RESET}\n" "${rest%%:*}"
+		done
+	else
+		printf "${WHITE}│${RESET} Other systems:  ${BOLD}%-44s${RESET} ${WHITE}│${RESET}\n" "none found on this disk"
+	fi
+fi
 printf "${WHITE}╰──────────────────────────────────────────────────────────────╯${RESET}\n\n"
 
 if [ "$DRY_RUN" -eq 1 ]; then
@@ -730,6 +983,9 @@ printf "\n${WHITE}${BOLD}[1/5] Partitioning target disk (%s)...${RESET}\n" "$TAR
 
 if [ "$DUAL_BOOT" -eq 1 ]; then
 	# Alongside mode: Never wipefs, never mklabel!
+	if [ -n "$SHRINK_PART" ]; then
+		shrink_partition
+	fi
 	slice_info=$(find_unallocated_slice "$TARGET_DISK" || echo "")
 	slice_start=$(echo "$slice_info" | awk '{print $1}')
 	slice_end=$(echo "$slice_info" | awk '{print $2}')
@@ -738,22 +994,31 @@ if [ "$DUAL_BOOT" -eq 1 ]; then
 		exit 1
 	fi
 
+	# The partition parted just made: the one not there before. parted takes the
+	# lowest free number, so "the last one listed" can be another system's.
+	disk_parts() { lsblk -l -n -o NAME,TYPE "$TARGET_DISK" 2>/dev/null | awk '$2 == "part" {print $1}' | sort; }
+	new_part() {
+		partx -u "$TARGET_DISK" 2>/dev/null || true
+		command -v udevadm >/dev/null 2>&1 && udevadm settle --timeout=10 2>/dev/null || true
+		disk_parts >"/tmp/toren-parts-after.$$"
+		name=$(comm -13 "/tmp/toren-parts-before.$$" "/tmp/toren-parts-after.$$" | head -n1)
+		cp "/tmp/toren-parts-after.$$" "/tmp/toren-parts-before.$$"
+		[ -n "$name" ] || { echo "ERROR: could not find the partition just created on $TARGET_DISK" >&2; exit 1; }
+		echo "/dev/$name"
+	}
+	disk_parts >"/tmp/toren-parts-before.$$"
 	if [ "$ENCRYPT_DISK" -eq 1 ]; then
 		boot_end=$((slice_start + 1024))
 		parted -s "$TARGET_DISK" mkpart "TOREN_BOOT" ext4 "${slice_start}MiB" "${boot_end}MiB"
+		PART_BOOT=$(new_part)
 		parted -s "$TARGET_DISK" mkpart "TorenRoot" "${boot_end}MiB" "${slice_end}MiB"
-		# Find newly created partition names
-		new_parts=$(lsblk -l -n -o NAME,TYPE "$TARGET_DISK" 2>/dev/null | grep 'part' | awk '{print $1}' | tail -n2)
-		p_boot_name=$(echo "$new_parts" | head -n1)
-		p_root_name=$(echo "$new_parts" | tail -n1)
-		PART_BOOT="/dev/$p_boot_name"
-		PART_ROOT_RAW="/dev/$p_root_name"
+		PART_ROOT_RAW=$(new_part)
 	else
 		parted -s "$TARGET_DISK" mkpart "TorenRoot" "${slice_start}MiB" "${slice_end}MiB"
-		new_part_name=$(lsblk -l -n -o NAME,TYPE "$TARGET_DISK" 2>/dev/null | grep 'part' | awk '{print $1}' | tail -n1)
-		PART_ROOT_RAW="/dev/$new_part_name"
+		PART_ROOT_RAW=$(new_part)
 		PART_BOOT=""
 	fi
+	rm -f "/tmp/toren-parts-before.$$" "/tmp/toren-parts-after.$$"
 else
 	# Clean install: wipe entire disk
 	wipefs -a "$TARGET_DISK"
@@ -1093,10 +1358,38 @@ if [ -n "${CFG_TIMEZONE:-}" ] && [ -f "$TARGET_DIR/usr/share/zoneinfo/$CFG_TIMEZ
 	sed -i "s/^#\?TIMEZONE=.*/TIMEZONE=\"$CFG_TIMEZONE\"/" "$TARGET_DIR/etc/rc.conf" 2>/dev/null || true
 fi
 if [ -n "${CFG_KEYMAP:-}" ]; then
-	sed -i "s/^#\?KEYMAP=.*/KEYMAP=\"$CFG_KEYMAP\"/" "$TARGET_DIR/etc/rc.conf" 2>/dev/null || true
+	# The answer is an XKB layout name (what the desktop uses). The text console
+	# names a few differently, so translate for rc.conf.
+	case "$CFG_KEYMAP" in
+		gb | uk) console_map=uk xkb_layout=gb ;;
+		jp) console_map=jp106 xkb_layout=jp ;;
+		*) console_map="$CFG_KEYMAP" xkb_layout="$CFG_KEYMAP" ;;
+	esac
+	sed -i "s/^#\?KEYMAP=.*/KEYMAP=\"$console_map\"/" "$TARGET_DIR/etc/rc.conf" 2>/dev/null || true
+
+	# The desktop: Hyprland reads the layout from the user's generated settings,
+	# which toren-hubd renders from desktop.json. Seed both, so the first login
+	# already types in the chosen layout and the Hub's Input page shows it.
+	user_home="$TARGET_DIR/home/$USERNAME_INPUT"
+	if [ -d "$user_home" ] && [ "$xkb_layout" != "us" ]; then
+		mkdir -p "$user_home/.config/toren/hyprland"
+		if [ ! -s "$user_home/.config/toren/desktop.json" ]; then
+			printf '{\n  "desktop": {\n    "input": { "kbLayout": "%s" }\n  }\n}\n' "$xkb_layout" >"$user_home/.config/toren/desktop.json"
+		fi
+		printf 'input {\n    kb_layout = %s\n}\n' "$xkb_layout" >>"$user_home/.config/toren/hyprland/settings.conf"
+		printf 'hl.config({ input = { kb_layout = "%s" } })\n' "$xkb_layout" >>"$user_home/.config/toren/hyprland/settings.lua"
+		chroot "$TARGET_DIR" chown -R "$USERNAME_INPUT:$USERNAME_INPUT" "/home/$USERNAME_INPUT/.config" 2>/dev/null || true
+	fi
 fi
 if [ -n "${CFG_LOCALE:-}" ]; then
 	echo "LANG=\"$CFG_LOCALE\"" > "$TARGET_DIR/etc/locale.conf"
+	# glibc only knows a locale once it is generated: enable it in Void's list
+	# and rebuild, or a non-English choice falls back to C.
+	if [ -f "$TARGET_DIR/etc/default/libc-locales" ]; then
+		loc_line=$(printf '%s' "$CFG_LOCALE" | sed 's/\.UTF-8$//; s/\.utf8$//')
+		sed -i "s/^#[[:space:]]*\(${loc_line}\.UTF-8 UTF-8\)/\1/" "$TARGET_DIR/etc/default/libc-locales" 2>/dev/null || true
+		chroot "$TARGET_DIR" xbps-reconfigure -f glibc-locales >/dev/null 2>&1 || true
+	fi
 fi
 
 # Configure root password or lock root account
@@ -1206,10 +1499,16 @@ fi
 rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/service/wpa_supplicant"
 
 # The quickest Void mirror for this machine (toren mirror; updates keep it).
-# Best effort: offline, or no mirror answering, keeps ASURA's default.
+# Best effort: offline, or no mirror answering, keeps the default, and
+# toren-maintenance tries again on the installed system once it is online.
+# Every mirror is timed at once with a 5 s limit each, so 15 s is room enough;
+# 4 s (the old limit) cut the run off whenever any mirror was slow.
 if [ -x "$TARGET_DIR/usr/bin/toren" ] && ip route show default 2>/dev/null | grep -q .; then
 	echo "Choosing the quickest package mirror..."
-	timeout 4 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1 || true
+	if timeout 15 chroot "$TARGET_DIR" /usr/bin/toren mirror fastest >/dev/null 2>&1; then
+		mkdir -p "$TARGET_DIR/var/lib/toren/maintenance"
+		date +%s >"$TARGET_DIR/var/lib/toren/maintenance/mirror"
+	fi
 fi
 
 # Layer 3 Tuning: Configure zramen zstd compression
@@ -1226,12 +1525,13 @@ rm -f "$TARGET_DIR/etc/ld.so.preload"
 # Configure GRUB bootloader identity
 mkdir -p "$TARGET_DIR/etc/default"
 OS_PROBER_DISABLE="true"
-[ "$DUAL_BOOT" -eq 1 ] && OS_PROBER_DISABLE="false"
+GRUB_WAIT=3
+[ "$DUAL_BOOT" -eq 1 ] && OS_PROBER_DISABLE="false" && GRUB_WAIT=5
 cat >"$TARGET_DIR/etc/default/grub" <<GRUBDEF
 GRUB_DISTRIBUTOR="Toren Linux"
 GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
-GRUB_TIMEOUT=3
+GRUB_TIMEOUT=$GRUB_WAIT
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0 console=ttyS0,115200"
 GRUB_DISABLE_OS_PROBER=$OS_PROBER_DISABLE
 GRUBDEF
@@ -1322,6 +1622,40 @@ if [ "$IS_UEFI" -eq 1 ]; then
 		printf "  Dual-boot mode: preserving existing fallback bootloader at EFI/BOOT/BOOTX64.EFI\n"
 	fi
 	chroot "$TARGET_DIR" grub-mkconfig -o /boot/grub/grub.cfg
+
+	# os-prober inside the chroot can miss Windows. Each EFI system found from
+	# the live system that grub.cfg does not chainload gets its own entry in
+	# custom.cfg, which GRUB's 41_custom reads at boot (and keeps across updates).
+	if [ "$DUAL_BOOT" -eq 1 ] && [ -n "$OTHER_OSES" ]; then
+		: >"$TARGET_DIR/boot/grub/custom.cfg.new"
+		printf '%s\n' "$OTHER_OSES" | while IFS= read -r line; do
+			kind=${line##*:}
+			[ "$kind" = "efi" ] || continue
+			loc=${line%%:*}
+			esp_dev=${loc%%@*}
+			efi_path=${loc#*@}
+			[ "$efi_path" != "$loc" ] || continue
+			grep -qiF "$efi_path" "$TARGET_DIR/boot/grub/grub.cfg" 2>/dev/null && continue
+			esp_uuid=$(blkid -s UUID -o value "$esp_dev" 2>/dev/null || true)
+			[ -n "$esp_uuid" ] || continue
+			rest=${line#*:}
+			title=$(printf '%s' "${rest%%:*}" | tr -d "'")
+			cat >>"$TARGET_DIR/boot/grub/custom.cfg.new" <<CUSTOM
+menuentry '$title' --class windows --class os {
+	insmod part_gpt
+	insmod fat
+	search --no-floppy --fs-uuid --set=root $esp_uuid
+	chainloader $efi_path
+}
+CUSTOM
+			printf "  Added to the boot menu: %s\n" "$title"
+		done
+		if [ -s "$TARGET_DIR/boot/grub/custom.cfg.new" ]; then
+			mv "$TARGET_DIR/boot/grub/custom.cfg.new" "$TARGET_DIR/boot/grub/custom.cfg"
+		else
+			rm -f "$TARGET_DIR/boot/grub/custom.cfg.new"
+		fi
+	fi
 else
 	chroot "$TARGET_DIR" grub-install --target=i386-pc --recheck "$TARGET_DISK"
 	chroot "$TARGET_DIR" grub-mkconfig -o /boot/grub/grub.cfg
