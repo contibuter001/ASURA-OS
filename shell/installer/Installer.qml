@@ -822,7 +822,7 @@ Rectangle {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: statusText.verticalCenter
                                 text: root.formatDuration(root.installElapsedSec)
-                                color: root.installDone ? Tokens.ink : Tokens.muted
+                                color: Tokens.ink
                                 font.family: Tokens.mono
                                 font.pixelSize: Tokens.fBody
                                 font.weight: Font.Medium
