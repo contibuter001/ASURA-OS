@@ -32,22 +32,26 @@ Singleton {
             }));
         }
 
-        // Separator
-        if (pinnedApps.length > 0) {
-            map.set("SEPARATOR", { pinned: false, toplevels: [] });
-        }
-
         // Ignored apps
         const ignoredRegexStrings = Config.options?.dock.ignoredAppRegexes ?? [];
         const ignoredRegexes = ignoredRegexStrings.map(pattern => new RegExp(pattern, "i"));
+        const hasPinned = map.size > 0;
+        var separatorAdded = false;
         // Open windows
         for (const toplevel of ToplevelManager.toplevels.values) {
             if (ignoredRegexes.some(re => re.test(toplevel.appId))) continue;
-            if (!map.has(toplevel.appId.toLowerCase())) map.set(toplevel.appId.toLowerCase(), ({
-                pinned: false,
-                toplevels: []
-            }));
-            map.get(toplevel.appId.toLowerCase()).toplevels.push(toplevel);
+            const key = toplevel.appId.toLowerCase();
+            if (!map.has(key)) {
+                if (hasPinned && !separatorAdded) {
+                    map.set("SEPARATOR", { pinned: false, toplevels: [] });
+                    separatorAdded = true;
+                }
+                map.set(key, ({
+                    pinned: false,
+                    toplevels: []
+                }));
+            }
+            map.get(key).toplevels.push(toplevel);
         }
 
         var values = [];
