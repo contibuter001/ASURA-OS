@@ -15,6 +15,7 @@
 # there, so the copy's Wm.qml has that one binding stubbed. PanelWindow cannot be built
 # offscreen, so this probes DockBand, the part that holds the islands, not the surface.
 tree=${1:-$(dirname "$0")/../../shell}
+[ -d "$tree/modules/dock" ] || { echo "dock: skip, no modules/dock"; exit 0; }
 command -v quickshell >/dev/null || { echo "dock: skip, no quickshell"; exit 0; }
 t=$(mktemp -d) && trap 'rm -rf "$t"' EXIT
 mkdir -m 700 "$t/run"

@@ -14,7 +14,7 @@
 # loaded` at its first window. That is expected and is not a failure: it means every
 # import and type resolved. Proven: the packaged tree logs only that line; a copy with
 # Services/ deleted logs `module "qs.Services" is not installed`.
-tree=${1:-$(dirname "$0")/../../shell}
+tree=${1:-$(dirname "$0")/../../shell-desktop}
 command -v quickshell >/dev/null || { echo "load: skip, no quickshell"; exit 0; }
 t=$(mktemp -d) && trap 'rm -rf "$t"' EXIT
 mkdir -m 700 "$t/run"

@@ -84,9 +84,9 @@ Rectangle {
         return hub.desktopShell === "toren" ? "bar-studio" : "desktop-shell";
     }
     property string query: ""
-    // Which desktop runs: "toren" (the default) or "desktop" (shell-desktop).
+    // Which desktop runs: "desktop" (the default) or "toren" (legacy).
     // TOREN_DESKTOP_SHELL overrides it, for tests.
-    property string desktopShell: Quickshell.env("TOREN_DESKTOP_SHELL") || "toren"
+    property string desktopShell: Quickshell.env("TOREN_DESKTOP_SHELL") || "desktop"
     Process {
         command: ["gsettings", "get", "org.toren.shell", "desktop-shell"]
         running: !Quickshell.env("TOREN_DESKTOP_SHELL")

@@ -315,20 +315,6 @@ Item {
     function showKeyOverlay(show) {
         pg.keyActive = show;
         pg.keyPreviewRevision = Math.max(pg.keyPreviewRevision + 1, Date.now() * 1000);
-        const revision = String(pg.keyPreviewRevision);
-        if (show) {
-            Spawn.run([
-                "quickshell", "ipc", "--path", Quickshell.shellDir, "call", "keypresses", "activate",
-                pg.keyDraft ? pg.keyDraft.theme : "dark",
-                pg.keyDraft ? pg.keyDraft.mode : "all",
-                revision
-            ]);
-        } else {
-            Spawn.run([
-                "quickshell", "ipc", "--path", Quickshell.shellDir, "call", "keypresses", "deactivate",
-                revision
-            ]);
-        }
     }
 
     Socket {

@@ -91,10 +91,10 @@ if [ "$DESKTOP_SHELL" = "desktop" ]; then
 	date +%s >"$LOG_DIR/desktop-last-start"
 fi
 
-case "$DESKTOP_SHELL" in
-	desktop) DEFAULT_DIR=/usr/share/toren/shell-desktop ;;
-	*) DEFAULT_DIR=/usr/share/toren/shell ;;
-esac
+DEFAULT_DIR=/usr/share/toren/shell-desktop
+if [ "$DESKTOP_SHELL" != "desktop" ] && [ -f "/usr/share/toren/shell/shell.qml" ]; then
+	DEFAULT_DIR=/usr/share/toren/shell
+fi
 SHELL_DIR="${TOREN_SHELL_DIR:-${ASURA_SHELL_DIR:-$DEFAULT_DIR}}"
 if [ ! -f "$SHELL_DIR/shell.qml" ]; then
 	echo "quickshell: $SHELL_DIR/shell.qml is missing; reinstall with: toren update --force" >&2

@@ -263,7 +263,7 @@ done
 SHELL_LOOK=/usr/share/toren/shell-desktop/toren/hyprland.conf
 SHELL_LOOK_LUA=/usr/share/toren/shell-desktop/toren/hyprland.lua
 DESKTOP_SHELL="${ASURA_DESKTOP_SHELL:-$(gsettings get org.toren.shell desktop-shell 2>/dev/null | tr -d "'")}"
-if [ "${DESKTOP_SHELL:-toren}" = desktop ]; then
+if [ "${DESKTOP_SHELL:-desktop}" = desktop ]; then
     if [ -f "$SHELL_LOOK" ]; then
         printf '# Written by toren-session at login; do not edit.\nsource = %s\n' "$SHELL_LOOK" >"$USER_HYPRLAND_DIR/shell.conf"
     fi

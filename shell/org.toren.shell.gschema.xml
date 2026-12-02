@@ -148,7 +148,7 @@
     </key>
 
     <key name="desktop-shell" enum="org.toren.shell.DesktopShell">
-      <default>'toren'</default>
+      <default>'desktop'</default>
       <summary>Which desktop shell runs</summary>
       <description>
         desktop runs the desktop (bar, sidebars, overview,

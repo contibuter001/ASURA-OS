@@ -180,4 +180,11 @@ Item {
         function reloadSettings(): void {
         }
     }
+
+    IpcHandler {
+        target: "lifecycle"
+        function ready(): bool {
+            return true;
+        }
+    }
 }

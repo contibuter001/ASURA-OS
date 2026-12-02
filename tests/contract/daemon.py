@@ -12,16 +12,17 @@ verbs = {n: set(re.findall(r'"([a-z][a-z0-9_-]*) ?"', "".join(read(f) for f in g
                                                           if not f.endswith("_test.go"))))
          for n in ("toren", "toren-shell", "toren-hubd", "toren-wallpaper")}
 ipc = {}  # IpcHandler target -> its functions
-for f in glob.glob(f"{ROOT}/shell/**/*.qml", recursive=True):
-    if extract.excluded(os.path.relpath(f, ROOT), extract.DEFAULT_EXCLUDES):
-        continue
-    t = read(f); view = jslex.code_view(t)
-    for m in re.finditer(r"IpcHandler\s*\{", view):
-        end, depth = m.end(), 1
-        while depth and end < len(view):
-            depth += {"{": 1, "}": -1}.get(view[end], 0); end += 1
-        tg = re.search(r'target:\s*"([^"]+)"', t[m.end():end])
-        ipc.setdefault(tg and tg.group(1), set()).update(re.findall(r"function\s+(\w+)\s*\(", view[m.end():end]))
+for _dir in ("shell", "shell-desktop"):
+    for f in glob.glob(f"{ROOT}/{_dir}/**/*.qml", recursive=True):
+        if _dir == "shell" and extract.excluded(os.path.relpath(f, ROOT), extract.DEFAULT_EXCLUDES):
+            continue
+        t = read(f); view = jslex.code_view(t)
+        for m in re.finditer(r"IpcHandler\s*\{", view):
+            end, depth = m.end(), 1
+            while depth and end < len(view):
+                depth += {"{": 1, "}": -1}.get(view[end], 0); end += 1
+            tg = re.search(r'target:\s*"([^"]+)"', t[m.end():end])
+            ipc.setdefault(tg and tg.group(1), set()).update(re.findall(r"function\s+(\w+)\s*\(", view[m.end():end]))
 bad = [f"no Go source for {n} yet, its verbs are unchecked" for n, v in verbs.items() if not v]
 for i in extract.scan_tree(ROOT).invocations:
     a = [w.text for w in i.args]
