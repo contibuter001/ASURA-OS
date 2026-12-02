@@ -15,9 +15,9 @@ already starts in the new state.
 
 | The change                                                       | Where it goes                                       |
 | ---------------------------------------------------------------- | --------------------------------------------------- |
-| A new or changed file ASURA ships                                | Just change it; `apply-repo.sh` installs it         |
+| A new or changed file Toren ships                                | Just change it; `apply-repo.sh` installs it         |
 | A new package                                                    | `system/packages-void.yaml`; the update installs it |
-| A fix existing machines need once (state left by an older ASURA) | A migration                                         |
+| A fix existing machines need once (state left by an older Toren) | A migration                                         |
 
 Do not add one-time fixes to `apply-repo.sh` or `toren update`: they would run
 on every update forever, and a fresh install would run them for nothing.

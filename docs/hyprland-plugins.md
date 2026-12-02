@@ -26,7 +26,7 @@ Toren manages this lifecycle through:
 1. **The Hub Backend (`toren-hubd`)**: `toren-hubd desktop plugins list` interrogates the
    installed plugins, checks their build hashes against the current compositor hash, and reports
    ABI status (`compatible`, `mismatch`, or `unbuilt`).
-2. **Settings Hub GUI (`shell/hub/pages/PluginsPage.qml`)**: The Plugins page under
+2. **Settings Hub GUI (a Plugins page, not written yet)**: The Plugins page under
    _Settings > Compositor > Plugins_ displays status cards for every plugin on the system,
    providing one-click **Rebuild**, **Docs**, and **Remove** actions.
 3. **Hyprland Plugin Manager (`hyprpm`)**: Upstream plugin toolchain integration used to

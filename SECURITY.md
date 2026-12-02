@@ -15,7 +15,7 @@ than a machine.
 
 Include:
 
-- The Toren version or the commit you tested, and the base layer (`26.04`).
+- The Toren version or the commit you tested, and the ISO it was installed from (Toren is built on Void Linux, a rolling release, so the ISO date tells the base layer apart).
 - The reproduction steps, ideally minimal.
 - What the impact is: local privilege escalation, arbitrary file write as root, signature
   bypass, silent rollback past a security fix, information disclosure.

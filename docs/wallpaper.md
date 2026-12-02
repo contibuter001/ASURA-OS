@@ -8,8 +8,9 @@ wall-ui (itself the skwd-wall picker), and the shell draws what the daemon publi
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | daemon, socket `$XDG_RUNTIME_DIR/toren-wallpaper.sock`          | `desktop/cmd/toren-wallpaper`                                                                   |
 | picker window (entry file at the shell root so `qs.*` resolves) | `shell/wallpaper-ui.qml`, `shell/wallpaper-ui/`, launcher `session/toren-wallpaper-ui`          |
-| the surface that paints the frame                               | `shell/modules/wallpaper/` (`Wallpaper.qml` subscribes, `Backdrop.qml` reveals and plays clips) |
-| Depth/Parallax cut-out engine                                   | `shell/scripts/toren-stage`, drawn by `shell/modules/stage/`                                    |
+| the surface that paints the frame                               | the desktop's `shell-desktop/modules/ii/background/Background.qml`; the daemon hands each applied image to `shell-desktop/scripts/colors/switchwall.sh`, which also sets the colours |
+| parallax                                                        | the desktop's own (`background.parallax.*`, **Settings → Desktop → Look**)                       |
+| depth cut-out engine                                            | `shell/scripts/toren-stage` and `desktop/cmd/toren-shell/stage.go` still compute it, but its renderer (`shell/modules/stage/`) went with Toren's own shell in `acca0f6`, so nothing draws it under the default desktop |
 
 ## Where things live
 

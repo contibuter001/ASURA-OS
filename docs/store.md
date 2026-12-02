@@ -49,7 +49,7 @@ Themes modify desktop styling and colors:
 
 ### 4. Bar Styles (`barstyles`)
 
-Bar styles (`top`, `side`) are built directly into Toren Linux shell. The store provides style discovery, preview, and selection via Bar Studio.
+Bar styles (`top`, `side`) belong to Toren's own shell, removed in `acca0f6`: the default desktop does not read `barStyle`, so installing one changes nothing there. The default desktop's bar is set in **Settings → Desktop → Bar & dock**.
 
 ## CLI Commands
 

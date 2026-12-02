@@ -327,7 +327,7 @@ rule is what makes rollback possible.
 | `toren hook`               | execute user extension scripts in `~/.config/toren/hooks/<event>/` (`pre-update`, `post-update`, `post-theme`, `post-login`), logged to `~/.local/state/toren/hooks.log`                                                                            |
 | `toren share`              | send and receive files across Tailscale network via Taildrop with desktop notification into `~/Downloads`                                                                                                                                           |
 | `toren manual`             | the user manual (`docs/manual`, installed at `/usr/share/doc/toren/manual`)                                                                                                                                                                         |
-| `toren mirror`             | choose the Void mirror (`list`, `fastest`, `set`, `reset`), written to `/etc/xbps.d/00-toren-mirror.conf`, which updates keep                                                                                                                       |
+| `toren mirror`             | choose the Void mirror (`list`, `fastest`, `set`, `reset`), written to `/etc/xbps.d/00-toren-mirror.conf`, which updates keep. The installer runs `fastest`, and `toren-maintenance` runs it once more on the installed system as soon as it is online, unless a mirror was set by hand |
 | `toren materialize <path>` | re-lay the base file, clobbering shipped content                                                                                                                                                                                                    |
 | `toren reset <path>`       | drop one overlay file back to the base                                                                                                                                                                                                              |
 | `toren doctor`             | report drift between base and overlay                                                                                                                                                                                                               |
@@ -993,8 +993,8 @@ It does not any more. The daemon is `toren-shell daemon`, run under `~/.config/s
 Go daemon that speaks `toren-shell/1` — line-framed JSON over a Unix socket at
 `$XDG_RUNTIME_DIR/toren-shell.sock` — and the shell subscribes to the topics it publishes.
 The daemon runs its collectors on a schedule it owns and pushes a frame when something
-changes. The live shell no longer polls: the two-second timer is in the old sidebar
-(`shell/Sidebar.qml`), which `shell/shell.qml` does not load.
+changes. The live shell no longer polls: the two-second timer was in the old sidebar
+(`shell/Sidebar.qml`), which went with Toren's own shell in `acca0f6`.
 
 The argument underneath the change is the one that was already true and is still true:
 

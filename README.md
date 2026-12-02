@@ -108,10 +108,16 @@ Open **Install Toren Linux** from the launcher, or run this in a terminal:
 toren install
 ```
 
-The installer walks you through choosing the disk, the filesystem (Btrfs with snapshots, or
-ext4), full-disk encryption (LUKS2, on by default), your user account and hostname. It shows a
-summary and asks you to type `YES` before it erases anything. `toren install --dry-run` shows
-what it would do without touching the disk.
+The installer walks you through Wi-Fi, language, keyboard and time zone (detected for you when
+you're online), then the disk, the filesystem (Btrfs with snapshots, or ext4), full-disk
+encryption (LUKS2, on by default), your user account and hostname. It shows a summary and asks
+you to type `YES` before it erases anything. `toren install --dry-run` shows what it would do
+without touching the disk.
+
+To keep Windows or another system, choose **Install alongside**. Boot the USB stick in UEFI
+mode for this. Toren uses free space, or shrinks a partition you pick with a slider, and adds
+the other systems to its boot menu. Back up first; see
+[the installation guide](docs/installation.md#3-dual-boot-next-to-windows--other-os---alongside).
 
 When it finishes, reboot and remove the USB stick. If you chose encryption, you'll be asked for
 the disk passphrase at boot.

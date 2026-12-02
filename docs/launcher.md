@@ -1,61 +1,40 @@
 # The launcher
 
-The launcher is the command palette on Super+Space: one search box for apps, commands,
-files, packages, radio, the calculator, open windows and system actions. It is a ported
-launcher, adapted in place (GPL-3.0, see `NOTICE.md`), and lives in `shell/modules/launcher/`.
-`shell.qml` loads it, builds it on the first open and tears it down a while after the last
-close. Its look is `~/.config/toren/launcher.json` (`variant`: hero, main, okshell or
-side).
+**Super+Space** opens the desktop's overview with its search box focused: one box for
+apps, the calculator, the clipboard, emoji, shell commands, web search and quick actions.
+Under the default desktop (`org.toren.shell desktop-shell` = `desktop`) the launcher _is_
+the overview's search; there is no separate launcher window.
 
-## Providers
+| Part             | Where                                                                             |
+| ---------------- | --------------------------------------------------------------------------------- |
+| the keybind      | `session/hyprland/binds.lua`: `toren ipc call toren togglePopover launcher`       |
+| the IPC handler  | `shell-desktop/toren/TorenBridge.qml` (`togglePopover` opens the overview)        |
+| the search box   | `shell-desktop/modules/ii/overview/` (`SearchWidget.qml`, `SearchBar.qml`)        |
+| the result model | `shell-desktop/services/LauncherSearch.qml`, `AppSearch.qml`, `Cliphist.qml`, ... |
+| its settings     | `~/.config/toren/desktop/config.json`, `search.*`                                 |
 
-A provider answers a query with result rows. The unprefixed search fans out across the
-default ones; a prefix sends the query to one. Each provider that needs a tool outside the
-shell checks for it once when the launcher is built and **registers only if the tool is
-there**. A provider that did not register has no prefix, no row in the F1 help, and no mode
-key, and nothing is run or logged for it.
+## Prefixes
 
-| Provider                        | Prefix                                               | Needs                                                     | Without it                                          |
-| ------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------- |
-| apps                            | none                                                 | Quickshell desktop entries                                | n/a                                                 |
-| windows                         | none                                                 | the daemon's `wm` topic (`toren-shell`)                   | no rows until the daemon is up                      |
-| actions                         | `/`                                                  | the command each action runs                              | that action is left out                             |
-| calc                            | `=`, a leading digit                                 | `toren-cmd-calc` (uses `qalc` when installed)             | not registered                                      |
-| packages                        | `>`                                                  | `xbps-query`, `apm`; installs use `pkexec` and a terminal | not registered                                      |
-| find                            | `/file /folder /image /video`, the IMG and FILE keys | `plocate` with a readable database                        | not registered, keys hidden                         |
-| radio                           | `@`                                                  | `toren-cmd-radio` (mpv, yt-dlp)                           | not registered, status never polled                 |
-| web                             | `?`                                                  | a browser; the instant answer uses `curl`                 | no answer panel                                     |
-| ask                             | `\`                                                  | `toren-agent`                                             | the panel says "not available: install toren-agent" |
-| recent, snippets, script, mpris | various                                              | files under `~/.config/toren/`, D-Bus                     | n/a                                                 |
+Typed first, a prefix sends the query to one kind of result. They are settings, shown in
+**Settings → Desktop → Tools → Search prefixes**:
 
-## Packages
+| Prefix | Searches        | Setting                     |
+| ------ | --------------- | --------------------------- |
+| `>`    | apps only       | `search.prefix.app`         |
+| `;`    | the clipboard   | `search.prefix.clipboard`   |
+| `:`    | emoji           | `search.prefix.emojis`      |
+| `=`    | the calculator  | `search.prefix.math`        |
+| `$`    | a shell command | `search.prefix.shellCommand` |
+| `?`    | the web         | `search.prefix.webSearch`   |
+| `/`    | quick actions   | `search.prefix.action`      |
 
-`>name` searches. `xbps-query -Rs` gives the names, ranked name matches first and capped at
-30, and `xbps-query -l` says what is installed. `>install name` and `>remove name` filter the
-same way; Enter opens a terminal (`toren-app terminal`) running `pkexec xbps-install` or `apm`, so the
-password prompt and xbps's output are visible. A non-root `xbps-query` takes about a second when
-the database is stale, so the query is debounced and cached per term.
+The web search opens `search.engineBaseUrl` with the query appended. **Forgiving search**
+(`search.sloppy`) matches apps despite typos, at some cost on machines with many apps.
 
-## Files
+## History
 
-plocate has no types and no roots, so a short script keeps what is under `$HOME`, drops
-dot-directories, `node_modules` and `Trash`, and tests file or directory. plocate's database
-is rebuilt daily by its own timer: a file made today may not show, and until the first build
-the finder is hidden.
-
-## Icons
-
-`shell/Services/Icons.qml` loads one name-to-file index. It asks `toren-shell icons` and falls
-back to `toren icons`, which prints the same JSON without the daemon. The index follows the
-active icon theme (gsettings, then GTK 4 and GTK 3 `settings.ini`), the themes it inherits,
-Adwaita, and hicolor last. A scalable SVG wins; otherwise the smallest raster of 256 px or
-more, so a 1024 px PNG is not decoded to draw a small icon.
-
-## Applications
-
-`toren apps` reads the desktop entries in the specification's order (the user's first, then
-Flatpak's export directories, then `XDG_DATA_DIRS`) and applies `Hidden`, `NoDisplay`,
-`OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP` (`Toren` in an Toren session) and
-`TryExec`. The launcher itself lists Quickshell's `DesktopEntries` and honours `NoDisplay`
-only, so a GNOME-only entry that does not set it still appears. Launch counts, which rank
-results, are kept in `~/.local/state/toren/launcher-usage.json`.
+Toren's own shell (`shell/`, removed in `acca0f6`) had a separate launcher window in
+`shell/modules/launcher/`, styled from `~/.config/toren/launcher.json` with providers for
+files, packages and radio. None of that runs under the default desktop, and the Hub's
+**App Launcher** page, which edits `launcher.json`, shows only when the removed shell is
+selected.

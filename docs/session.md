@@ -186,21 +186,21 @@ login profile and then executes it.
 # materialized to /usr/share/wayland-sessions/toren.desktop
 [Desktop Entry]
 Type=Application
-Name=ASURA
-Comment=ASURA desktop
+Name=Toren
+Comment=Toren Linux desktop
 TryExec=/usr/share/toren/session/toren-session
 Exec=/usr/share/toren/session/toren-session
-DesktopNames=ASURA
-Keywords=Hyprland;Quickshell;
+DesktopNames=Toren
+Keywords=Hyprland;Quickshell;Toren;
 ```
 
 Three lines carry the design:
 
 - **`Exec=/usr/share/toren/session/toren-session`.** The session entry point is Toren's
   own script, and it runs from the packaged base rather than from a copy in the user's home.
-- **`DesktopNames=ASURA`**, not `GNOME`. The login manager uses this to group and label
+- **`DesktopNames=Toren`**, not `GNOME`. The login manager uses this to group and label
   the session, and the portal dispatcher derives its per-desktop configuration file name
-  from it. Setting it to anything else would make a display manager treat an Toren session
+  from it. Setting it to anything else would make a display manager treat a Toren session
   as one of its own.
 - **The file lives in `/usr/share/wayland-sessions/`, not `/usr/share/xsessions/`.** The
   directory is what decides the session type: the login manager sets
@@ -227,7 +227,7 @@ exec >>"$LOG" 2>&1
 echo "--- toren-session $(date -Is) ${XDG_SESSION_ID:-no-session-id}"
 
 export XDG_SESSION_DESKTOP=toren
-export XDG_CURRENT_DESKTOP=ASURA
+export XDG_CURRENT_DESKTOP=Toren
 export DESKTOP_SESSION=toren
 export XDG_SESSION_TYPE=wayland
 
@@ -288,7 +288,7 @@ which is why the overlay files are guarded with `if` rather than with `&&`.
 
 Two details in the script are load-bearing beyond the obvious:
 
-- **`XDG_CURRENT_DESKTOP=ASURA` and `XDG_SESSION_DESKTOP=toren` are different strings,
+- **`XDG_CURRENT_DESKTOP=Toren` and `XDG_SESSION_DESKTOP=toren` are different strings,
   and both are deliberate.** The dispatcher lower-cases the current desktop to derive its
   per-desktop configuration file name, so `Toren` finds `toren-portals.conf`. The session
   desktop is the lower-case name the login manager records in `loginctl show-session`.
@@ -645,14 +645,15 @@ hyprctl clients
 To see it in the foreground:
 
 ```bash
-quickshell -p /usr/share/toren/shell
+quickshell -p /usr/share/toren/shell-desktop
 ```
 
-**Recovery.** `sv restart ~/.config/service/quickshell` restarts it in place. If the
-user's overlay is what broke, move it aside and restart:
+**Recovery.** `sv restart ~/.config/service/quickshell` restarts it in place. If a
+setting the desktop cannot handle is what broke it, move its settings aside and restart;
+the desktop starts from its defaults:
 
 ```bash
-mv ~/.config/toren/shell/shell.qml ~/.config/toren/shell/shell.qml.bak
+mv ~/.config/toren/desktop/config.json ~/.config/toren/desktop/config.json.bak
 sv restart ~/.config/service/quickshell
 ```
 

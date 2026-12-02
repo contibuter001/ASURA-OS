@@ -10,7 +10,7 @@ runs.
 | hyprlock        | `session/hyprland/hyprlock.conf`                                  | the look: blurred wallpaper, clock, date, password field, battery, now playing |
 | hypridle        | `session/hyprland/hypridle.conf`                                  | the idle stages (dim, lock, screen off) and locking before sleep               |
 | `toren-idle`    | `session/toren-idle`, `system/runit/user-services/toren-idle/run` | runs hypridle with the timeouts                                                |
-| the shell       | `shell/Idle.qml`, `shell/IdleOverlay.qml`                         | draws the dim scrim; keeps the lock's wallpaper link current                   |
+| the desktop     | `shell-desktop/scripts/colors/switchwall.sh`                      | keeps the lock's wallpaper link current                                        |
 | Lockscreen page | `shell/hub/pages/LockscreenPage.qml`                              | says what is missing; locks now                                                |
 
 ## Timeouts
@@ -59,10 +59,15 @@ The screen-off stage is `hyprctl dispatch dpms off`, so there is no blank scrim.
 - hyprlock's own fingerprint support is left off. Void's `libpam-fprintd` puts
   the reader in the PAM stack, and enabling both would have each ask for it.
 - The lock background is a link at `~/.config/toren/current/background`, kept at
-  the current wallpaper by `shell/Idle.qml`. A video wallpaper keeps the last
-  image.
+  the current wallpaper by the desktop's `switchwall.sh` whenever the wallpaper
+  changes. A video wallpaper keeps the last image.
+- **The dim stage draws nothing under the default desktop.** hypridle still
+  writes `dim` to `$XDG_RUNTIME_DIR/toren-idle` on time, but the only reader was
+  Toren's own shell (`shell/Idle.qml`, removed in `acca0f6`), so the
+  *Dim after* setting has no visible effect until the desktop reads that file.
+  Locking and blanking are unaffected.
 - There is no suspend stage: `org.toren.desktop` has no key for it. Adding
   `idle-suspend-seconds` (schema and registry page) and one more `# hyprlang if`
   block in `hypridle.conf` that runs `toren-shell suspend` is all it takes.
-- Session confirmations (logout, reboot, shutdown) stay as they are in
-  `shell/modules/confirm/`; nothing offers suspend or hibernate to confirm.
+- Session confirmations (logout, reboot, shutdown) are the desktop's session
+  screen (**Ctrl+Alt+Delete**); nothing offers suspend or hibernate to confirm.
