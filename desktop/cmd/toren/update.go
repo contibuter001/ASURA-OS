@@ -504,6 +504,9 @@ func createBtrfsSnapshotAs(prefix string) (string, error) {
 
 const defaultGitRepoURL = "https://github.com/mohitjoer/Toren-Linux.git"
 
+// officialRepo is the GitHub repository whose CI toren update trusts.
+const officialRepo = "mohitjoer/Toren-Linux"
+
 // appliedCommitFile records the commit installation/apply-repo.sh last
 // applied to this system, so an update knows whether there is anything new.
 var appliedCommitFile = "/usr/share/toren/applied-commit"
@@ -566,8 +569,19 @@ func followBranch(repoDir, branch string) (string, error) {
 	}
 	repo, ok := githubRepoOf(repoDir)
 	if !ok {
-		fmt.Println("    origin is not on GitHub, so its CI cannot be read; taking the tip of " + branch)
-		return gitOut(repoDir, "rev-parse", ref), nil
+		// Without CI results nothing is known about the tip: it is only taken
+		// when asked for.
+		fmt.Println("    origin is not on GitHub, so its CI cannot be read; keeping the installed Toren")
+		fmt.Println("    `toren update --force` takes the tip of " + branch + " unchecked")
+		return "", nil
+	}
+	// CI results only vouch for code from the official repository: a
+	// checkout whose origin was pointed elsewhere (its own CI can pass
+	// anything) is not applied as root unless asked for.
+	if !strings.EqualFold(repo, officialRepo) {
+		fmt.Printf("    origin is %s, not %s; keeping the installed Toren\n", repo, officialRepo)
+		fmt.Println("    `toren update --force` applies it anyway")
+		return "", nil
 	}
 	target, note, err := gatedTarget(repoDir, repo, ref)
 	if err != nil {
@@ -629,8 +643,26 @@ func pullGitUpdates(branch string, root string) error {
 			}
 		}
 	}
+	if !updateForce {
+		if err := checkApplyable(repoDir, head, target); err != nil {
+			return err
+		}
+	}
 	fmt.Printf("    applying %s\n", short(head))
 	return applyRepo(repoDir, root)
+}
+
+// checkApplyable refuses a checkout that is not exactly the checked commit:
+// apply-repo.sh runs as root from it, so a commit CI never saw, or a file
+// changed by hand on top of one, would run with root's rights.
+func checkApplyable(repoDir, head, target string) error {
+	if want := gitOut(repoDir, "rev-parse", target); want == "" || head != want {
+		return fmt.Errorf("%s is at %s, not the checked commit %s; `toren update --force` applies it anyway", repoDir, short(head), short(target))
+	}
+	if dirty := gitOut(repoDir, "status", "--porcelain", "--untracked-files=no"); dirty != "" {
+		return fmt.Errorf("%s has local changes, which would run as root; commit or discard them, or `toren update --force`", repoDir)
+	}
+	return nil
 }
 
 // checkForUpdate reports whether branch has a commit that passed CI and is
@@ -723,7 +755,9 @@ func findOrCloneRepo(branch string) (string, error) {
 		}
 	}
 
-	// 2. Check current directory or git root
+	// 2. Check current directory or git root (applied only if its origin is
+	// the official repository and it is the commit CI checked: followBranch
+	// and checkApplyable).
 	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
 		top := strings.TrimSpace(string(out))
 		if isTorenRepo(top) {

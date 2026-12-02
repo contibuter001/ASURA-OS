@@ -210,3 +210,45 @@ func TestThePublishingStageDoesNotGateUpdates(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckApplyableRefusesWhatCINeverSaw(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "apply.sh"), []byte("echo ok\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "apply.sh")
+	git("commit", "-q", "-m", "checked")
+	checked := git("rev-parse", "HEAD")
+
+	if err := checkApplyable(dir, checked, checked); err != nil {
+		t.Errorf("a clean checkout at the checked commit was refused: %v", err)
+	}
+
+	// A local change to a tracked file would run as root.
+	if err := os.WriteFile(filepath.Join(dir, "apply.sh"), []byte("echo pwned\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkApplyable(dir, checked, checked); err == nil {
+		t.Error("a checkout with a changed tracked file was accepted")
+	}
+	git("checkout", "--", "apply.sh")
+
+	// A commit on top of the checked one was never checked.
+	if err := os.WriteFile(filepath.Join(dir, "apply.sh"), []byte("echo later\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-q", "-am", "unchecked")
+	if err := checkApplyable(dir, git("rev-parse", "HEAD"), checked); err == nil {
+		t.Error("a checkout ahead of the checked commit was accepted")
+	}
+}
