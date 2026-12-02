@@ -76,7 +76,7 @@ DockButton {
     function hyprExec(argv) {
         const line = argv.map(root.shellQuote).join(" ");
         console.log("[dock] launching:", line);
-        HyprDispatch.run("exec " + line);
+        Hyprland.dispatch("exec " + line);
     }
 
     function launchApp() {
