@@ -67,8 +67,11 @@ jobs:
           sh installation/apply-repo.sh --no-packages . build/stage
           test -x build/stage/usr/bin/toren
 
+      # Only runs that publish get the key. A pull request runs its own code
+      # (apply-repo.sh above, the build scripts below) in this job, so it must
+      # never find the private key on disk: its packages are built unsigned.
       - name: Write the signing key
-        if: env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/dev-unstable'
         env:
           XBPS_SIGNING_KEY_PEM: ${{ secrets.XBPS_SIGNING_KEY }}
         run: |
