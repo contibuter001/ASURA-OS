@@ -66,6 +66,18 @@ Rectangle {
     property string installStatus: I18n.tr("Preparing installation...")
     property string installLog: ""
     property string tempConfigPath: ""
+    property int installElapsedSec: 0
+    property double installStartMs: 0
+
+    function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const mins = Math.floor(s / 60);
+        const rem = s % 60;
+        const hrs = Math.floor(mins / 60);
+        const m = mins % 60;
+        const pad = n => (n < 10 ? "0" + n : "" + n);
+        return hrs > 0 ? (hrs + ":" + pad(m) + ":" + pad(rem)) : (pad(m) + ":" + pad(rem));
+    }
 
     readonly property bool storageValid: {
         if (selectedDisk === "") return false;
@@ -185,6 +197,8 @@ Rectangle {
         installProgress = 5;
         installStatus = I18n.tr("Starting installer...");
         installLog = "";
+        installElapsedSec = 0;
+        installStartMs = Date.now();
 
         const cfg = [
             "disk: " + selectedDisk,
@@ -261,6 +275,8 @@ Rectangle {
         stdout: SplitParser { onRead: line => root.appendLog(line) }
         stderr: SplitParser { onRead: line => root.appendLog(line) }
         onExited: (code) => {
+            if (root.installStartMs > 0)
+                root.installElapsedSec = Math.max(0, Math.floor((Date.now() - root.installStartMs) / 1000));
             root.installing = false;
             root.installDone = true;
             root.installOk = (code === 0);
@@ -270,6 +286,17 @@ Rectangle {
             } else {
                 root.installStatus = I18n.tr("Installation failed (exit code %1).").arg(code);
             }
+        }
+    }
+
+    Timer {
+        id: installElapsedTimer
+        interval: 1000
+        repeat: true
+        running: root.installing
+        onTriggered: {
+            if (root.installStartMs > 0)
+                root.installElapsedSec = Math.max(0, Math.floor((Date.now() - root.installStartMs) / 1000));
         }
     }
 
@@ -773,12 +800,33 @@ Rectangle {
                         spacing: Tokens.s4
                         visible: root.step === 4
 
-                        Text {
-                            text: root.installStatus
-                            color: Tokens.ink
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fBody
-                            font.weight: Font.Medium
+                        Item {
+                            width: parent.width
+                            height: statusText.implicitHeight
+
+                            Text {
+                                id: statusText
+                                anchors.left: parent.left
+                                anchors.right: timerText.left
+                                anchors.rightMargin: Tokens.s3
+                                text: root.installStatus
+                                color: Tokens.ink
+                                font.family: Tokens.ui
+                                font.pixelSize: Tokens.fBody
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                id: timerText
+                                anchors.right: parent.right
+                                anchors.verticalCenter: statusText.verticalCenter
+                                text: root.formatDuration(root.installElapsedSec)
+                                color: root.installDone ? Tokens.ink : Tokens.muted
+                                font.family: Tokens.mono
+                                font.pixelSize: Tokens.fBody
+                                font.weight: Font.Medium
+                            }
                         }
 
                         Rectangle {
