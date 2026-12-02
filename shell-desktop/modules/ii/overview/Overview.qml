@@ -42,6 +42,7 @@ Scope {
             target: GlobalStates
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
+                    GlobalStates.overviewWindowsMode = false;
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
                     GlobalFocusGrab.dismiss();
@@ -72,8 +73,9 @@ Scope {
             id: columnLayout
             visible: GlobalStates.overviewOpen
             anchors.centerIn: parent
-            implicitWidth: searchWidget.implicitWidth
-            implicitHeight: searchWidget.implicitHeight
+            readonly property bool windowsMode: GlobalStates.overviewWindowsMode
+            implicitWidth: windowsMode ? (windowsLoader.item?.implicitWidth ?? 0) : searchWidget.implicitWidth
+            implicitHeight: windowsMode ? (windowsLoader.item?.implicitHeight ?? 0) : searchWidget.implicitHeight
             width: implicitWidth
             height: implicitHeight
 
@@ -83,8 +85,21 @@ Scope {
                 }
             }
 
+            // Super+Tab: all workspaces and their windows (live previews).
+            Loader {
+                id: windowsLoader
+                anchors.centerIn: parent
+                active: columnLayout.windowsMode && GlobalStates.overviewOpen
+                visible: active
+                focus: active
+                sourceComponent: OverviewWidget {
+                    screen: panelWindow.screen
+                }
+            }
+
             SearchWidget {
                 id: searchWidget
+                visible: !columnLayout.windowsMode
                 anchors.centerIn: parent
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText

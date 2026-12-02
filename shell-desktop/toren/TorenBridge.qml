@@ -108,12 +108,19 @@ Item {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
                 break;
             default:
+                GlobalStates.overviewWindowsMode = false;
                 GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
             }
         }
 
+        // Super+Tab: every workspace with its open windows; click one to go to it.
         function toggleOverview(): void {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            if (GlobalStates.overviewOpen && GlobalStates.overviewWindowsMode) {
+                GlobalStates.overviewOpen = false;
+                return;
+            }
+            GlobalStates.overviewWindowsMode = true;
+            GlobalStates.overviewOpen = true;
         }
 
         // ASURA's desktops are blocks of workspaces: a

@@ -20,6 +20,8 @@ Singleton {
     property bool oskOpen: false
     property bool overlayOpen: false
     property bool overviewOpen: false
+    // Super+Tab: the overview shows every workspace and its windows, not search.
+    property bool overviewWindowsMode: false
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool screenLocked: false
