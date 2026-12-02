@@ -67,21 +67,54 @@ Item {
         return false;
     }
 
-    function isFullSlot(wsId) {
-        return wsId === root.effectiveActiveWorkspaceId || hasWindowsOnWorkspace(wsId);
+    readonly property var visibleWorkspaces: {
+        const base = root.workspaceGroup * root.perDesktop + 1;
+        let out = [];
+        for (let id = base; id < base + root.perDesktop; id++) {
+            if (id === root.effectiveActiveWorkspaceId || hasWindowsOnWorkspace(id)) {
+                out.push(id);
+            }
+        }
+        return out;
     }
 
-    function slotWidth(wsId) {
-        return isFullSlot(wsId) ? root.workspaceImplicitWidth : root.slatWidth;
+    readonly property int nextFreeWorkspaceId: {
+        const base = root.workspaceGroup * root.perDesktop + 1;
+        for (let id = base; id < base + root.perDesktop; id++) {
+            if (id !== root.effectiveActiveWorkspaceId && !hasWindowsOnWorkspace(id)) {
+                return id;
+            }
+        }
+        return (root.workspaceGroup + 1) * root.perDesktop + 1;
+    }
+
+    readonly property var slotModel: {
+        let out = [];
+        for (let i = 0; i < visibleWorkspaces.length; i++) {
+            out.push({ wsId: visibleWorkspaces[i], isAdd: false });
+        }
+        out.push({ wsId: nextFreeWorkspaceId, isAdd: true });
+        return out;
+    }
+
+    readonly property var visibleDesktops: {
+        const activeDesk = Math.floor((root.effectiveActiveWorkspaceId - 1) / root.perDesktop);
+        let out = [];
+        for (let d = 0; d < root.desktopCount; d++) {
+            if (d === activeDesk || d === root.viewedDesktop || desktopHasWindows(d)) {
+                out.push(d);
+            }
+        }
+        return out;
     }
 
     function slotX(wsId) {
-        const base = root.workspaceGroup * root.perDesktop + 1;
         let x = 0;
-        for (let id = base; id < wsId; id++) {
-            x += slotWidth(id) + root.workspaceSpacing;
+        for (let i = 0; i < visibleWorkspaces.length; i++) {
+            if (visibleWorkspaces[i] === wsId) return x;
+            x += root.workspaceImplicitWidth + root.workspaceSpacing;
         }
-        return x;
+        return 0;
     }
 
     function desktopHasWindows(d) {
@@ -120,13 +153,14 @@ Item {
                 spacing: 6
 
                 Repeater {
-                    model: root.desktopCount
+                    model: root.visibleDesktops
                     delegate: Rectangle {
                         id: dPill
-                        required property int index
-                        readonly property bool viewed: index === root.viewedDesktop
-                        readonly property bool activeHere: Math.floor((root.effectiveActiveWorkspaceId - 1) / root.perDesktop) === index
-                        readonly property bool hasWins: root.desktopHasWindows(index)
+                        required property int modelData
+                        readonly property int deskIdx: modelData
+                        readonly property bool viewed: deskIdx === root.viewedDesktop
+                        readonly property bool activeHere: Math.floor((root.effectiveActiveWorkspaceId - 1) / root.perDesktop) === deskIdx
+                        readonly property bool hasWins: root.desktopHasWindows(deskIdx)
 
                         implicitWidth: dLabel.implicitWidth + 24
                         implicitHeight: 28
@@ -142,7 +176,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 6
                             StyledText {
-                                text: `DESKTOP 0${dPill.index + 1}`
+                                text: `DESKTOP 0${dPill.deskIdx + 1}`
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 font.weight: dPill.viewed ? Font.Bold : Font.Medium
                                 color: dPill.viewed ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colSubtext
@@ -162,13 +196,44 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.viewedDesktop = dPill.index
+                            onClicked: root.viewedDesktop = dPill.deskIdx
+                        }
+                    }
+                }
+                Rectangle {
+                    id: dAddPill
+                    visible: root.visibleDesktops.length < root.desktopCount
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    radius: 8
+                    color: dAddArea.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colSurfaceContainerLow
+                    border.width: 1
+                    border.color: Appearance.colors.colLayer0Border
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: "+"
+                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colSubtext
+                    }
+                    MouseArea {
+                        id: dAddArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            for (let d = 0; d < root.desktopCount; d++) {
+                                if (root.visibleDesktops.indexOf(d) < 0) {
+                                    root.viewedDesktop = d;
+                                    return;
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Bottom level: Filmstrip (full preview cells for occupied/active, thin slats for empty)
+            // Bottom level: Filmstrip (occupied/active spaces as full cells + one "+" slat)
             Item {
                 id: filmstripContainer
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -181,12 +246,13 @@ Item {
                     spacing: root.workspaceSpacing
 
                     Repeater {
-                        model: root.perDesktop
+                        model: root.slotModel
                         delegate: Rectangle {
                             id: workspace
-                            required property int index
-                            property int workspaceValue: root.workspaceGroup * root.perDesktop + index + 1
-                            property bool fullSlot: root.isFullSlot(workspaceValue)
+                            required property var modelData
+                            property int workspaceValue: modelData.wsId
+                            property bool isAdd: modelData.isAdd
+                            property bool fullSlot: !isAdd
                             property color defaultWorkspaceColor: Appearance.colors.colSurfaceContainerLow
                             property color hoveredWorkspaceColor: ColorUtils.mix(defaultWorkspaceColor, Appearance.colors.colLayer1Hover, 0.16)
                             property color hoveredBorderColor: Appearance.colors.colLayer2Hover
@@ -205,7 +271,7 @@ Item {
 
                             StyledText {
                                 anchors.centerIn: parent
-                                text: workspace.workspaceValue
+                                text: workspace.isAdd ? "+" : workspace.workspaceValue
                                 font {
                                     pixelSize: workspace.fullSlot ? (root.workspaceNumberSize * root.scale) : Appearance.font.pixelSize.normal
                                     weight: Font.DemiBold
