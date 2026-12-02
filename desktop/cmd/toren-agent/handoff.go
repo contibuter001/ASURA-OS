@@ -25,9 +25,27 @@ var openInAssistant = func(prompt string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("OpenCode is not installed")
 	}
-	argv := []string{"toren-app", "terminal", "--", opencode}
+	argv := []string{"toren-app", "terminal", "--"}
 	if prompt != "" && opencodeTakesPrompt(opencode) {
-		argv = append(argv, "--prompt", prompt)
+		if self, err := os.Executable(); err == nil {
+			if f, err := os.CreateTemp("", "toren-agent-prompt-*.txt"); err == nil {
+				tmpPath := f.Name()
+				_, werr := f.WriteString(prompt)
+				cerr := f.Close()
+				if werr == nil && cerr == nil {
+					argv = append(argv, self, "_run-prompt", tmpPath)
+				} else {
+					_ = os.Remove(tmpPath)
+					argv = append(argv, opencode, "--prompt", prompt)
+				}
+			} else {
+				argv = append(argv, opencode, "--prompt", prompt)
+			}
+		} else {
+			argv = append(argv, opencode, "--prompt", prompt)
+		}
+	} else {
+		argv = append(argv, opencode)
 	}
 	if _, err := exec.LookPath("toren-app"); err != nil {
 		argv = argv[3:] // no launcher: run it directly (it needs a terminal)
@@ -45,6 +63,33 @@ var openInAssistant = func(prompt string) (string, error) {
 		return "Opened OpenCode, ASURA's assistant, in a terminal.", nil
 	}
 	return "Asked OpenCode, ASURA's assistant, in a terminal window: " + prompt, nil
+}
+
+// RunPromptFile reads a prompt written by openInAssistant, deletes the temp
+// file, and execs OpenCode with --prompt so terminal emulators (like Ghostty -e)
+// never word-split or shell-parse multiline prompts.
+func RunPromptFile(args []string) int {
+	if len(args) < 1 {
+		fmt.Fprintln(os.Stderr, "toren-agent _run-prompt: missing prompt file")
+		return 2
+	}
+	path := args[0]
+	data, err := os.ReadFile(path)
+	_ = os.Remove(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "toren-agent _run-prompt: %v\n", err)
+		return 1
+	}
+	opencode, err := exec.LookPath("opencode")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "OpenCode is not installed")
+		return 1
+	}
+	if err := syscall.Exec(opencode, []string{opencode, "--prompt", string(data)}, os.Environ()); err != nil {
+		fmt.Fprintf(os.Stderr, "toren-agent _run-prompt: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 // opencodeTakesPrompt reports whether this OpenCode's TUI accepts --prompt.

@@ -75,6 +75,8 @@ func main() {
 		os.Exit(Chat(os.Args[2:], os.Stdout))
 	case "diagnose-crash":
 		os.Exit(DiagnoseCrash(os.Args[2:], os.Stdout))
+	case "_run-prompt":
+		os.Exit(RunPromptFile(os.Args[2:]))
 	case "agent":
 		os.Exit(0) // the chat panel's engine picker: OpenCode is the only one
 	case "-h", "--help", "help":
