@@ -82,92 +82,47 @@ DockButton {
     function launchApp() {
         const idLower = (appToplevel?.appId ?? "").toLowerCase();
 
-        // Standard desktop roles: launch via toren-app so the user's default app
-        // is honored with proper environment, working directory, and terminal wrapping.
+        // Standard desktop roles: launch via toren-app through Hyprland's exec
+        // so the app gets the compositor's full session environment.
         if (idLower.includes("ghostty") || idLower.includes("terminal") || idLower.includes("term")) {
-            try {
-                Quickshell.execDetached(["toren-app", "terminal"]);
-                return;
-            } catch (_) {}
-            try {
-                Quickshell.execDetached(["ghostty"]);
-                return;
-            } catch (_) {}
             root.hyprExec(["toren-app", "terminal"]);
             return;
         }
 
         if (idLower.includes("thunar") || idLower.includes("nautilus") || idLower.includes("file") || idLower.includes("fm")) {
-            try {
-                Quickshell.execDetached(["toren-app", "files"]);
-                return;
-            } catch (_) {}
-            try {
-                Quickshell.execDetached(["thunar"]);
-                return;
-            } catch (_) {}
             root.hyprExec(["toren-app", "files"]);
             return;
         }
 
         if (idLower.includes("chromium") || idLower.includes("firefox") || idLower.includes("browser") || idLower.includes("web")) {
-            try {
-                Quickshell.execDetached(["toren-app", "browser"]);
-                return;
-            } catch (_) {}
-            try {
-                Quickshell.execDetached(["chromium"]);
-                return;
-            } catch (_) {}
             root.hyprExec(["toren-app", "browser"]);
             return;
         }
 
         if (idLower === "toren-store" || idLower.includes("store")) {
-            const storePaths = [
-                "toren-store",
-                "/usr/local/bin/toren-store",
-                "/usr/bin/toren-store",
-                (Directories.home ?? "") + "/.local/bin/toren-store"
-            ];
-            for (let p of storePaths) {
-                try {
-                    Quickshell.execDetached([p, "open", "discover"]);
-                    return;
-                } catch (_) {}
-            }
             root.hyprExec(["toren-store", "open", "discover"]);
             return;
         }
 
-        // Generic apps: try desktop entry first
+        // Generic apps: try desktop entry command via Hyprland exec first
         const entry = root.desktopEntry || root.resolveDesktopEntry();
         if (entry) {
+            const command = entry.command ? Array.from(entry.command) : [];
+            if (command.length > 0) {
+                const fullCmd = entry.runInTerminal ? ["toren-app", "terminal", "--"].concat(command) : command;
+                root.hyprExec(fullCmd);
+                return;
+            }
             try {
                 entry.execute();
                 return;
             } catch (e) {
                 console.warn("[dock] entry.execute() failed:", e);
             }
-
-            const command = entry.command ? Array.from(entry.command) : [];
-            if (command.length > 0) {
-                const fullCmd = entry.runInTerminal ? ["toren-app", "terminal", "--"].concat(command) : command;
-                try {
-                    Quickshell.execDetached(fullCmd);
-                    return;
-                } catch (_) {}
-                root.hyprExec(fullCmd);
-                return;
-            }
         }
 
         // Fallback: direct execution
         if (appToplevel?.appId) {
-            try {
-                Quickshell.execDetached([appToplevel.appId]);
-                return;
-            } catch (_) {}
             root.hyprExec([appToplevel.appId]);
         } else {
             console.warn("[dock] nothing to launch: the button has no app id");
