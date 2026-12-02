@@ -95,7 +95,7 @@ Item {
     StyledRectangularShadow {
         target: overviewBackground
     }
-    Rectangle { // Background (Ryoku two-level filmstrip)
+    Rectangle { // Background (two-level filmstrip)
         id: overviewBackground
         property real padding: 12
         anchors.fill: parent
