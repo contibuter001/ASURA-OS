@@ -546,7 +546,7 @@ ApplicationWindow {
                                         color: Appearance.m3colors.m3primary
                                     }
                                     StyledText {
-                                        text: "v0.1-pre-alpha · Void Linux"
+                                        text: "Toren Linux · Void Linux"
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: Appearance.colors.colSubtext
                                     }
@@ -875,23 +875,21 @@ ApplicationWindow {
                                             // Mockup Bar
                                             Rectangle {
                                                 id: previewBarMock
+                                                readonly property int barInset: Config.options.bar.cornerStyle === 1 ? 4 : 0
+                                                readonly property bool isVert: Config.options.bar.vertical
+                                                readonly property bool isEnd: Config.options.bar.bottom
+
                                                 color: Appearance.m3colors.m3primary
-                                                radius: Config.options.bar.cornerStyle === 1 ? 4 : (Config.options.bar.cornerStyle === 0 ? 0 : 0)
+                                                radius: Config.options.bar.cornerStyle === 1 ? 4 : 0
 
-                                                // Dynamic positioning based on user choice
-                                                anchors.top: !Config.options.bar.bottom && !Config.options.bar.vertical ? parent.top : undefined
-                                                anchors.bottom: Config.options.bar.bottom && !Config.options.bar.vertical ? parent.bottom : undefined
-                                                anchors.left: Config.options.bar.vertical && !Config.options.bar.bottom ? parent.left : (Config.options.bar.vertical ? undefined : parent.left)
-                                                anchors.right: Config.options.bar.vertical && Config.options.bar.bottom ? parent.right : (Config.options.bar.vertical ? undefined : parent.right)
-
-                                                anchors.margins: Config.options.bar.cornerStyle === 1 ? 4 : 0
-
-                                                width: Config.options.bar.vertical ? 22 : parent.width - (Config.options.bar.cornerStyle === 1 ? 8 : 0)
-                                                height: Config.options.bar.vertical ? parent.height - (Config.options.bar.cornerStyle === 1 ? 8 : 0) : 20
+                                                x: isVert ? (isEnd ? parent.width - barInset - width : barInset) : barInset
+                                                y: isVert ? barInset : (isEnd ? parent.height - barInset - height : barInset)
+                                                width: isVert ? 22 : parent.width - barInset * 2
+                                                height: isVert ? parent.height - barInset * 2 : 20
 
                                                 Row {
                                                     anchors.centerIn: parent
-                                                    visible: !Config.options.bar.vertical
+                                                    visible: !previewBarMock.isVert
                                                     spacing: 6
                                                     Text { text: "//"; color: "#ffffff"; font.pixelSize: 8; font.weight: Font.Bold }
                                                     Text { text: "TOREN LINUX"; color: "#ffffff"; font.pixelSize: 8; font.weight: Font.Bold }
@@ -1165,7 +1163,7 @@ ApplicationWindow {
                                 comboText: "Super + Space"
                                 titleText: Translation.tr("App Launcher")
                                 descText: Translation.tr("Search apps and commands")
-                                command: ["toren-shell", "launcher"]
+                                command: ["toren", "ipc", "call", "toren", "togglePopover", "launcher"]
                             }
 
                             ShortcutCard {
@@ -1183,7 +1181,7 @@ ApplicationWindow {
                             }
 
                             ShortcutCard {
-                                comboText: "Super + I"
+                                comboText: "Super + ,"
                                 titleText: Translation.tr("Toren Settings")
                                 descText: Translation.tr("System preferences & devices")
                                 command: ["toren-shell", "hub", "open"]
@@ -1200,14 +1198,14 @@ ApplicationWindow {
                                 comboText: "Super + Esc"
                                 titleText: Translation.tr("Quick Controls")
                                 descText: Translation.tr("Audio, network, power menu")
-                                command: ["toren-shell", "quicksettings"]
+                                command: ["toren", "ipc", "call", "toren", "togglePopover", "quick"]
                             }
 
                             ShortcutCard {
                                 comboText: "Super+Shift+S"
                                 titleText: Translation.tr("Screen Snip")
                                 descText: Translation.tr("Area screenshot to clipboard")
-                                command: ["toren-cmd-snip"]
+                                command: ["toren-shot"]
                             }
 
                             ShortcutCard {

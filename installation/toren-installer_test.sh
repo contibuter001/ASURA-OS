@@ -164,4 +164,27 @@ grep -Fq 'plymouth --quit' "$INSTALLER" || {
 	exit 1
 }
 
+# Encrypted installs keep SDDM supervised but down at cold boot so tty1 autologin
+# skips double passwords while logout starts SDDM and clears tty1 autologin.
+grep -Fq 'TOREN_SESSION_SDDM' "$INSTALLER" || {
+	echo "toren-installer_test: missing sudoers SDDM transition privilege" >&2
+	exit 1
+}
+grep -Fq 'etc/sv/sddm/down' "$INSTALLER" || {
+	echo "toren-installer_test: missing encrypted SDDM down marker" >&2
+	exit 1
+}
+grep -Fq '/run/toren-tty1-autologin.done' "$INSTALLER" || {
+	echo "toren-installer_test: missing one-shot tty1 autologin marker" >&2
+	exit 1
+}
+grep -Fq 'sv start sddm' "$INSTALLER" || {
+	echo "toren-installer_test: missing SDDM handoff on logout" >&2
+	exit 1
+}
+grep -Fq -- "--exclude='./usr/share/toren/rootfs.btrfs.zst'" "$INSTALLER" || {
+	echo "toren-installer_test: missing exclusion of prebuilt Btrfs image during rootfs deploy" >&2
+	exit 1
+}
+
 echo "toren-installer_test: ok"

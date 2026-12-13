@@ -26,8 +26,9 @@ Singleton {
     }
 
     function handleFirstRun() {
-        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, root.defaultWallpaperPath])
-        Quickshell.execDetached(["bash", "-c", `qs -p '${root.welcomeQmlPath}'`])
+        // First-boot palette seeding (toren/first-run.sh) and the guided welcome tour
+        // (/usr/bin/toren-welcome --if-first-run) are handled once by TorenBridge and
+        // Hyprland autostart so two welcome windows never race or clobber wallpaper.
     }
 
     FileView {

@@ -1194,10 +1194,6 @@ printf "${GREEN}✓ Filesystems ready and mounted.${RESET}\n"
 step_done
 printf "${WHITE}${BOLD}[3/5] Deploying Toren Linux system image (rootfs)...${RESET}\n"
 deploy_rootfs_fast() {
-	COPY_JOBS=$(nproc 2>/dev/null || echo 4)
-	[ "$COPY_JOBS" -gt 4 ] && COPY_JOBS=4
-	[ "$COPY_JOBS" -lt 2 ] && COPY_JOBS=2
-
 	mkdir -p \
 		"$TARGET_DIR/dev" "$TARGET_DIR/proc" "$TARGET_DIR/sys" \
 		"$TARGET_DIR/tmp" "$TARGET_DIR/run" "$TARGET_DIR/mnt" \
@@ -1205,85 +1201,39 @@ deploy_rootfs_fast() {
 		"$TARGET_DIR/boot" "$TARGET_DIR/usr"
 	chmod 1777 "$TARGET_DIR/tmp"
 
-	[ -d /usr/lib ] && [ ! -L /usr/lib ] && mkdir -p "$TARGET_DIR/usr/lib"
-	[ -d /usr/share ] && [ ! -L /usr/share ] && mkdir -p "$TARGET_DIR/usr/share"
-	[ -d /usr/share/icons ] && [ ! -L /usr/share/icons ] && mkdir -p "$TARGET_DIR/usr/share/icons"
-	[ -d /usr/share/locale ] && [ ! -L /usr/share/locale ] && mkdir -p "$TARGET_DIR/usr/share/locale"
-
-	printf "  Deploying rootfs using %s parallel workers...\n" "$COPY_JOBS"
-
-	# Two passes. The heavy folders (the firmware above all, then the kernel
-	# modules, fonts, icons and translations) are split into their children and
-	# handed out one piece at a time (-n 1), so they are shared across every
-	# worker instead of landing on one while the others sit idle. Everything
-	# else then goes in batches of 64, which keeps the cost of starting a
-	# process per item down. Measured from a zstd squashfs with a cold cache,
-	# this is about 11% quicker than one pass in batches of 24.
-	SPLIT=" /usr/lib/firmware /usr/lib/modules /usr/share/fonts /usr/share/icons /usr/share/locale "
-	for kdir in /usr/lib/modules/*/kernel /usr/lib/modules/*/kernel/drivers; do
-		[ -d "$kdir" ] && [ ! -L "$kdir" ] && SPLIT="$SPLIT$kdir "
-	done
-	is_split() { case "$SPLIT" in *" $1 "*) return 0 ;; esac; return 1; }
-	# The pieces of a split folder: split folders inside it are opened in turn.
-	emit() {
-		for child in "$1"/* "$1"/.[!.]* "$1"/..?*; do
-			[ -e "$child" ] || [ -L "$child" ] || continue
-			if [ -d "$child" ] && [ ! -L "$child" ] && is_split "$child"; then
-				mkdir -p "$TARGET_DIR$child"
-				emit "$child"
-			else
-				printf '%s\0' "$child"
-			fi
-		done
-	}
-	copy_items() {
-		xargs -0 -P "$COPY_JOBS" -n "$1" sh -c '
-			set -eu
-			dest="$1"
-			shift
-			for src in "$@"; do
-				parent="${src%/*}"
-				mkdir -p "$dest$parent"
-				cp -a "$src" "$dest$parent/"
-			done
-		' _ "$TARGET_DIR"
-	}
-
-	# Pass 1: the heavy folders, batched in 16s to avoid per-file sh fork overhead.
-	for heavy in /usr/lib/firmware /usr/lib/modules /usr/share/fonts /usr/share/icons /usr/share/locale; do
-		[ -d "$heavy" ] && [ ! -L "$heavy" ] && { mkdir -p "$TARGET_DIR$heavy"; emit "$heavy"; }
-	done | copy_items 16
-
-	# Pass 2: everything else.
-	{
-		find / -mindepth 1 -maxdepth 1 \
-			! -name dev ! -name proc ! -name sys ! -name tmp \
-			! -name run ! -name mnt ! -name media ! -name lost+found \
-			! -name boot ! -name usr ! -name var -print0
-		[ -d /boot ] && find /boot -mindepth 1 -maxdepth 1 ! -name efi -print0
-		[ -d /var ] && find /var -mindepth 1 -maxdepth 1 ! -name cache -print0
-		if [ -d /usr ] && [ ! -L /usr ]; then
-			for top in /usr/* /usr/lib/* /usr/share/*; do
-				[ -e "$top" ] || [ -L "$top" ] || continue
-				case "$top" in /usr/lib | /usr/share) continue ;; esac
-				is_split "$top" && continue
-				printf '%s\0' "$top"
-			done
+	if command -v tar >/dev/null 2>&1; then
+		printf "  Deploying rootfs via sequential stream...\n"
+		tar_xattrs=""
+		if tar --help 2>/dev/null | grep -q -- '--xattrs'; then
+			tar_xattrs="--xattrs --xattrs-include=security.capability"
 		fi
-	} | copy_items 64
+		# Stream linearly from the squashfs so USB flash sticks do not contend
+		# across competing readers, and skip any pre-built Btrfs image so it is
+		# never copied onto the target drive.
+		# shellcheck disable=SC2086
+		if tar -C / --one-file-system $tar_xattrs \
+			--exclude='./dev/*' \
+			--exclude='./proc/*' \
+			--exclude='./sys/*' \
+			--exclude='./tmp/*' \
+			--exclude='./run/*' \
+			--exclude='./mnt/*' \
+			--exclude='./media/*' \
+			--exclude='./lost+found' \
+			--exclude='./var/cache/*' \
+			--exclude='./usr/share/toren/rootfs.btrfs.zst' \
+			--exclude='./usr/share/toren/SHA256SUM' \
+			-cpf - . | tar -C "$TARGET_DIR" --numeric-owner $tar_xattrs -xpf -; then
+			chmod 1777 "$TARGET_DIR/tmp"
+			return 0
+		fi
+	fi
 
-	# The split folders were made with mkdir; give them their owners, modes and
-	# times from the source, as cp -a does for everything else.
-	for d in /usr /usr/lib /usr/share $SPLIT /usr/lib/modules/*; do
-		[ -d "$d" ] && [ -d "$TARGET_DIR$d" ] || continue
-		chown --reference="$d" "$TARGET_DIR$d" 2>/dev/null || true
-		chmod --reference="$d" "$TARGET_DIR$d" 2>/dev/null || true
-		touch -r "$d" "$TARGET_DIR$d" 2>/dev/null || true
-	done
+	return 1
 }
 
 if ! deploy_rootfs_fast; then
-	printf "  Parallel copy fallback to rsync...\n"
+	printf "  Sequential copy fallback to rsync...\n"
 	rsync -aW \
 		--exclude='/dev/*' \
 		--exclude='/proc/*' \
@@ -1294,8 +1244,11 @@ if ! deploy_rootfs_fast; then
 		--exclude='/media/*' \
 		--exclude='/lost+found' \
 		--exclude='/var/cache/*' \
+		--exclude='/usr/share/toren/rootfs.btrfs.zst' \
+		--exclude='/usr/share/toren/SHA256SUM' \
 		/ "$TARGET_DIR/"
 fi
+rm -f "$TARGET_DIR/usr/share/toren/rootfs.btrfs.zst" "$TARGET_DIR/usr/share/toren/SHA256SUM"
 printf "${GREEN}✓ System image copied.${RESET}\n"
 
 step_done
@@ -1521,7 +1474,16 @@ rm -rf "$TARGET_DIR/tmp"/* "$TARGET_DIR/var/tmp"/*
 mkdir -p "$TARGET_DIR/etc/profile.d" "$TARGET_DIR/etc/sv/agetty-tty1"
 cat >"$TARGET_DIR/etc/profile.d/toren-autologin.sh" <<'PROFILE'
 if [ "$(tty 2>/dev/null)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
-	if ! /usr/share/toren/session/toren-session; then
+	if /usr/share/toren/session/toren-session; then
+		if [ ! -f /etc/toren-live ] && [ -x /usr/bin/sddm ] && [ -d /etc/runit/runsvdir/default/sddm ]; then
+			if command -v toren-user-services >/dev/null 2>&1; then
+				toren-user-services stop >/dev/null 2>&1 || true
+			fi
+			if sudo -n sv start sddm >/dev/null 2>&1 || sudo -n sv up sddm >/dev/null 2>&1; then
+				exit 0
+			fi
+		fi
+	else
 		if command -v plymouth >/dev/null 2>&1; then
 			sudo -n plymouth deactivate 2>/dev/null || true
 			sudo -n plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || sudo -n pkill -9 -x plymouthd 2>/dev/null || true
@@ -1537,7 +1499,8 @@ if [ -f "$TARGET_DIR/etc/zsh/zprofile" ] && ! grep -q 'toren-autologin.sh' "$TAR
 fi
 if [ "$ENCRYPT_DISK" -eq 1 ]; then
 	cat >"$TARGET_DIR/etc/sv/agetty-tty1/conf" <<AGETTY
-if [ "\${tty:-}" = "tty1" ]; then
+if [ "\${tty:-}" = "tty1" ] && [ ! -e /run/toren-tty1-autologin.done ]; then
+	: >/run/toren-tty1-autologin.done 2>/dev/null || true
 	GETTY_ARGS="--autologin $USERNAME_INPUT --noclear"
 else
 	GETTY_ARGS="--noclear"
@@ -1637,7 +1600,8 @@ cat >"$TARGET_DIR/etc/sudoers.d/zz-toren-session" <<'SUDOERS'
 # /usr/sbin precedes /usr/bin. The file name sorts after "wheel" because
 # sudo applies the last matching sudoers entry.
 Cmnd_Alias TOREN_SESSION_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/killall -9 plymouthd, /usr/sbin/killall -9 plymouthd, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
-%wheel ALL=(root) NOPASSWD: TOREN_SESSION_PLYMOUTH
+Cmnd_Alias TOREN_SESSION_SDDM = /usr/bin/sv start sddm, /usr/sbin/sv start sddm, /usr/bin/sv up sddm, /usr/sbin/sv up sddm, /usr/bin/sv once sddm, /usr/sbin/sv once sddm, /usr/bin/sv status sddm, /usr/sbin/sv status sddm
+%wheel ALL=(root) NOPASSWD: TOREN_SESSION_PLYMOUTH, TOREN_SESSION_SDDM
 SUDOERS
 chmod 0440 "$TARGET_DIR/etc/sudoers.d/zz-toren-session"
 
@@ -1671,8 +1635,13 @@ if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
 fi
 SDDMCONF
 	fi
-	if [ "$ENCRYPT_DISK" -eq 0 ]; then
-		ln -sf /etc/sv/sddm "$TARGET_DIR/etc/runit/runsvdir/default/sddm"
+	ln -sf /etc/sv/sddm "$TARGET_DIR/etc/runit/runsvdir/default/sddm"
+	if [ "$ENCRYPT_DISK" -eq 1 ]; then
+		# Keep cold boot single-password (LUKS + tty1 autologin), then allow logout
+		# to transition cleanly onto SDDM's Wayland greeter instead of tty1 shell.
+		: >"$TARGET_DIR/etc/sv/sddm/down"
+	else
+		rm -f "$TARGET_DIR/etc/sv/sddm/down"
 	fi
 fi
 

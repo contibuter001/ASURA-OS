@@ -21,9 +21,22 @@ Flickable {
 
     readonly property string cfgDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren"
 
+    property string desktopShell: Quickshell.env("TOREN_DESKTOP_SHELL") || "desktop"
     property real uiScale: 100          // fontScale * 100, shown as a percent
     property string barStyle: "top"
+    property string desktopBarEdge: "top" // top | bottom | left | right (shell-desktop)
     property var widgets: ({})          // live mirror of widgets.json
+
+    Process {
+        command: ["gsettings", "get", "org.toren.shell", "desktop-shell"]
+        running: !Quickshell.env("TOREN_DESKTOP_SHELL")
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = this.text.trim().replace(/'/g, "");
+                if (v === "toren" || v === "desktop") step.desktopShell = v;
+            }
+        }
+    }
 
     // read live state so the controls open on what the desktop is actually using.
     function syncShell() {
@@ -33,14 +46,23 @@ Flickable {
             if (typeof o.barStyle === "string") step.barStyle = o.barStyle;
         } catch (e) {}
     }
+    function syncDesktop() {
+        try {
+            var d = JSON.parse(desktopFile.text() || "{}");
+            var b = (d && typeof d.bar === "object" && d.bar) ? d.bar : {};
+            var bottom = b.bottom === true;
+            var vertical = b.vertical === true;
+            step.desktopBarEdge = vertical ? (bottom ? "right" : "left") : (bottom ? "bottom" : "top");
+        } catch (e) {}
+    }
     function syncWidgets() {
         try { step.widgets = JSON.parse(widgetsFile.text() || "{}") || ({}); } catch (e) { step.widgets = ({}); }
     }
 
     // merge one key into a store without dropping the rest: a JsonAdapter would
     // serialise only its own keys and clobber the others, so round-trip the whole
-    // parsed object with setText (atomic by default). Used for widgets.json only,
-    // which the desktop and the Hub's Widgets page write the same way.
+    // parsed object with setText (atomic by default). Used for widgets.json and
+    // desktop/config.json.
     function mergeKey(file, k, v) {
         var o = {};
         try { o = JSON.parse(file.text() || "{}") || {}; } catch (e) { o = {}; }
@@ -52,7 +74,19 @@ Flickable {
     function setShellKey(k, v) {
         Quickshell.execDetached(["toren-shell", "call", "settings.patch", JSON.stringify({ path: k, value: v })]);
     }
+    function setDesktopBarEdge(edge) {
+        step.desktopBarEdge = edge;
+        Quickshell.execDetached(["mkdir", "-p", step.cfgDir + "/desktop"]);
+        var d = {};
+        try { d = JSON.parse(desktopFile.text() || "{}") || {}; } catch (e) { d = {}; }
+        if (!d || typeof d !== "object") d = {};
+        if (!d.bar || typeof d.bar !== "object") d.bar = {};
+        d.bar.vertical = (edge === "left" || edge === "right");
+        d.bar.bottom = (edge === "bottom" || edge === "right");
+        desktopFile.setText(JSON.stringify(d, null, 2) + "\n");
+    }
     function setWidget(k, v) {
+        Quickshell.execDetached(["mkdir", "-p", step.cfgDir]);
         step.mergeKey(widgetsFile, k, v);
         var w = step.widgets || ({}); w[k] = v; step.widgets = w;   // reassign so bindings refresh
     }
@@ -65,6 +99,13 @@ Flickable {
         onLoaded: step.syncShell()
     }
     FileView {
+        id: desktopFile
+        path: step.cfgDir + "/desktop/config.json"
+        blockLoading: true; watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: step.syncDesktop()
+    }
+    FileView {
         id: widgetsFile
         path: step.cfgDir + "/widgets.json"
         blockLoading: true; watchChanges: true; printErrors: false
@@ -75,17 +116,18 @@ Flickable {
     Process { id: wallProc; command: ["toren-wallpaper", "wallpaper", "next"] }
     Process { id: barStudioProc; command: ["toren-shell", "hub", "open", "desktop-shell"] }
 
-    Component.onCompleted: { step.syncShell(); step.syncWidgets(); }
+    Component.onCompleted: { step.syncShell(); step.syncDesktop(); step.syncWidgets(); }
 
     Column {
         id: col
         width: step.width
         spacing: 24
 
-        // --- Interface scale ---------------------------------------------
+        // --- Interface scale (legacy toren shell only; desktop uses Displays) ---
         Column {
             width: parent.width
             spacing: 10
+            visible: step.desktopShell === "toren"
 
             GroupMark { width: parent.width; text: I18n.tr("Interface scale") }
 
@@ -119,12 +161,26 @@ Flickable {
 
             ChipRow {
                 width: parent.width
-                model: [
-                    { "key": "top", "label": I18n.tr("Top") },
-                    { "key": "side",  "label": I18n.tr("Side") }
-                ]
-                current: step.barStyle
-                onSelected: (key) => { step.barStyle = key; step.setShellKey("barStyle", key); }
+                model: step.desktopShell === "desktop"
+                    ? [
+                        { "key": "top",    "label": I18n.tr("Top") },
+                        { "key": "bottom", "label": I18n.tr("Bottom") },
+                        { "key": "left",   "label": I18n.tr("Left") },
+                        { "key": "right",  "label": I18n.tr("Right") }
+                    ]
+                    : [
+                        { "key": "top",  "label": I18n.tr("Top") },
+                        { "key": "side", "label": I18n.tr("Side") }
+                    ]
+                current: step.desktopShell === "desktop" ? step.desktopBarEdge : step.barStyle
+                onSelected: (key) => {
+                    if (step.desktopShell === "desktop") {
+                        step.setDesktopBarEdge(key);
+                    } else {
+                        step.barStyle = key;
+                        step.setShellKey("barStyle", key);
+                    }
+                }
             }
 
             Row {
@@ -157,11 +213,15 @@ Flickable {
             GroupMark { width: parent.width; text: I18n.tr("Desktop widgets") }
 
             Repeater {
-                model: [
-                    { "key": "clockEnabled",    "label": I18n.tr("Clock") },
-                    { "key": "calendarEnabled", "label": I18n.tr("Calendar") },
-                    { "key": "musicEnabled",    "label": I18n.tr("Music player") }
-                ]
+                model: step.desktopShell === "desktop"
+                    ? [
+                        { "key": "clockEnabled",    "label": I18n.tr("Clock") }
+                    ]
+                    : [
+                        { "key": "clockEnabled",    "label": I18n.tr("Clock") },
+                        { "key": "calendarEnabled", "label": I18n.tr("Calendar") },
+                        { "key": "musicEnabled",    "label": I18n.tr("Music player") }
+                    ]
 
                 delegate: Row {
                     id: wr
