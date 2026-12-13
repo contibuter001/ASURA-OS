@@ -35,8 +35,7 @@ ShellRoot {
         readonly property int fitH: (win.screen && win.screen.height > 0) ? (win.screen.height - barH) : 760
         implicitWidth: fitW
         implicitHeight: fitH
-        minimumSize: Qt.size(Math.min(760, win.fitW), Math.min(500, win.fitH))
-        maximumSize: Qt.size(win.fitW, win.fitH)
+        minimumSize: Qt.size(Math.min(560, win.fitW), Math.min(400, win.fitH))
         color: Tokens.paper
 
         // Honour this monitor's Interface scale (Displays page): scale the whole

@@ -141,3 +141,14 @@ test("DesktopShellPage.js is what its generator writes", (t) => {
     assert.equal(gen.stdout, committed,
         "DesktopShellPage.js has drifted from desktop-shell-rows.py; regenerate it");
 });
+
+test("settings sheet keeps card/row models stable across draft edits and hub window resizable", () => {
+    const sheet = fs.readFileSync(new URL("SettingsSheet.qml", hubDir), "utf8");
+    assert.ok(sheet.includes("readonly property var structRows:"),
+        "SettingsSheet must separate structural rows from draft-gated visibility");
+    assert.match(sheet, /model:\s*card\.allGroupRows/,
+        "SettingRow Repeater must bind to structural group rows, not draft-filtered rows");
+    const entry = fs.readFileSync(new URL("../hub.qml", hubDir), "utf8");
+    assert.ok(!entry.includes("maximumSize:"),
+        "hub.qml must not lock maximumSize and block compositor/user resizing");
+});

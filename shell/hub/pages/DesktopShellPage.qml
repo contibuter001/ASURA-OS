@@ -132,8 +132,25 @@ Item {
         var view = Object.assign({}, pg.draft);
         view[key] = v;
         pg.draft = view;
-        cfg.setText(JSON.stringify(d, null, 2) + "\n");
+        pg.pendingWriteText = JSON.stringify(d, null, 2) + "\n";
+        cfgWriteTimer.restart();
     }
+
+    property string pendingWriteText: ""
+    function flushPendingWrite() {
+        if (pg.pendingWriteText !== "") {
+            var out = pg.pendingWriteText;
+            pg.pendingWriteText = "";
+            cfg.setText(out);
+        }
+    }
+    Timer {
+        id: cfgWriteTimer
+        interval: 80
+        repeat: false
+        onTriggered: pg.flushPendingWrite()
+    }
+    Component.onDestruction: pg.flushPendingWrite()
 
     FileView {
         id: cfg
@@ -143,7 +160,10 @@ Item {
         printErrors: false
         atomicWrites: true
         onFileChanged: reload()
-        onLoaded: pg.adopt(text())
+        onLoaded: {
+            if (!cfgWriteTimer.running && pg.pendingWriteText === "")
+                pg.adopt(text());
+        }
         onLoadFailed: pg.adopt("{}")
     }
 

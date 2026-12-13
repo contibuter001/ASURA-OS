@@ -1199,7 +1199,7 @@ Rectangle {
     Rectangle {
         id: rail
         anchors { left: parent.left; top: parent.top; bottom: Tokens.cards ? parent.bottom : bar.top }
-        width: Tokens.railW
+        width: hub.width < Tokens.px(860) ? Tokens.px(204) : Tokens.railW
         color: Tokens.tint5
 
         Column {
@@ -1385,7 +1385,7 @@ Rectangle {
         // measure (a paragraph, a list, a release note) caps its own blocks, and
         // a grid page caps itself through its cards. Placed by `x` alone (an
         // anchor here would silently win and pin the page to the rail).
-        width: parent.width - rail.width - (pageArea.full ? 0 : 2 * Tokens.s6)
+        width: Math.max(280, parent.width - rail.width - (pageArea.full ? 0 : 2 * Tokens.s6))
         x: rail.width + (pageArea.full
             ? 0
             : Math.max(Tokens.s6, Math.round((parent.width - rail.width - width) / 2)))
@@ -1650,7 +1650,7 @@ Rectangle {
         visible: hub.query !== "" && hub.searchResults.length > 0
         x: rail.x + railHead.x + searchField.x
         y: rail.y + railHead.y + searchField.y + searchField.height + Tokens.s2
-        width: Math.min(480, hub.width - x - Tokens.s5)
+        width: Math.min(480, Math.max(240, hub.width - x - Tokens.s5))
         height: Math.min(440, list.contentHeight + head.height + Tokens.s3 * 2 + Tokens.s1)
 
         Rectangle {
@@ -1743,7 +1743,7 @@ Rectangle {
         }
         Rectangle {
             id: diffCard
-            width: 480
+            width: Math.min(480, Math.max(280, hub.width - Tokens.s5 * 2))
             anchors { left: parent.left; leftMargin: Tokens.s5; bottom: parent.bottom; bottomMargin: (bar.visible ? bar.height : 0) + Tokens.s2 }
             height: Math.min(440, dcol.height + dhead.height + Tokens.s3 * 3)
             color: Tokens.paperLift

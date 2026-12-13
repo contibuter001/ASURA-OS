@@ -46,11 +46,15 @@ Item {
     }
 
     Row {
+        id: statusRow
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: Tokens.cards ? Math.round((Tokens.s2 - Tokens.s3) / 2) : 0
         anchors.left: parent.left
         anchors.leftMargin: Tokens.cards ? Tokens.s5 + Tokens.s4 : Tokens.s5
+        anchors.right: rightRow.left
+        anchors.rightMargin: Tokens.s3
         spacing: Tokens.s3
+        clip: true
 
         Text {
             visible: !Tokens.cards
@@ -61,6 +65,7 @@ Item {
             font.pixelSize: 10
         }
         Rectangle {
+            id: statusDot
             width: Tokens.cards ? 8 : 6; height: width
             radius: Tokens.cards ? width / 2 : 0
             anchors.verticalCenter: parent.verticalCenter
@@ -76,6 +81,8 @@ Item {
             }
         }
         Text {
+            id: statusLabel
+            width: Math.max(0, statusRow.width - statusDot.width - (diffChip.visible ? diffChip.width + Tokens.s3 : 0) - Tokens.s3 * 2)
             anchors.verticalCenter: parent.verticalCenter
             text: bar.sentence(bar.dirty > 0
                   ? (bar.dirty === 1 ? I18n.tr("%1 CHANGE · PREVIEWING · NOT SAVED") : I18n.tr("%1 CHANGES · PREVIEWING · NOT SAVED")).arg(bar.dirty)
@@ -85,8 +92,10 @@ Item {
             font.pixelSize: Tokens.cards ? 12 : 11
             font.weight: Font.Medium
             font.letterSpacing: Tokens.cards ? 0 : 1.6
+            elide: Text.ElideRight
         }
         Text {
+            id: diffChip
             visible: bar.dirty > 0
             anchors.verticalCenter: parent.verticalCenter
             text: Tokens.cards ? I18n.tr("View changes")
@@ -101,6 +110,7 @@ Item {
     }
 
     Row {
+        id: rightRow
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: Tokens.cards ? Math.round((Tokens.s2 - Tokens.s3) / 2) : 0
         anchors.right: parent.right

@@ -62,20 +62,24 @@ Item {
         return true;
     }
 
-    readonly property var rows: {
+    // Keep row/group models independent of `draft` (`passes(r)`), so toggling a
+    // switch, dragging a slider, or typing in a field never tears down and
+    // rebuilds every card and row on the page. Conditional rows (`when:`) hide
+    // cleanly via `visible` bindings on the stable delegates instead.
+    readonly property var structRows: {
         var q = query.toLowerCase();
         return schema.filter(function (r) {
-            if (!sheet.passes(r)) return false;
             if (r.adv && !sheet.advanced && query === "") return false;
             if (r.tab !== sheet.tab && query === "") return false;
             if (query === "") return true;
             return (r.label + " " + (r.desc || "") + " " + r.key).toLowerCase().indexOf(q) >= 0;
         });
     }
+    readonly property var rows: structRows.filter(function (r) { return sheet.passes(r); })
     readonly property var groups: {
         var g = [];
-        for (var i = 0; i < rows.length; i++)
-            if (g.indexOf(rows[i].group) < 0) g.push(rows[i].group);
+        for (var i = 0; i < structRows.length; i++)
+            if (g.indexOf(structRows[i].group) < 0) g.push(structRows[i].group);
         return g;
     }
 
@@ -130,8 +134,8 @@ Item {
             // cards look light and took more of them, which is how one column
             // ended up far taller than the others
             var n = 3;
-            for (var r = 0; r < rows.length; r++)
-                if (rows[r].group === all[g]) n += sheet.ctlBlock(rows[r]) ? 6 : 1;
+            for (var r = 0; r < structRows.length; r++)
+                if (structRows[r].group === all[g]) n += sheet.ctlBlock(structRows[r]) ? 6 : 1;
             heights.push(n);
         }
         var buckets = [];
@@ -424,20 +428,23 @@ Item {
                                         width: cardColumn.width
                                         title: I18n.tr(modelData === "" ? "OTHER" : modelData)
                                         summary: card.groupRows.length + " " + I18n.tr("SETTINGS")
+                                        visible: card.groupRows.length > 0
 
-                            readonly property var groupRows: sheet.rows.filter(function (r) { return r.group === card.modelData })
+                            readonly property var allGroupRows: sheet.structRows.filter(function (r) { return r.group === card.modelData })
+                            readonly property var groupRows: card.allGroupRows.filter(function (r) { return sheet.passes(r) })
 
                                         Repeater {
-                                            model: card.groupRows
+                                            model: card.allGroupRows
                                             SettingRow {
                                     id: srow
                                     required property var modelData
                                     required property int index
                                     readonly property var r: modelData
+                                    visible: sheet.passes(r)
 
                                     anchors.left: parent.left
                                     anchors.right: parent.right
-                                    divider: index > 0
+                                    divider: index > 0 && card.allGroupRows.slice(0, index).some(function (prev) { return sheet.passes(prev) })
 
                                     label: I18n.tr(r.label)
                                     desc: I18n.tr(r.desc || "")
@@ -456,7 +463,7 @@ Item {
                                     spotlight: sheet.spotlightKey !== "" && sheet.spotlightKey === r.key
                                     onResetRequested: sheet.resetRow(r)
 
-                                    Component.onCompleted: { var m = sheet.rowItems; m[r.key] = srow; sheet.rowItems = m; }
+                                    Component.onCompleted: { sheet.rowItems[r.key] = srow; }
                                     Component.onDestruction: { if (sheet.rowItems[r.key] === srow) delete sheet.rowItems[r.key]; }
 
                                     Loader {
@@ -866,9 +873,15 @@ Item {
                                                 font.family: Tokens.ui
                                                 font.pixelSize: 12
                                                 selectByMouse: true
-                                                text: String(sheet.val(srow.r))
                                                 onEditingFinished: sheet.edited(srow.r.key, text)
                                                 onTextEdited: sheet.edited(srow.r.key, text)
+                                                Binding {
+                                                    target: ti
+                                                    property: "text"
+                                                    value: String(sheet.val(srow.r))
+                                                    when: !ti.activeFocus
+                                                    restoreMode: Binding.RestoreNone
+                                                }
                                             }
                                         }
                                     }
