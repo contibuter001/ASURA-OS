@@ -7,11 +7,19 @@ import qs.modules.common
 Singleton {
     id: root
 
-    FileView {
-        id: hibernateReadyFile
-        path: "/run/toren/hibernate.ready"
+    property bool canHibernate: false
+
+    Process {
+        id: hibernateReadyProc
+        running: true
+        command: ["sh", "-c", "[ -r /run/toren/hibernate.ready ] && cat /run/toren/hibernate.ready || true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const v = this.text.trim();
+                root.canHibernate = (v === "1" || v === "ready");
+            }
+        }
     }
-    readonly property bool canHibernate: hibernateReadyFile.loaded && (hibernateReadyFile.text().trim() === "1" || hibernateReadyFile.text().trim() === "ready")
 
 
     function closeAllWindows() {

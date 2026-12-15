@@ -89,6 +89,32 @@ func TestGraphicalLogin1UserSessionExcludesNonUserSurfaces(t *testing.T) {
 	}
 }
 
+func TestSelectGraphicalLogin1SessionFallsBackFromBackgroundSession(t *testing.T) {
+	sessions := []login1SessionInfo{
+		{ID: "1", UID: 1000, User: "toren", Seat: "seat0", Path: "/org/freedesktop/login1/session/1"},
+		{ID: "c2", UID: 1000, User: "toren", Seat: "", Path: "/org/freedesktop/login1/session/c2"},
+	}
+	inspect := func(path dbus.ObjectPath) (bool, bool, error) {
+		switch path {
+		case "/org/freedesktop/login1/session/1":
+			return true, true, nil
+		case "/org/freedesktop/login1/session/c2":
+			return false, true, nil
+		default:
+			return false, false, errors.New("unexpected session path")
+		}
+	}
+
+	id, path, active, err := selectGraphicalLogin1Session(1000, "c2", sessions, inspect)
+	if err != nil {
+		t.Fatalf("selectGraphicalLogin1Session returned error: %v", err)
+	}
+	if id != "1" || path != "/org/freedesktop/login1/session/1" || !active {
+		t.Fatalf("got (%q, %q, %v), want (%q, %q, true)",
+			id, path, active, "1", "/org/freedesktop/login1/session/1")
+	}
+}
+
 func TestHoldAwakeReAssertsOutputPower(t *testing.T) {
 	isolateOutputState(t)
 	logPath := filepath.Join(t.TempDir(), "acts.log")

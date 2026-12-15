@@ -323,7 +323,7 @@ ApplicationWindow {
 
                     Text {
                         text: "//"
-                        color: "#e2342a"
+                        color: Appearance.m3colors.m3primary
                         font.family: Appearance.font.family.title
                         font.pixelSize: 18
                         font.weight: Font.Black
@@ -502,7 +502,7 @@ ApplicationWindow {
                                     spacing: 8
                                     Text {
                                         text: "//"
-                                        color: "#e2342a"
+                                        color: Appearance.m3colors.m3primary
                                         font.family: Appearance.font.family.title
                                         font.pixelSize: 38
                                         font.weight: Font.Black
@@ -520,7 +520,7 @@ ApplicationWindow {
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.letterSpacing: 2.0
                                     font.weight: Font.DemiBold
-                                    color: "#e2342a"
+                                    color: Appearance.m3colors.m3primary
                                 }
 
                                 StyledText {
@@ -862,7 +862,7 @@ ApplicationWindow {
                                         width: 300
                                         height: 190
                                         radius: 10
-                                        color: "#0d0d12"
+                                        color: Appearance.m3colors.m3surfaceContainerLowest
                                         border.width: 2
                                         border.color: Appearance.colors.colOutlineVariant
 
@@ -891,8 +891,8 @@ ApplicationWindow {
                                                     anchors.centerIn: parent
                                                     visible: !previewBarMock.isVert
                                                     spacing: 6
-                                                    Text { text: "//"; color: "#ffffff"; font.pixelSize: 8; font.weight: Font.Bold }
-                                                    Text { text: "TOREN LINUX"; color: "#ffffff"; font.pixelSize: 8; font.weight: Font.Bold }
+                                                    Text { text: "//"; color: Appearance.m3colors.m3onPrimary; font.pixelSize: 8; font.weight: Font.Bold }
+                                                    Text { text: "TOREN LINUX"; color: Appearance.m3colors.m3onPrimary; font.pixelSize: 8; font.weight: Font.Bold }
                                                 }
                                             }
 
@@ -902,18 +902,18 @@ ApplicationWindow {
                                                 width: 150
                                                 height: 95
                                                 radius: 6
-                                                color: "#181820"
+                                                color: Appearance.m3colors.m3surfaceContainer
                                                 border.width: 1
-                                                border.color: "#30303e"
+                                                border.color: Appearance.colors.colOutlineVariant
 
                                                 Row {
                                                     anchors.top: parent.top
                                                     anchors.left: parent.left
                                                     anchors.margins: 6
                                                     spacing: 3
-                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: "#e2342a" }
-                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: "#e5a50a" }
-                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: "#57e389" }
+                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: Appearance.m3colors.m3error }
+                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: Appearance.m3colors.m3secondary }
+                                                    Rectangle { width: 5; height: 5; radius: 2.5; color: Appearance.m3colors.m3tertiary }
                                                 }
                                             }
                                         }
@@ -1243,7 +1243,7 @@ ApplicationWindow {
                                 spacing: 8
                                 Text {
                                     text: "//"
-                                    color: "#e2342a"
+                                    color: Appearance.m3colors.m3primary
                                     font.family: Appearance.font.family.title
                                     font.pixelSize: 42
                                     font.weight: Font.Black

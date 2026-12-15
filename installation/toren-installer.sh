@@ -1480,6 +1480,9 @@ if ! chroot "$TARGET_DIR" id -u "$USERNAME_INPUT" >/dev/null 2>&1; then
 else
 	chroot "$TARGET_DIR" usermod -aG wheel,_seatd,video,audio,input,storage,network,toren-hw,docker "$USERNAME_INPUT"
 fi
+if chroot "$TARGET_DIR" getent group bluetooth >/dev/null 2>&1; then
+	chroot "$TARGET_DIR" usermod -aG bluetooth "$USERNAME_INPUT" || true
+fi
 
 # Materialize toren configuration for newly created user
 chroot "$TARGET_DIR" su - "$USERNAME_INPUT" -c "toren materialize" 2>/dev/null || true

@@ -8,6 +8,8 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property var device
+    readonly property bool busy: BluetoothStatus.isBusy(root.device)
+    readonly property string errorText: BluetoothStatus.errorFor(root.device)
     property bool expanded: false
     pointingHandCursor: !expanded
 
@@ -51,12 +53,18 @@ DialogListItem {
                     textFormat: Text.PlainText
                 }
                 StyledText {
-                    visible: (root.device?.connected || root.device?.paired) ?? false
+                    visible: root.busy || root.errorText.length > 0 || ((root.device?.connected || root.device?.paired) ?? false)
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
+                    color: root.errorText.length > 0 ? Appearance.colors.colError : Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
+                        if (root.busy) {
+                            return root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting...");
+                        }
+                        if (root.errorText.length > 0) {
+                            return root.errorText;
+                        }
                         if (!root.device?.paired) return "";
                         let statusText = root.device?.connected ? Translation.tr("Connected") : Translation.tr("Paired");
                         if (!root.device?.batteryAvailable) return statusText;
@@ -85,6 +93,8 @@ DialogListItem {
             }
             ActionButton {
                 readonly property bool p: root.device?.paired ?? false
+                enabled: !root.busy
+                opacity: enabled ? 1 : 0.5
                 colBackground: p ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)
                 colBackgroundHover: p ? Appearance.colors.colErrorHover : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)
                 colRipple: p ? Appearance.colors.colErrorActive : Appearance.colors.colLayer3Hover
@@ -93,20 +103,24 @@ DialogListItem {
                 buttonText: p ? Translation.tr("Forget") : Translation.tr("Always connect")
                 onClicked: {
                     if (root.device?.paired) {
-                        root.device?.forget();
+                        BluetoothStatus.forgetDevice(root.device);
                     } else {
-                        root.device?.pair();
+                        BluetoothStatus.pairDevice(root.device);
                     }
                 }
             }
             ActionButton {
-                buttonText: root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                enabled: !root.busy
+                opacity: enabled ? 1 : 0.5
+                buttonText: root.busy
+                    ? (root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting..."))
+                    : (root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect"))
 
                 onClicked: {
                     if (root.device?.connected) {
-                        root.device.disconnect();
+                        BluetoothStatus.disconnectDevice(root.device);
                     } else {
-                        root.device.connect();
+                        BluetoothStatus.connectDevice(root.device);
                     }
                 }
             }

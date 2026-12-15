@@ -115,6 +115,12 @@ if [ ! -d "$XDG_RUNTIME_DIR" ]; then
 fi
 
 # Ensure D-Bus user session socket is discoverable at $XDG_RUNTIME_DIR/bus
+if [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/service/dbus" ]; then
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        [ -S "$XDG_RUNTIME_DIR/bus" ] && break
+        sleep 0.1
+    done
+fi
 if [ ! -S "$XDG_RUNTIME_DIR/bus" ]; then
     for s in /tmp/dbus-*; do
         if [ -S "$s" ] && [ -O "$s" ]; then

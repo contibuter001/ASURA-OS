@@ -17,10 +17,10 @@ Item {
     id: root
 
     Component.onCompleted: {
-        if (Bluetooth.defaultAdapter.enabled) Bluetooth.defaultAdapter.discovering = true;
+        if (Bluetooth.defaultAdapter?.enabled) Bluetooth.defaultAdapter.discovering = true;
     }
     Component.onDestruction: {
-        Bluetooth.defaultAdapter.discovering = false;
+        if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.discovering = false;
     }
 
     WPanelPageColumn {
@@ -50,15 +50,15 @@ Item {
                         WSwitch {
                             id: toggleSwitch
                             Layout.rightMargin: 12
-                            checked: Bluetooth.defaultAdapter?.enabled ?? false
-                            onCheckedChanged: {
-                                if (Bluetooth.defaultAdapter) {
-                                    Bluetooth.defaultAdapter.enabled = checked;
-                                    if (checked) {
+                            checked: BluetoothStatus.enabled
+                            onToggled: {
+                                if (checked) {
+                                    BluetoothStatus.enableAdapter();
+                                    if (Bluetooth.defaultAdapter?.enabled) {
                                         Bluetooth.defaultAdapter.discovering = true;
-                                    } else {
-                                        Bluetooth.defaultAdapter.discovering = false;
                                     }
+                                } else {
+                                    BluetoothStatus.disableAdapter();
                                 }
                             }
                         }

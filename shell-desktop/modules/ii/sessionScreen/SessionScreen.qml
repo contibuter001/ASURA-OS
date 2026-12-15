@@ -234,7 +234,7 @@ Scope {
                 anchors {
                     top: sessionCard.bottom
                     topMargin: 10
-                    horizontalCenter: contentColumn.horizontalCenter
+                    horizontalCenter: sessionCard.horizontalCenter
                 }
                 spacing: 10
 

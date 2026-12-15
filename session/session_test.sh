@@ -106,7 +106,7 @@ for mapping in \
     'org.freedesktop.impl.portal.Screenshot=hyprland;' \
     'org.freedesktop.impl.portal.FileChooser=gtk;' \
     'org.freedesktop.impl.portal.Access=gtk;' \
-    'org.freedesktop.impl.portal.Secret=lxqt;'; do
+    'org.freedesktop.impl.portal.Secret=gnome-keyring;'; do
     grep -qx "$mapping" "$REPO_ROOT/session/asura-portals.conf"
     check "portal mapping $mapping" $?
 done

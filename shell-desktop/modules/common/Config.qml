@@ -150,14 +150,14 @@ Singleton {
             }
 
             property JsonObject apps: JsonObject {
-                property string bluetooth: "kcmshell6 kcm_bluetooth"
-                property string changePassword: "kitty -1 --hold=yes fish -i -c 'passwd'"
-                property string network: "kcmshell6 kcm_networkmanagement"
-                property string manageUser: "kcmshell6 kcm_users"
-                property string networkEthernet: "kcmshell6 kcm_networkmanagement"
-                property string taskManager: "plasma-systemmonitor --page-name Processes"
-                property string terminal: "kitty -1" // This is only for shell actions
-                property string update: "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'"
+                property string bluetooth: "toren-shell hub open connections"
+                property string changePassword: "toren-app terminal -- passwd"
+                property string network: "toren-shell hub open connections"
+                property string manageUser: "toren-shell hub open profile"
+                property string networkEthernet: "toren-shell hub open connections"
+                property string taskManager: "toren-app terminal -- btop"
+                property string terminal: "toren-app terminal" // This is only for shell actions
+                property string update: "toren-app terminal -- sudo toren update"
                 property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pavucontrol-qt" "pavucontrol"`
             }
 

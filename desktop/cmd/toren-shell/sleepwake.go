@@ -518,44 +518,42 @@ func inspectLogin1Session(
 	return true, active, nil
 }
 
-func ownGraphicalLogin1Session(
-	ctx context.Context,
-	conn *dbus.Conn,
+func selectGraphicalLogin1Session(
+	uid uint32,
+	envSessionID string,
+	sessions []login1SessionInfo,
+	inspect func(dbus.ObjectPath) (bool, bool, error),
 ) (string, dbus.ObjectPath, bool, error) {
-	manager := conn.Object(login1Bus, login1Path)
-	var sessions []login1SessionInfo
-	if err := manager.CallWithContext(ctx, login1Interface+".ListSessions", 0).Store(&sessions); err != nil {
-		return "", "", false, err
-	}
-	if id := os.Getenv("XDG_SESSION_ID"); id != "" {
-		if !validSessionID(id) {
-			return "", "", false, fmt.Errorf("invalid XDG_SESSION_ID %q", id)
+	if envSessionID != "" {
+		if !validSessionID(envSessionID) {
+			return "", "", false, fmt.Errorf("invalid XDG_SESSION_ID %q", envSessionID)
 		}
 		for _, session := range sessions {
-			if session.ID != id {
+			if session.ID != envSessionID {
 				continue
 			}
-			if session.UID != uint32(os.Getuid()) {
-				return "", "", false, fmt.Errorf("XDG_SESSION_ID %s belongs to uid %d", id, session.UID)
+			if session.UID != uid {
+				return "", "", false, fmt.Errorf("XDG_SESSION_ID %s belongs to uid %d", envSessionID, session.UID)
 			}
-			graphical, active, inspectErr := inspectLogin1Session(ctx, conn, session.Path)
+			graphical, active, inspectErr := inspect(session.Path)
 			if inspectErr != nil {
-				return "", "", false, fmt.Errorf("inspect XDG_SESSION_ID %s: %w", id, inspectErr)
+				return "", "", false, fmt.Errorf("inspect XDG_SESSION_ID %s: %w", envSessionID, inspectErr)
 			}
-			if !graphical {
-				return "", "", false, fmt.Errorf("XDG_SESSION_ID %s is not a graphical user session", id)
+			if graphical {
+				return envSessionID, session.Path, active, nil
 			}
-			return id, session.Path, active, nil
+			// A turnstiled/user-service background session (e.g. c2) inherits its
+			// own XDG_SESSION_ID; fall back to the user's live graphical session.
+			break
 		}
-		return "", "", false, fmt.Errorf("XDG_SESSION_ID %s is not a live login1 session", id)
 	}
 	var inactive *login1SessionInfo
 	for i := range sessions {
 		session := &sessions[i]
-		if session.UID != uint32(os.Getuid()) || !validSessionID(session.ID) {
+		if session.UID != uid || !validSessionID(session.ID) {
 			continue
 		}
-		graphical, active, inspectErr := inspectLogin1Session(ctx, conn, session.Path)
+		graphical, active, inspectErr := inspect(session.Path)
 		if inspectErr != nil || !graphical {
 			continue
 		}
@@ -569,7 +567,26 @@ func ownGraphicalLogin1Session(
 	if inactive != nil {
 		return inactive.ID, inactive.Path, false, nil
 	}
-	return "", "", false, fmt.Errorf("no login1 graphical session for uid %d", os.Getuid())
+	return "", "", false, fmt.Errorf("no login1 graphical session for uid %d", uid)
+}
+
+func ownGraphicalLogin1Session(
+	ctx context.Context,
+	conn *dbus.Conn,
+) (string, dbus.ObjectPath, bool, error) {
+	manager := conn.Object(login1Bus, login1Path)
+	var sessions []login1SessionInfo
+	if err := manager.CallWithContext(ctx, login1Interface+".ListSessions", 0).Store(&sessions); err != nil {
+		return "", "", false, err
+	}
+	return selectGraphicalLogin1Session(
+		uint32(os.Getuid()),
+		os.Getenv("XDG_SESSION_ID"),
+		sessions,
+		func(path dbus.ObjectPath) (bool, bool, error) {
+			return inspectLogin1Session(ctx, conn, path)
+		},
+	)
 }
 
 func sessionActiveChange(sig *dbus.Signal, path dbus.ObjectPath) (bool, bool) {
@@ -733,12 +750,10 @@ func (d *daemon) connectSleepGuard() (_ *connectedSleepGuard, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("identify this graphical session: %w", err)
 	}
-	if current := os.Getenv("XDG_SESSION_ID"); current == "" {
+	if current := os.Getenv("XDG_SESSION_ID"); current != sessionID {
 		if err := os.Setenv("XDG_SESSION_ID", sessionID); err != nil {
 			return nil, fmt.Errorf("bind discovered graphical session %s: %w", sessionID, err)
 		}
-	} else if current != sessionID {
-		return nil, fmt.Errorf("selected graphical session %s does not match XDG_SESSION_ID %s", sessionID, current)
 	}
 	if err := conn.AddMatchSignal(
 		dbus.WithMatchSender(login1Bus),

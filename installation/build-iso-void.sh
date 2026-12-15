@@ -1189,6 +1189,9 @@ chroot "$ROOTFS" getent group docker >/dev/null 2>&1 || chroot "$ROOTFS" groupad
 for user in anon toren; do
 	if chroot "$ROOTFS" id "$user" >/dev/null 2>&1; then
 		chroot "$ROOTFS" usermod -aG _seatd,video,audio,input,wheel,storage,network,toren-hw,docker "$user" || true
+		if chroot "$ROOTFS" getent group bluetooth >/dev/null 2>&1; then
+			chroot "$ROOTFS" usermod -aG bluetooth "$user" || true
+		fi
 	fi
 done
 
@@ -1197,6 +1200,9 @@ if ! chroot "$ROOTFS" id toren >/dev/null 2>&1; then
 	chroot "$ROOTFS" useradd -m -s /bin/zsh -U -G _seatd,video,audio,input,wheel,storage,network,toren-hw,docker toren || true
 else
 	chroot "$ROOTFS" usermod -aG toren-hw,docker -s /bin/zsh toren || true
+fi
+if chroot "$ROOTFS" getent group bluetooth >/dev/null 2>&1; then
+	chroot "$ROOTFS" usermod -aG bluetooth toren || true
 fi
 echo "toren:toren" | chroot "$ROOTFS" chpasswd 2>/dev/null || true
 

@@ -152,10 +152,15 @@ Singleton {
 
     Process {
         id: mathProc
-        property list<string> baseCommand: ["qalc", "-t"]
+        property list<string> baseCommand: ["toren-cmd-calc"]
         function calculateExpression(expression) {
             mathProc.running = false;
-            mathProc.command = baseCommand.concat(expression);
+            const trimmed = (expression || "").trim();
+            if (trimmed.length === 0) {
+                root.mathResult = "";
+                return;
+            }
+            mathProc.command = baseCommand.concat(trimmed);
             mathProc.running = true;
         }
         stdout: SplitParser {

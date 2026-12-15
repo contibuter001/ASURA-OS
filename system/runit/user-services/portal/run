@@ -27,6 +27,29 @@ export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-ASURA}"
 # and the dispatcher starts on no bus.
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR="$RUNTIME_DIR"
+export XDG_SESSION_TYPE=wayland
+export GDK_BACKEND=wayland
+
+# Wait up to 5s for WAYLAND_DISPLAY so dbus-activated portal backends
+# (such as xdg-desktop-portal-gtk) receive a valid display and do not crash
+# during early startup before toren-activate runs.
+for _ in $(seq 1 50); do
+	if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
+		break
+	fi
+	for sock in "$RUNTIME_DIR"/wayland-[0-9]*; do
+		if [ -S "$sock" ]; then
+			export WAYLAND_DISPLAY="$(basename "$sock")"
+			break 2
+		fi
+	done
+	sleep 0.1
+done
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v dbus-update-activation-environment >/dev/null 2>&1; then
+	dbus-update-activation-environment \
+		XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GDK_BACKEND WAYLAND_DISPLAY XDG_RUNTIME_DIR 2>/dev/null || true
+fi
 
 # The dispatcher builds its interface map from the backends that own their bus
 # names when it starts, and a backend that appears later is never added: the

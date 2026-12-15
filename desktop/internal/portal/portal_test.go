@@ -14,7 +14,7 @@ org.freedesktop.impl.portal.Screenshot=hyprland;
 org.freedesktop.impl.portal.FileChooser=gtk;
 org.freedesktop.impl.portal.OpenURI=gtk;
 org.freedesktop.impl.portal.Print=gtk;
-org.freedesktop.impl.portal.Secret=lxqt;
+org.freedesktop.impl.portal.Secret=gnome-keyring;
 org.freedesktop.impl.portal.Access=gtk;
 `
 
@@ -63,7 +63,7 @@ func (m *machine) writeShippedBackends() {
 			"org.freedesktop.impl.portal.FileChooser;"+
 			"org.freedesktop.impl.portal.OpenURI;"+
 			"org.freedesktop.impl.portal.Print;")
-	m.writeBackend("lxqt", "org.freedesktop.portal.impl.portal.LXQt",
+	m.writeBackend("gnome-keyring", "org.freedesktop.secrets",
 		"org.freedesktop.impl.portal.Secret;")
 }
 
@@ -264,7 +264,7 @@ func TestInterfaceNamedToABackendThatCannotServeIt(t *testing.T) {
 	// The configuration as it was: Secret named gtk. Every other interface
 	// names the backend that serves it, so this is a file that reads correctly.
 	m.writeUser(strings.Replace(goodConfig,
-		"org.freedesktop.impl.portal.Secret=lxqt;",
+		"org.freedesktop.impl.portal.Secret=gnome-keyring;",
 		"org.freedesktop.impl.portal.Secret=gtk;", 1))
 
 	// gtk is installed, its descriptor is readable, and it does not implement

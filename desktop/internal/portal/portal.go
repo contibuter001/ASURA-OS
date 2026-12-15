@@ -251,7 +251,7 @@ var required = []struct {
 	{"org.freedesktop.impl.portal.FileChooser", "gtk"},
 	{"org.freedesktop.impl.portal.OpenURI", "gtk"},
 	{"org.freedesktop.impl.portal.Print", "gtk"},
-	{"org.freedesktop.impl.portal.Secret", "lxqt"},
+	{"org.freedesktop.impl.portal.Secret", "gnome-keyring"},
 
 	// Access is named explicitly because [default] is hyprland, which does not
 	// implement it. Access is what the dispatcher's own Camera portal asks for

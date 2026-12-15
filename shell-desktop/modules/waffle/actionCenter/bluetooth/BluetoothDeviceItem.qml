@@ -14,6 +14,8 @@ import qs.modules.waffle.actionCenter
 ExpandableChoiceButton {
     id: root
     required property BluetoothDevice device
+    readonly property bool busy: BluetoothStatus.isBusy(root.device)
+    readonly property string errorText: BluetoothStatus.errorFor(root.device)
 
     contentItem: RowLayout {
         id: contentItem
@@ -48,12 +50,18 @@ ExpandableChoiceButton {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 font.pixelSize: Looks.font.pixelSize.large
-                color: Looks.colors.subfg
-                visible: root.device?.connected || root.expanded
+                color: root.errorText.length > 0 ? Looks.colors.danger : Looks.colors.subfg
+                visible: root.busy || root.errorText.length > 0 || root.device?.connected || root.expanded
                 Behavior on opacity {
                     animation: Looks.transition.opacity.createObject(this)
                 }
                 text: {
+                    if (root.busy) {
+                        return root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting...");
+                    }
+                    if (root.errorText.length > 0) {
+                        return root.errorText;
+                    }
                     if (!root.device?.paired)
                         return Translation.tr("Not connected");
                     let statusText = root.device?.connected ? Translation.tr("Connected") : Translation.tr("Paired");
@@ -68,19 +76,22 @@ ExpandableChoiceButton {
                 Layout.alignment: Qt.AlignRight
                 horizontalAlignment: Text.AlignHCenter
                 visible: root.expanded
+                enabled: !root.busy
                 checked: !(root.device?.connected ?? false)
                 colBackground: Looks.colors.bg2
                 colBackgroundHover: Looks.colors.bg2Hover
                 colBackgroundActive: Looks.colors.bg2Active
                 implicitHeight: 30
                 implicitWidth: 148
-                text: root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                text: root.busy
+                    ? (root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting..."))
+                    : (root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect"))
 
                 onClicked: {
                     if (root.device?.connected) {
-                        root.device.disconnect();
+                        BluetoothStatus.disconnectDevice(root.device);
                     } else {
-                        root.device.connect();
+                        BluetoothStatus.connectDevice(root.device);
                     }
                 }
             }
