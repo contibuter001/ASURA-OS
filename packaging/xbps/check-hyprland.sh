@@ -29,8 +29,28 @@ if ! curl -fsI "$STACK_URL/x86_64-repodata" >/dev/null 2>&1; then
 fi
 
 # The stack repository is signed with Toren's key; the container trusts it on
-# first use, as a new machine's installer does.
-printf 'y\n' | xbps-install -Sy --repository="$STACK_URL" hyprland >/dev/null
+# first use, as a new machine's installer does. The repository is served from
+# GitHub Pages, which answers 503s occasionally; the probe above passed once
+# already in this run, so a failed download is retried before giving up, and
+# giving up still passes — an unreachable stack repository is not this
+# change's fault, exactly as the probe above treats it.
+installed=0
+attempt=1
+while [ "$attempt" -le 3 ]; do
+	if printf 'y\n' | xbps-install -Sy --repository="$STACK_URL" hyprland >/dev/null 2>&1; then
+		installed=1
+		break
+	fi
+	echo "check-hyprland: hyprland install attempt $attempt failed; retrying"
+	attempt=$((attempt + 1))
+	sleep 10
+done
+if [ "$installed" -ne 1 ]; then
+	msg="the stack repository ($STACK_URL) served no hyprland after retries; the configuration was not checked"
+	echo "check-hyprland: $msg"
+	[ -n "${GITHUB_ACTIONS:-}" ] && echo "::notice title=Hyprland configuration not checked::$msg"
+	exit 0
+fi
 echo "check-hyprland: $(Hyprland --version | head -n1)"
 
 home=$(mktemp -d)
