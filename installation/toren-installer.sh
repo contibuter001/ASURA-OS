@@ -1152,13 +1152,20 @@ fi
 
 mkdir -p "$TARGET_DIR"
 
-if [ "$FS_CHOICE" != "2" ] && command -v mkfs.btrfs >/dev/null 2>&1; then
+ROOTFS_BTRFS_IMAGE="/usr/share/toren/rootfs.btrfs.zst"
+ROOTFS_BTRFS_FAST=0
+
+mount_btrfs_subvolumes() {
+	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@" "$PART_ROOT_FS" "$TARGET_DIR"
+	mkdir -p "$TARGET_DIR/home" "$TARGET_DIR/.snapshots"
+	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@home" "$PART_ROOT_FS" "$TARGET_DIR/home"
+	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@snapshots" "$PART_ROOT_FS" "$TARGET_DIR/.snapshots"
+}
+
+format_btrfs_target() {
 	printf "  Formatting root with Btrfs and creating subvolumes (@, @home, @snapshots)...\n"
 	mkfs.btrfs -f -L "TOREN_ROOT" "$PART_ROOT_FS"
-	FS_TYPE="btrfs"
-	BTRFS_BASE_OPTS="defaults,noatime,compress=zstd:1"
-	
-	# Temporary mount to create subvolumes
+
 	TMP_BTRFS="/mnt/toren-subvols.$$"
 	mkdir -p "$TMP_BTRFS"
 	mount -t btrfs "$PART_ROOT_FS" "$TMP_BTRFS"
@@ -1168,31 +1175,100 @@ if [ "$FS_CHOICE" != "2" ] && command -v mkfs.btrfs >/dev/null 2>&1; then
 	umount "$TMP_BTRFS"
 	rmdir "$TMP_BTRFS"
 
-	# Mount subvolumes into target tree
-	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@" "$PART_ROOT_FS" "$TARGET_DIR"
-	mkdir -p "$TARGET_DIR/home" "$TARGET_DIR/.snapshots"
-	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@home" "$PART_ROOT_FS" "$TARGET_DIR/home"
-	mount -t btrfs -o "$BTRFS_BASE_OPTS,subvol=@snapshots" "$PART_ROOT_FS" "$TARGET_DIR/.snapshots"
+	mount_btrfs_subvolumes
+}
+
+mount_boot_and_efi() {
+	if [ "$ENCRYPT_DISK" -eq 1 ]; then
+		mkdir -p "$TARGET_DIR/boot"
+		mount "$PART_BOOT" "$TARGET_DIR/boot"
+	fi
+	if [ "$IS_UEFI" -eq 1 ]; then
+		mkdir -p "$TARGET_DIR/boot/efi"
+		mount "$PART_EFI" "$TARGET_DIR/boot/efi"
+	fi
+}
+
+if [ "$FS_CHOICE" != "2" ] && [ -f "$ROOTFS_BTRFS_IMAGE" ] && \
+   command -v zstd >/dev/null 2>&1 && command -v btrfstune >/dev/null 2>&1 && command -v btrfs >/dev/null 2>&1; then
+	FS_TYPE="btrfs"
+	BTRFS_BASE_OPTS="defaults,noatime,compress=zstd:1"
+	img_bytes=$(zstd -lv "$ROOTFS_BTRFS_IMAGE" 2>/dev/null | sed -n 's/.*Decompressed Size:.*(\([0-9][0-9]*\) B).*/\1/p' | head -n1 || true)
+	part_bytes=$(blockdev --getsize64 "$PART_ROOT_FS" 2>/dev/null || true)
+	if [ -n "$img_bytes" ] && [ -n "$part_bytes" ] && [ "$part_bytes" -lt "$img_bytes" ]; then
+		printf "  Target partition smaller than prebuilt Btrfs image; using fresh Btrfs format.\n"
+		format_btrfs_target
+		mount_boot_and_efi
+	else
+		printf "  Using prebuilt Btrfs image fast path.\n"
+		ROOTFS_BTRFS_FAST=1
+	fi
+elif [ "$FS_CHOICE" != "2" ] && command -v mkfs.btrfs >/dev/null 2>&1; then
+	FS_TYPE="btrfs"
+	BTRFS_BASE_OPTS="defaults,noatime,compress=zstd:1"
+	format_btrfs_target
+	mount_boot_and_efi
 else
 	printf "  Formatting root with ext4...\n"
 	mkfs.ext4 -F -L "TOREN_ROOT" "$PART_ROOT_FS"
 	FS_TYPE="ext4"
 	mount -t ext4 -o defaults,noatime "$PART_ROOT_FS" "$TARGET_DIR"
+	mount_boot_and_efi
 fi
-
-if [ "$ENCRYPT_DISK" -eq 1 ]; then
-	mkdir -p "$TARGET_DIR/boot"
-	mount "$PART_BOOT" "$TARGET_DIR/boot"
-fi
-
-if [ "$IS_UEFI" -eq 1 ]; then
-	mkdir -p "$TARGET_DIR/boot/efi"
-	mount "$PART_EFI" "$TARGET_DIR/boot/efi"
-fi
-printf "${GREEN}✓ Filesystems ready and mounted.${RESET}\n"
+printf "${GREEN}✓ Filesystems ready.${RESET}\n"
 
 step_done
 printf "${WHITE}${BOLD}[3/5] Deploying Toren Linux system image (rootfs)...${RESET}\n"
+deploy_rootfs_btrfs_image() {
+	[ "$ROOTFS_BTRFS_FAST" -eq 1 ] || return 1
+	printf "  Streaming prebuilt compressed Btrfs image to %s...\n" "$PART_ROOT_FS"
+	wipefs -a "$PART_ROOT_FS" >/dev/null 2>&1 || true
+	zstd_rc_file="/tmp/toren-zstd.$$.rc"
+	rm -f "$zstd_rc_file"
+	(zstd -dc "$ROOTFS_BTRFS_IMAGE"; printf '%s' "$?" >"$zstd_rc_file") | \
+		dd of="$PART_ROOT_FS" bs=4M iflag=fullblock conv=sparse status=none || {
+			rm -f "$zstd_rc_file"
+			return 1
+		}
+	zstd_rc=$(cat "$zstd_rc_file" 2>/dev/null || echo 1)
+	rm -f "$zstd_rc_file"
+	[ "$zstd_rc" = "0" ] || return 1
+
+	(btrfstune -f -u "$PART_ROOT_FS" >/dev/null 2>&1 || printf 'y\n' | btrfstune -u "$PART_ROOT_FS" >/dev/null 2>&1) || return 1
+
+	TMP_BTRFS="/mnt/toren-image.$$"
+	mkdir -p "$TMP_BTRFS"
+	mount -t btrfs "$PART_ROOT_FS" "$TMP_BTRFS" || { rmdir "$TMP_BTRFS" 2>/dev/null || true; return 1; }
+	if [ ! -d "$TMP_BTRFS/@" ] || [ ! -d "$TMP_BTRFS/@home" ] || [ ! -d "$TMP_BTRFS/@snapshots" ]; then
+		umount "$TMP_BTRFS" 2>/dev/null || true
+		rmdir "$TMP_BTRFS" 2>/dev/null || true
+		return 1
+	fi
+	btrfs filesystem resize max "$TMP_BTRFS" >/dev/null 2>&1 || {
+		umount "$TMP_BTRFS" 2>/dev/null || true
+		rmdir "$TMP_BTRFS" 2>/dev/null || true
+		return 1
+	}
+	umount "$TMP_BTRFS"
+	rmdir "$TMP_BTRFS" 2>/dev/null || true
+
+	mount_btrfs_subvolumes
+	mkdir -p "$TARGET_DIR/dev" "$TARGET_DIR/proc" "$TARGET_DIR/sys" \
+		"$TARGET_DIR/tmp" "$TARGET_DIR/run" "$TARGET_DIR/mnt" "$TARGET_DIR/media"
+	chmod 1777 "$TARGET_DIR/tmp"
+
+	if [ "$ENCRYPT_DISK" -eq 1 ] && [ -d "$TARGET_DIR/boot" ]; then
+		BOOT_TMP="/mnt/toren-boot.$$"
+		mkdir -p "$BOOT_TMP"
+		mount "$PART_BOOT" "$BOOT_TMP" || { rmdir "$BOOT_TMP" 2>/dev/null || true; return 1; }
+		cp -a "$TARGET_DIR/boot/." "$BOOT_TMP/" || { umount "$BOOT_TMP" 2>/dev/null || true; rmdir "$BOOT_TMP" 2>/dev/null || true; return 1; }
+		umount "$BOOT_TMP"
+		rmdir "$BOOT_TMP" 2>/dev/null || true
+		rm -rf "$TARGET_DIR/boot"/*
+	fi
+	mount_boot_and_efi
+}
+
 deploy_rootfs_fast() {
 	mkdir -p \
 		"$TARGET_DIR/dev" "$TARGET_DIR/proc" "$TARGET_DIR/sys" \
@@ -1232,21 +1308,33 @@ deploy_rootfs_fast() {
 	return 1
 }
 
-if ! deploy_rootfs_fast; then
-	printf "  Sequential copy fallback to rsync...\n"
-	rsync -aW \
-		--exclude='/dev/*' \
-		--exclude='/proc/*' \
-		--exclude='/sys/*' \
-		--exclude='/tmp/*' \
-		--exclude='/run/*' \
-		--exclude='/mnt/*' \
-		--exclude='/media/*' \
-		--exclude='/lost+found' \
-		--exclude='/var/cache/*' \
-		--exclude='/usr/share/toren/rootfs.btrfs.zst' \
-		--exclude='/usr/share/toren/SHA256SUM' \
-		/ "$TARGET_DIR/"
+if ! deploy_rootfs_btrfs_image; then
+	if [ "$ROOTFS_BTRFS_FAST" -eq 1 ]; then
+		printf "  Prebuilt Btrfs image fast path unavailable; formatting and using stream fallback.\n"
+		umount "$TARGET_DIR/boot/efi" 2>/dev/null || true
+		umount "$TARGET_DIR/boot" 2>/dev/null || true
+		umount "$TARGET_DIR/.snapshots" 2>/dev/null || true
+		umount "$TARGET_DIR/home" 2>/dev/null || true
+		umount "$TARGET_DIR" 2>/dev/null || true
+		format_btrfs_target
+		mount_boot_and_efi
+	fi
+	if ! deploy_rootfs_fast; then
+		printf "  Sequential copy fallback to rsync...\n"
+		rsync -aW \
+			--exclude='/dev/*' \
+			--exclude='/proc/*' \
+			--exclude='/sys/*' \
+			--exclude='/tmp/*' \
+			--exclude='/run/*' \
+			--exclude='/mnt/*' \
+			--exclude='/media/*' \
+			--exclude='/lost+found' \
+			--exclude='/var/cache/*' \
+			--exclude='/usr/share/toren/rootfs.btrfs.zst' \
+			--exclude='/usr/share/toren/SHA256SUM' \
+			/ "$TARGET_DIR/"
+	fi
 fi
 rm -f "$TARGET_DIR/usr/share/toren/rootfs.btrfs.zst" "$TARGET_DIR/usr/share/toren/SHA256SUM"
 printf "${GREEN}✓ System image copied.${RESET}\n"

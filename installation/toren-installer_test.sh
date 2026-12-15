@@ -186,5 +186,17 @@ grep -Fq -- "--exclude='./usr/share/toren/rootfs.btrfs.zst'" "$INSTALLER" || {
 	echo "toren-installer_test: missing exclusion of prebuilt Btrfs image during rootfs deploy" >&2
 	exit 1
 }
+grep -Fq 'deploy_rootfs_btrfs_image' "$INSTALLER" || {
+	echo "toren-installer_test: missing prebuilt Btrfs image fast path" >&2
+	exit 1
+}
+grep -Fq 'btrfs filesystem resize max' "$INSTALLER" || {
+	echo "toren-installer_test: missing btrfs filesystem resize max in prebuilt fast path" >&2
+	exit 1
+}
+grep -Fq 'btrfstune' "$INSTALLER" || {
+	echo "toren-installer_test: missing UUID randomization in prebuilt fast path" >&2
+	exit 1
+}
 
 echo "toren-installer_test: ok"
