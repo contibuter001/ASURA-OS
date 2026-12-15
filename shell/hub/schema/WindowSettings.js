@@ -497,24 +497,6 @@ var rows = [{
         "src": "desktop.json",
         "when": {"desktop.appearance.borderFollowsPalette": [false]}
     },{
-        "tab": "Borders",
-        "group": "ANIMATED",
-        "key": "desktop.appearance.animatedBorder",
-        "label": "Rotating gradient border",
-        "desc": "Sweeps accent colours around the frame; needs a border",
-        "ctl": "sw",
-        "src": "desktop.json"
-    },{
-        "tab": "Borders",
-        "group": "ANIMATED",
-        "key": "desktop.appearance.borderAngleSpeed",
-        "label": "Rotation speed",
-        "desc": "How fast the gradient circles the window",
-        "ctl": "step",
-        "src": "desktop.json",
-        "lo": 1.0,
-        "hi": 10.0
-    },{
         "tab": "Motion",
         "group": "MOTION",
         "key": "desktop.appearance.animations",

@@ -804,6 +804,12 @@ func defaultFastfetchModel() ffModel {
 		raw, _ := json.Marshal(map[string]string{"type": t, "key": k})
 		return ffRow{Kind: "module", Enabled: true, Module: t, Key: k, Label: k, Raw: raw}
 	}
+	osAgeRaw, _ := json.Marshal(map[string]any{
+		"type":    "disk",
+		"key":     "OS AGE",
+		"folders": "/",
+		"format":  "{?years}{years}y {?}{?days-of-year}{days-of-year}d {?}{?hours}{hours}h {?}{minutes}m",
+	})
 	colorsRaw, _ := json.Marshal(map[string]any{"type": "colors", "symbol": "circle"})
 
 	home := os.Getenv("HOME")
@@ -857,6 +863,7 @@ func defaultFastfetchModel() ffModel {
 			mk("os", "OS"),
 			mk("kernel", "KERNEL"),
 			mk("uptime", "UPTIME"),
+			{Kind: "module", Enabled: true, Module: "disk", Key: "OS AGE", Label: "OS AGE", Raw: osAgeRaw},
 			mk("packages", "PACKAGES"),
 			mk("shell", "SHELL"),
 			mk("wm", "WM"),

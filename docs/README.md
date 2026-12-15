@@ -25,7 +25,6 @@ relative to this directory.
 - [`session.md`](session.md): The Wayland session chain, Hyprland startup, environment hand-off, user-level runit supervision, and shutdown flows.
 - [`system-services.md`](system-services.md): System-level runit services, seat management (`seatd`), elogind, audio (`pipewire`/`wireplumber`), and daemon architecture.
 - [`shell-daemon.md`](shell-daemon.md): `toren-shell daemon` (runit user service `torend`): tray, NetworkManager, power profiles, clipboard, night light, PolicyKit, and the keyring prompter.
-- [`vm.md`](vm.md): The `toren-vm` window and its quickemu engine (`desktop/cmd/toren-vm`): local machines, cloud images, ISOs, and SSH remotes.
 
 ---
 

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestDispatchSecurityAndBasics(t *testing.T) {
 	if res := dispatch(Request{Action: "ping"}); res.Status != "ok" || res.Message != "pong" {
@@ -18,5 +22,21 @@ func TestDispatchSecurityAndBasics(t *testing.T) {
 
 	if res := dispatch(Request{Action: "unknown_action"}); res.Status != "error" {
 		t.Fatalf("unknown_action = %+v, want error", res)
+	}
+}
+
+func TestSelectPlatformProfile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "platform_profile_choices")
+	if err := os.WriteFile(p, []byte("quiet balanced performance\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := selectPlatformProfile(p, []string{"quiet", "low-power"}); got != "quiet" {
+		t.Fatalf("got %q, want quiet", got)
+	}
+	if err := os.WriteFile(p, []byte("low-power balanced performance\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := selectPlatformProfile(p, []string{"quiet", "low-power"}); got != "low-power" {
+		t.Fatalf("got %q, want low-power", got)
 	}
 }

@@ -125,7 +125,7 @@ def providers():
         for entry in os.listdir(cmd_dir):
             if os.path.isdir(os.path.join(cmd_dir, entry)):
                 bins.add(entry)
-    bins.update(["toren-vmd", "toren-vm-mon", "toren-vm-ssh", "os-ctl", "toren-installer", "void-installer", "toren-user-services",
+    bins.update(["os-ctl", "toren-installer", "void-installer", "toren-user-services",
                  # built by the ISO and toren update from its own repository
                  "toren-prowl"])
 
@@ -136,7 +136,7 @@ def providers():
                 bins.add(s)
 
     # the session launchers apply-repo.sh and the ISO install to /usr/bin
-    for s in ("toren-hub", "toren-idle", "toren-installer-ui", "toren-pin", "toren-reload-cover", "toren-shot", "toren-vm",
+    for s in ("toren-hub", "toren-idle", "toren-installer-ui", "toren-pin", "toren-reload-cover", "toren-shot",
               "toren-wallpaper-ui", "toren-welcome", "toren-greeter"):
         if os.path.isfile(os.path.join(ROOT, "session", s)):
             bins.add(s)

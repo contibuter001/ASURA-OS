@@ -52,7 +52,6 @@ RippleButton {
         if (name.includes("removable drives")) return Translation.tr("Media & Storage Device Manager");
         if (name.includes("volume") || name.includes("pavucontrol")) return Translation.tr("Audio & Mixer Settings");
         if (name.includes("mpv")) return Translation.tr("High Performance Media Player");
-        if (name.includes("toren vm")) return Translation.tr("Virtual Machine Manager");
         if (name.includes("toren store")) return Translation.tr("App & Package Store");
         if (name.includes("toren settings")) return Translation.tr("System Settings & Rice Hub");
         if (name.includes("install toren")) return Translation.tr("Live OS Installer");
@@ -211,7 +210,7 @@ RippleButton {
                     // Check local shell assets if they exist in assets/icons
                     const localIcons = {
                         "toren-hub": true, "toren-logo": true, "toren-logo-dark": true,
-                        "toren-settings": true, "toren-vm": true, "toren-installer": true,
+                        "toren-settings": true, "toren-installer": true,
                         "toren-store": true, "cachyos-symbolic": true,
                         "cloudflare-dns-symbolic": true, "crosshair-symbolic": true,
                         "debian-symbolic": true, "deepseek-symbolic": true, "desktop-symbolic": true,
@@ -243,7 +242,7 @@ RippleButton {
                     }
 
                     const fallbacks = {
-                        "computer": ["toren-vm", "virtualbox", "system-run", "utilities-terminal", "application-x-executable"],
+                        "computer": ["virtualbox", "system-run", "utilities-terminal", "application-x-executable"],
                         "preferences-system": ["toren-settings", "toren-hub", "org.gnome.Settings", "system-run", "application-x-executable"],
                         "preferences-system-network": ["network-wired", "network-workgroup", "network-wireless", "preferences-system", "application-x-executable"],
                         "nm-connection-editor": ["preferences-system-network", "network-wired"],

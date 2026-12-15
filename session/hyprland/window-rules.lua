@@ -42,24 +42,12 @@ hl.window_rule({
     size = "78% 79%",
     center = true,
 })
-hl.window_rule({
-    match = { title = "^Toren Settings$" },
-    float = true,
-    size = "100% calc(100% - 33px)",
-    move = "0 33",
-})
+-- Toren Settings follows the active workspace layout rule (tile/scroll/master/monocle/float).
 hl.window_rule({
     match = { title = "^(Toren Store)$" },
     float = true,
     size = "61% 70%",
     center = true,
-})
-hl.window_rule({
-    match = { title = "^(toren-vm)$" },
-    float = true,
-    size = "61% 70%",
-    center = true,
-    no_anim = true,
 })
 hl.window_rule({
     match = { class = "toren-store" },

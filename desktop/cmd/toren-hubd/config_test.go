@@ -10,9 +10,9 @@ func TestConfigRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
 
-	// no file -> default.
-	if c := loadConfig(); c.UI.Section != "displays" {
-		t.Fatalf("default section = %q, want displays", c.UI.Section)
+	// no file -> default leaves section empty so Hub opens its homeSection.
+	if c := loadConfig(); c.UI.Section != "" {
+		t.Fatalf("default section = %q, want empty", c.UI.Section)
 	}
 
 	if err := configSet("section", "appearance"); err != nil {

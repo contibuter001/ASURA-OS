@@ -16,6 +16,7 @@ func restoreDaemon(t *testing.T) (*daemon, string) {
 	if err := os.MkdirAll(cache, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	d := &daemon{surface: newWallSurface()}
@@ -202,6 +203,7 @@ func TestApplyDefaultWallpaperPaintsAndPersists(t *testing.T) {
 	if err := os.MkdirAll(cache, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	wallDir := filepath.Join(root, "Wallpapers")

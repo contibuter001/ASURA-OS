@@ -312,7 +312,7 @@ if [ -d "$REPO_ROOT/public/wallpapers" ]; then
 fi
 
 mkdir -p "$INCLUDE_DIR/usr/share/toren/session"
-for s in toren-hub toren-idle toren-installer-ui toren-pin toren-reload-cover toren-shot toren-vm toren-wallpaper-ui toren-welcome toren-greeter; do
+for s in toren-hub toren-idle toren-installer-ui toren-pin toren-reload-cover toren-shot toren-wallpaper-ui toren-welcome toren-greeter; do
 	if [ -f "$REPO_ROOT/session/$s" ]; then
 		install -m 0755 "$REPO_ROOT/session/$s" "$INCLUDE_DIR/usr/bin/$s"
 		install -m 0755 "$REPO_ROOT/session/$s" "$INCLUDE_DIR/usr/share/toren/session/$s"
@@ -394,7 +394,7 @@ if [ -f "$REPO_ROOT/shell/assets/toren-installer.svg" ]; then
 fi
 
 # Core desktop application icons
-for icon_name in asura-settings asura-vm preferences-system preferences-system-network computer utilities-terminal utilities-system-monitor opencode; do
+for icon_name in asura-settings preferences-system preferences-system-network computer utilities-terminal utilities-system-monitor opencode; do
 	if [ -f "$REPO_ROOT/shell-desktop/assets/icons/${icon_name}.svg" ]; then
 		cp "$REPO_ROOT/shell-desktop/assets/icons/${icon_name}.svg" "$INCLUDE_DIR/usr/share/icons/hicolor/scalable/apps/"
 		cp "$REPO_ROOT/shell-desktop/assets/icons/${icon_name}.svg" "$INCLUDE_DIR/usr/share/pixmaps/"
@@ -653,10 +653,6 @@ echo "build-iso-void: building Toren Go binaries..."
 		CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-store" ./cmd/toren-store
 	fi
 
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-vm-mon" ./cmd/toren-vm/mon
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-vm-ssh" ./cmd/toren-vm/remote
-	cp -f "$REPO_ROOT/desktop/cmd/toren-vm/toren-vmd" "$INCLUDE_DIR/usr/bin/toren-vmd"
-
 	# Build Prowl from its standalone org repository (https://github.com/Toren-Linux/Toren-prowl).
 	# The same helper builds the binary apply-repo.sh puts on an installed
 	# machine; packaging/xbps/toren-prowl/template builds it as a package.
@@ -863,6 +859,12 @@ cat >"$INCLUDE_DIR/etc/skel/.config/fastfetch/config.jsonc" <<'EOF'
     {
       "key": "UPTIME",
       "type": "uptime"
+    },
+    {
+      "key": "OS AGE",
+      "type": "disk",
+      "folders": "/",
+      "format": "{?years}{years}y {?}{?days-of-year}{days-of-year}d {?}{?hours}{hours}h {?}{minutes}m"
     },
     {
       "key": "PACKAGES",

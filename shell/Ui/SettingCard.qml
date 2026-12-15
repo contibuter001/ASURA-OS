@@ -11,6 +11,7 @@ Item {
     id: card
 
     property string title: ""
+    property bool preserveTitleCase: false
     property string kana: ""          // optional section seal, Latin + JP side by side
     property bool collapsible: true
     property bool expanded: true
@@ -22,7 +23,7 @@ Item {
 
     readonly property int headerH: Tokens.cards ? Tokens.px(36) : 46
     // the card look writes a group's name in sentence case ("Dock", not "DOCK")
-    readonly property string shownTitle: Tokens.cards && title.length
+    readonly property string shownTitle: (Tokens.cards && !preserveTitleCase && title.length)
         ? title.charAt(0).toUpperCase() + title.slice(1).toLowerCase() : title
     implicitHeight: headerH + bodyWrap.height
     height: implicitHeight

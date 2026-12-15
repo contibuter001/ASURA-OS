@@ -249,7 +249,6 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("toren-restart-audio"))
-hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd("toren-summon toren-vm flock -n -o /tmp/toren-vm.lock toren-vm"))
 
 -- --- Hardware (W18) --------------------------------------------------------
 -- Brightness goes through toren-cmd-brightness -> `toren brightness`, which

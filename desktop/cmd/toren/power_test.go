@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
+	"net"
+	"path/filepath"
 	"testing"
 )
 
@@ -55,5 +59,42 @@ func TestPowerSubcommand(t *testing.T) {
 
 	if code := torenPower([]string{"unknown"}); code != exitUsage {
 		t.Fatalf("toren power unknown returned code %d, want %d", code, exitUsage)
+	}
+}
+
+func TestApplyViaSysdSendsSetPowerProfileAndChecksResponse(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "sysd.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	origSock := sysdSocketPath
+	sysdSocketPath = sock
+	defer func() { sysdSocketPath = origSock }()
+
+	done := make(chan string, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		line, _ := bufio.NewReader(conn).ReadString('\n')
+		var req struct {
+			Action  string `json:"action"`
+			Profile string `json:"profile"`
+		}
+		_ = json.Unmarshal([]byte(line), &req)
+		done <- req.Action + ":" + req.Profile
+		_, _ = conn.Write([]byte(`{"status":"ok","message":"applied performance"}` + "\n"))
+	}()
+
+	if !applyViaSysd("performance", "performance", "performance") {
+		t.Fatal("applyViaSysd returned false, want true")
+	}
+	if got := <-done; got != "set_power_profile:performance" {
+		t.Fatalf("request = %q, want set_power_profile:performance", got)
 	}
 }

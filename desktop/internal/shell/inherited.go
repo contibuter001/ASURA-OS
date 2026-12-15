@@ -26,7 +26,6 @@ var vendoredRoots = map[string]bool{
 	"welcome":      true,
 	"reload-cover": true,
 	"store":        true,
-	"vm":           true,
 	"wallpaper-ui": true,
 }
 

@@ -224,7 +224,7 @@ func torenClean(args []string) int {
 
 var (
 	notifySend = func(title, body string) error {
-		return exec.Command("notify-send", "-a", "ASURA", "-i", "system-software-update", title, body).Run()
+		return exec.Command("notify-send", "-a", "Toren", "-i", "system-software-update", title, body).Run()
 	}
 	updateCheckOutput = func() (string, int) {
 		cmd := exec.Command(selfPath(), "update", "--check")
@@ -275,7 +275,7 @@ func torenNotifyUpdates(args []string) int {
 		if line == "" {
 			line = "update available"
 		}
-		notifyOnce("update", line, "An ASURA update is available", "Run toren update in a terminal. ("+line+")")
+		notifyOnce("update", line, "A Toren update is available", "Run toren update in a terminal. ("+line+")")
 	}
 	if newest, ok := rebootNeeded(); ok {
 		notifyOnce("reboot", newest, "Reboot to finish updating", "A new kernel ("+newest+") is installed; it is used after a reboot.")

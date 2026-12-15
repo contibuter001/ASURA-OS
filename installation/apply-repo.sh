@@ -116,7 +116,7 @@ put session/units /usr/share/toren/session/units
 put session/units /usr/lib/systemd/user
 put session/grub /usr/share/toren/session/grub
 put session/sddm /usr/share/toren/session/sddm
-for s in toren-hub toren-idle toren-installer-ui toren-pin toren-reload-cover toren-shot toren-vm toren-wallpaper-ui toren-welcome toren-greeter; do
+for s in toren-hub toren-idle toren-installer-ui toren-pin toren-reload-cover toren-shot toren-wallpaper-ui toren-welcome toren-greeter; do
 	put_bin "session/$s" "/usr/bin/$s"
 	put_bin "session/$s" "/usr/share/toren/session/$s"
 done
@@ -127,6 +127,17 @@ for f in "$REPO"/session/scripts/* "$REPO"/shell/scripts/*; do
 	put_bin "${f#"$REPO"/}" "/usr/bin/$b"
 done
 put session/applications /usr/share/applications
+if [ "$ROOT" = "" ]; then
+	rm -f /usr/bin/toren-vm /usr/share/toren/session/toren-vm \
+		/usr/bin/toren-vmd /usr/bin/toren-vm-mon /usr/bin/toren-vm-ssh \
+		/usr/share/applications/toren-vm.desktop \
+		/usr/share/toren/shell/vm.qml \
+		/usr/share/icons/hicolor/scalable/apps/toren-vm.svg
+	rm -rf /usr/share/toren/shell/vm
+	if [ ! -f /etc/toren-live ]; then
+		rm -f /usr/share/applications/toren-installer.desktop
+	fi
+fi
 put_as session/turnstile/turnstile.conf /etc/turnstile/turnstile.conf
 # turnstile package owns /etc/turnstile/turnstiled.conf; only update it on a live system,
 # never in XBPS package staging ($ROOT != "").
@@ -147,7 +158,6 @@ for h in prime-run fan-profile systemctl journalctl toren-gpu with-mimalloc tore
 	put_bin "system/helpers/$h" "/usr/bin/$h"
 done
 put_bin installation/toren-installer.sh /usr/bin/toren-installer
-put_bin desktop/cmd/toren-vm/toren-vmd /usr/bin/toren-vmd
 
 # ── Settings schemas, branding, fonts, wallpapers ───────────────────────────
 log "schemas, branding, fonts, wallpapers"
@@ -166,7 +176,6 @@ put_as shell/assets/toren-store.svg /usr/share/icons/hicolor/scalable/apps/toren
 put_as shell/assets/toren-installer.svg /usr/share/icons/hicolor/scalable/apps/toren-installer.svg
 put_as shell/assets/toren-store.png /usr/share/icons/hicolor/512x512/apps/toren-store.png
 put_as shell-desktop/assets/icons/toren-settings.svg /usr/share/icons/hicolor/scalable/apps/toren-settings.svg
-put_as shell-desktop/assets/icons/toren-vm.svg /usr/share/icons/hicolor/scalable/apps/toren-vm.svg
 put_as shell-desktop/assets/icons/preferences-system.svg /usr/share/icons/hicolor/scalable/apps/preferences-system.svg
 put_as shell-desktop/assets/icons/preferences-system-network.svg /usr/share/icons/hicolor/scalable/apps/preferences-system-network.svg
 put_as shell-desktop/assets/icons/computer.svg /usr/share/icons/hicolor/scalable/apps/computer.svg
@@ -214,8 +223,6 @@ if [ "$BUILD" -eq 1 ]; then
 			export GOWORK=off GOFLAGS=-buildvcs=false CGO_ENABLED=0
 			go build -o "$out/" ./cmd/toren ./cmd/toren-sysd ./cmd/toren-userd ./cmd/toren-hubd \
 				./cmd/toren-shell ./cmd/toren-wallpaper ./cmd/tpm ./cmd/toren-store ./cmd/toren-agent
-			go build -o "$out/toren-vm-mon" ./cmd/toren-vm/mon
-			go build -o "$out/toren-vm-ssh" ./cmd/toren-vm/remote
 			# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as
 			# in the ISO build. The helper finds $TOREN_PROWL_SRC, a checkout
 			# beside this one, or a fresh clone. Offline with none of them, it

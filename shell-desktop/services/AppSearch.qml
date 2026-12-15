@@ -20,7 +20,6 @@ Singleton {
         "wps": "wps-office2019-kprometheus",
         "wpsoffice": "wps-office2019-kprometheus",
         "footclient": "foot",
-        "toren-vm": "computer",
         "toren-hub": "preferences-system",
         "toren-settings": "preferences-system",
         "nm-connection-editor": "preferences-system-network",

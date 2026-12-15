@@ -16,13 +16,10 @@ ShellRoot {
         // The literal, not I18n.tr: the compositor's window rule matches this
         // exact title, and a translated one would not match.
         title: "Toren Settings"
-        // Toren Settings is a page, not a dialog: it opens at 99% of the screen
-        // width, filling the height the shell bar leaves, so the settings get the
-        // room the layout is designed for instead of a fixed 1200px strip. The
-        // size is requested here and honoured by the Hyprland rule, which floats
-        // it at the same 99% and centres it; maximumSize is the same request, so
-        // the window can never open larger than the screen and a manual resize
-        // has a sane ceiling.
+        // Toren Settings follows the workspace layout rule (tiled on tiling
+        // workspaces, floated on floating workspaces). On floating workspaces
+        // it asks for a comfortable window-sized proportion of the screen rather
+        // than an edge-to-edge slab, while remaining freely resizable.
         // Guard on a positive width/height, not just a non-null screen: during a
         // monitor switch Quickshell hides/reshows the window and the screen object
         // briefly dangles -- still non-null, but reporting size 0. Unguarded, fitW/
@@ -33,8 +30,8 @@ ShellRoot {
         readonly property int barH: 33
         readonly property int fitW: (win.screen && win.screen.width > 0) ? win.screen.width : 1200
         readonly property int fitH: (win.screen && win.screen.height > 0) ? (win.screen.height - barH) : 760
-        implicitWidth: fitW
-        implicitHeight: fitH
+        implicitWidth: Math.max(Math.min(560, win.fitW), Math.min(1360, Math.round(win.fitW * 0.80)))
+        implicitHeight: Math.max(Math.min(400, win.fitH), Math.min(860, Math.round(win.fitH * 0.85)))
         minimumSize: Qt.size(Math.min(560, win.fitW), Math.min(400, win.fitH))
         color: Tokens.paper
 

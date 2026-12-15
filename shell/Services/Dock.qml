@@ -55,12 +55,12 @@ Singleton {
         }
     }
 
-    // Every first-party Quickshell app (the Hub, Toren Store, Toren VM) reaches the
+    // Every first-party Quickshell app (the Hub, Toren Store) reaches the
     // compositor as class org.quickshell: Quickshell owns the Wayland app id
     // and offers no way to set one per config. The title is the only thing
     // that tells them apart, so it maps to the desktop entry id the dock
     // groups, launches and draws them by; anything else keeps its class.
-    readonly property var quickshellApps: ({ "Toren Settings": "toren-hub", "Toren Store": "toren-store", "toren-vm": "toren-vm", "Toren Settings": "toren-hub", "Toren Store": "toren-store" })
+    readonly property var quickshellApps: ({ "Toren Settings": "toren-hub", "Toren Store": "toren-store" })
     function classOf(w) {
         if (!w) return "";
         const cls = w.appId;

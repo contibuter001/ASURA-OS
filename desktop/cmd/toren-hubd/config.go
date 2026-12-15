@@ -23,7 +23,7 @@ type UIConfig struct {
 }
 
 func defaultConfig() Config {
-	return Config{UI: UIConfig{Section: "displays", UpdateInterval: "daily"}}
+	return Config{UI: UIConfig{Section: "", UpdateInterval: "daily"}}
 }
 
 func configPath() string {

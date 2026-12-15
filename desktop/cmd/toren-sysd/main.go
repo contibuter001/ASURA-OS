@@ -256,22 +256,61 @@ func scanHardware() HardwareInfo {
 	return info
 }
 
+func selectPlatformProfile(choicesPath string, preferred []string) string {
+	data, err := os.ReadFile(choicesPath)
+	if err == nil {
+		avail := map[string]bool{}
+		for _, tok := range strings.Fields(string(data)) {
+			avail[tok] = true
+		}
+		for _, cand := range preferred {
+			if avail[cand] {
+				return cand
+			}
+		}
+	}
+	if len(preferred) > 0 {
+		return preferred[0]
+	}
+	return ""
+}
+
 func applyPowerProfile(profile string) error {
+	var canon string
 	var governor string
 	var epp string
+	var asusPolicy string
+	var platformCandidates []string
 
-	switch strings.ToLower(profile) {
+	switch strings.ToLower(strings.TrimSpace(profile)) {
 	case "performance":
+		canon = "performance"
 		governor = "performance"
 		epp = "performance"
-	case "power", "powersave", "battery":
+		asusPolicy = "1"
+		platformCandidates = []string{"performance"}
+	case "power", "powersave", "power-saver", "battery", "bat":
+		canon = "power"
 		governor = "powersave"
 		epp = "power"
+		asusPolicy = "2"
+		platformCandidates = []string{"quiet", "low-power", "power-saver"}
 	case "balanced", "balance", "auto", "ac":
+		canon = "balanced"
 		governor = "powersave"
 		epp = "balance_performance"
+		asusPolicy = "0"
+		platformCandidates = []string{"balanced", "balanced-performance"}
 	default:
 		return fmt.Errorf("unknown profile: %s", profile)
+	}
+
+	// Trigger TLP first so explicit governor, EPP, and platform_profile writes win.
+	switch canon {
+	case "performance", "balanced":
+		_ = exec.Command("tlp", "ac").Run()
+	case "power":
+		_ = exec.Command("tlp", "bat").Run()
 	}
 
 	// Apply cpufreq scaling governors
@@ -286,25 +325,12 @@ func applyPowerProfile(profile string) error {
 		_ = os.WriteFile(path, []byte(epp), 0644)
 	}
 
-	// Trigger TLP if installed
-	switch profile {
-	case "performance", "balanced":
-		_ = exec.Command("tlp", "ac").Run()
-	case "power":
-		_ = exec.Command("tlp", "bat").Run()
-	}
-
 	// Apply ASUS WMI thermal policy / platform profile
-	switch profile {
-	case "performance":
-		_ = os.WriteFile("/sys/devices/platform/asus-nb-wmi/throttle_thermal_policy", []byte("1"), 0644)
-		_ = os.WriteFile("/sys/firmware/acpi/platform_profile", []byte("performance"), 0644)
-	case "power":
-		_ = os.WriteFile("/sys/devices/platform/asus-nb-wmi/throttle_thermal_policy", []byte("2"), 0644)
-		_ = os.WriteFile("/sys/firmware/acpi/platform_profile", []byte("low-power"), 0644)
-	case "balanced":
-		_ = os.WriteFile("/sys/devices/platform/asus-nb-wmi/throttle_thermal_policy", []byte("0"), 0644)
-		_ = os.WriteFile("/sys/firmware/acpi/platform_profile", []byte("balanced"), 0644)
+	if asusPolicy != "" {
+		_ = os.WriteFile("/sys/devices/platform/asus-nb-wmi/throttle_thermal_policy", []byte(asusPolicy), 0644)
+	}
+	if plat := selectPlatformProfile("/sys/firmware/acpi/platform_profile_choices", platformCandidates); plat != "" {
+		_ = os.WriteFile("/sys/firmware/acpi/platform_profile", []byte(plat), 0644)
 	}
 
 	// Battery charge threshold and NVIDIA runtime PM are owned by udev rules

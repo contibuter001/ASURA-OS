@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -22,7 +23,10 @@ Verbs:
   bat                   switch power settings to Battery (power-saving, D3cold)
 `
 
-var powerPrivileged = runPrivileged
+var (
+	powerPrivileged = runPrivileged
+	sysdSocketPath  = "/run/toren/sysd.sock"
+)
 
 func init() {
 	register("power", "manage CPU governors, energy preference, battery thresholds, and sleep modes", torenPower)
@@ -318,16 +322,29 @@ func setSleepMode(mode string) int {
 }
 
 func applyViaSysd(gov, epp, profile string) bool {
-	sockPath := "/run/toren/sysd.sock"
-	conn, err := net.DialTimeout("unix", sockPath, 200*time.Millisecond)
+	conn, err := net.DialTimeout("unix", sysdSocketPath, 200*time.Millisecond)
 	if err != nil {
 		return false
 	}
 	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 
-	req := fmt.Sprintf(`{"action":"set_power","profile":"%s","governor":"%s","epp":"%s"}`+"\n", profile, gov, epp)
-	if _, err := conn.Write([]byte(req)); err != nil {
+	reqBytes, err := json.Marshal(struct {
+		Action  string `json:"action"`
+		Profile string `json:"profile"`
+	}{Action: "set_power_profile", Profile: profile})
+	if err != nil {
 		return false
 	}
-	return true
+	if _, err := conn.Write(append(reqBytes, '\n')); err != nil {
+		return false
+	}
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		return false
+	}
+	var res struct {
+		Status string `json:"status"`
+	}
+	return json.Unmarshal(line, &res) == nil && res.Status == "ok"
 }

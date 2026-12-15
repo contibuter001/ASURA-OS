@@ -171,7 +171,7 @@ reason() {
 
 # every call carries an agent: without one BlueZ auto-rejects its own
 # authorisation request and the step fails for no reason the user can see.
-btc() { local t=$1; shift; bluetoothctl --agent NoInputNoOutput --timeout "$t" "$@" 2>&1; }
+btc() { local t=$1; shift; bluetoothctl --agent KeyboardDisplay --timeout "$t" "$@" 2>&1; }
 
 sout=$(bluetoothctl show 2>&1)
 if grep -qiE 'No default controller available' <<<"$sout"; then
@@ -181,21 +181,59 @@ fi
 if grep -qiE '^[[:space:]]*Powered:[[:space:]]*no' <<<"$sout"; then
     bluetoothctl power on >/dev/null 2>&1
 fi
+bluetoothctl pairable on >/dev/null 2>&1 || true
 
 paired=0
 grep -qiE '^[[:space:]]*Paired:[[:space:]]*yes' <<<"$(bluetoothctl info "$mac" 2>&1)" && paired=1
 
-# hold a scan for the attempt: BlueZ will not bond with a device it cannot
-# currently see, and the picker's own scan times out on its own.
+ensure_visible() {
+    if bluetoothctl info "$mac" 2>&1 | grep -qiE '^[[:space:]]*(Name|Alias):'; then
+        bluetoothctl scan off >/dev/null 2>&1 || true
+        return 0
+    fi
+    timeout 5 bluetoothctl --timeout 5 scan on >/dev/null 2>&1 || true
+    bluetoothctl scan off >/dev/null 2>&1 || true
+}
+
+# Interactive KeyboardDisplay + default-agent + trust-before-pair:
+# BLE HID devices (e.g. Logitech MX Master 2S) reject --agent NoInputNoOutput
+# with org.bluez.Error.AuthenticationFailed, and Intel AX201 drops SMP when
+# scanning concurrently. Keep one interactive bluetoothctl session open and
+# auto-confirm any (yes/no) prompt until pairing finishes.
 do_pair() {
-    bluetoothctl --timeout 25 scan on >/dev/null 2>&1 &
-    local sc=$!
-    sleep 2
-    local out
-    out=$(btc 25 pair "$mac")
-    kill "$sc" 2>/dev/null
-    wait "$sc" 2>/dev/null
+    ensure_visible
+    local d bp line clean out="" rc=1
+    d=$(mktemp -d)
+    mkfifo "$d/in" "$d/out"
+    timeout 30 bluetoothctl <"$d/in" >"$d/out" 2>&1 &
+    bp=$!
+    exec 3>"$d/in"
+    printf 'power on\\npairable on\\nagent off\\nagent KeyboardDisplay\\ndefault-agent\\ntrust %s\\npair %s\\n' "$mac" "$mac" >&3
+    while IFS= read -r line; do
+        clean=$(printf '%s' "$line" | sed -E 's/\\x1B\\[[0-9;]*[A-Za-z]//g' | tr -d '\\r')
+        out="$out$clean"'
+'
+        case "$clean" in
+            *"(yes/no)"*)
+                printf 'yes\\n' >&3
+                ;;
+            *"Pairing successful"*|*"AlreadyExists"*|*"already paired"*|*"Paired: yes"*)
+                rc=0
+                printf 'quit\\n' >&3
+                break
+                ;;
+            *"Failed to pair"*|*"not available"*|*"AuthenticationFailed"*|*"AuthenticationRejected"*|*"AuthenticationCanceled"*|*"ConnectionAttemptFailed"*)
+                rc=1
+                printf 'quit\\n' >&3
+                break
+                ;;
+        esac
+    done <"$d/out"
+    exec 3>&-
+    wait "$bp" 2>/dev/null || true
+    rm -rf "$d"
     printf '%s\\n' "$out"
+    return "$rc"
 }
 paired_ok() { grep -qiE 'Pairing successful|already[ -]?paired|Paired: yes|AlreadyExists' <<<"$1"; }
 

@@ -25,20 +25,23 @@ USER_NAME=$(id -nu "$UID_NUM" 2>/dev/null || true)
 [ -n "$USER_NAME" ] && command -v su >/dev/null 2>&1 || exit 0
 
 # Everything below that touches the user's files runs as the user: their
-# runtime directory is theirs to change, so root never writes in it (a swap
-# of the directory for a link would otherwise point root's write anywhere).
+# runtime and state directories are theirs to change, so root never writes in
+# them (a swap of the directory for a link would otherwise point root's write
+# anywhere). Prefer persistent state under ~/.local/state/toren/crashes so
+# crash reports referenced by persisted notifications survive reboots, falling
+# back to /run/toren-crashes/$UID_NUM if home is unavailable.
 RUNTIME_DIR="/run/user/$UID_NUM"
 if [ -d "$RUNTIME_DIR" ] && [ ! -L "$RUNTIME_DIR" ]; then
-	CRASH_DIR="$RUNTIME_DIR/toren-crashes"
+	FALLBACK_DIR="$RUNTIME_DIR/toren-crashes"
 else
 	# No runtime directory: a per-user directory under a root-owned parent,
 	# made by root and then handed to the user before they write in it.
 	mkdir -p /run/toren-crashes
 	chmod 0755 /run/toren-crashes 2>/dev/null || true
-	CRASH_DIR="/run/toren-crashes/$UID_NUM"
-	if [ ! -e "$CRASH_DIR" ]; then
-		mkdir -m 0700 "$CRASH_DIR" 2>/dev/null || exit 0
-		chown "$UID_NUM:$GID_NUM" "$CRASH_DIR" 2>/dev/null || exit 0
+	FALLBACK_DIR="/run/toren-crashes/$UID_NUM"
+	if [ ! -e "$FALLBACK_DIR" ]; then
+		mkdir -m 0700 "$FALLBACK_DIR" 2>/dev/null || exit 0
+		chown "$UID_NUM:$GID_NUM" "$FALLBACK_DIR" 2>/dev/null || exit 0
 	fi
 fi
 
@@ -48,6 +51,8 @@ CMDLINE=""
 if [ -r "/proc/$PID/cmdline" ]; then
 	CMDLINE=$(tr '\0' ' ' <"/proc/$PID/cmdline" 2>/dev/null || true)
 fi
+
+USER_HOME=$(awk -F: -v u="$USER_NAME" '$1 == u {print $6; exit}' /etc/passwd 2>/dev/null || true)
 
 # The report is written by the user, and its text arrives on stdin; untrusted
 # values are positional parameters, never part of the script.
@@ -61,10 +66,21 @@ REPORT=$(
 		[ -n "$CMDLINE" ] && printf 'Cmdline: %s\n' "$CMDLINE"
 	} | su -s /bin/sh "$USER_NAME" -c '
 		umask 077
-		mkdir -p "$1" 2>/dev/null || exit 1
-		[ -d "$1" ] && [ ! -L "$1" ] || exit 1
-		f=$(mktemp "$1/$2-$3-$4.XXXXXX.txt") || exit 1
-		cat >"$f" && printf %s "$f"' _ "$CRASH_DIR" "$SAFE_EXE" "$PID" "$STAMP" 2>/dev/null
+		dir=""
+		user_home="$5"
+		if [ -n "$user_home" ] && [ -d "$user_home" ] && [ ! -L "$user_home" ]; then
+			cand="$user_home/.local/state/toren/crashes"
+			if mkdir -p "$cand" 2>/dev/null && [ -d "$cand" ] && [ ! -L "$cand" ]; then
+				dir="$cand"
+			fi
+		fi
+		if [ -z "$dir" ]; then
+			dir="$1"
+			mkdir -p "$dir" 2>/dev/null || exit 1
+			[ -d "$dir" ] && [ ! -L "$dir" ] || exit 1
+		fi
+		f=$(mktemp "$dir/$2-$3-$4.XXXXXX.txt") || exit 1
+		cat >"$f" && printf %s "$f"' _ "$FALLBACK_DIR" "$SAFE_EXE" "$PID" "$STAMP" "$USER_HOME" 2>/dev/null
 ) || exit 0
 [ -n "$REPORT" ] || exit 0
 

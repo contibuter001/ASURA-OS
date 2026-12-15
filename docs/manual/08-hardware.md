@@ -29,8 +29,5 @@
   If an NVIDIA driver package (`nvidia`, `nvidia-dkms`, or `nvidia-open`) is
   installed, `set` verifies the matching `<kernel>-headers` package exists in
   the repositories — refusing the switch if it does not — and installs it too.
-- **Windows Virtual Machine**: `toren vm windows` guides through creating a tuned Windows 11
-  VM with TPM 2.0, UEFI, 4 cores, 8 GB RAM, and SPICE clipboard/display sharing via quickemu.
-  Manage VMs with `toren vm list`, `toren vm launch NAME`, and `toren vm stop NAME`.
 - **Firmware**: `toren firmware` (see the updates chapter).
 - **Secure Boot** is not supported yet: keep it off in your firmware settings.

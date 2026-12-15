@@ -52,7 +52,6 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | `toren enable NAME` / `toren disable NAME` / `toren enable --list` | Optional services: bluetooth, docker, fingerprint, libvirt, printing, ssh, tailscale. Enabling installs, starts and adds the user to the group. |
 | `toren hold PKG...` / `toren unhold PKG...` | Keep packages back from updates (no arguments lists held ones). |
 | `toren role list\|gamer\|dev\|...` | Larger role setups (gaming stack, development toolchain). |
-| `toren vm list\|windows\|launch NAME\|stop NAME` | Virtual machines. |
 | `toren share send FILE DEVICE\|receive\|devices` | Send files over Tailscale (needs `toren enable tailscale`). |
 | `toren clean` | Remove orphaned packages and the package cache. |
 | `toren mirror fastest\|list\|set NAME\|reset` | Which Void mirror downloads come from. |

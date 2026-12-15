@@ -13,8 +13,39 @@ LazyLoader {
     property bool forceOpen: false
     default property Item contentItem
     property real popupBackgroundMargin: 0
+    property bool popupHovered: false
+    property bool hoverGrace: false
 
-    active: !!(hoverTarget && (hoverTarget.containsMouse || forceOpen))
+    readonly property bool targetHovered: !!(hoverTarget && hoverTarget.containsMouse)
+    onTargetHoveredChanged: updateHoverGrace()
+    onPopupHoveredChanged: updateHoverGrace()
+
+    function updateHoverGrace() {
+        if (targetHovered || popupHovered) {
+            hoverGraceTimer.stop();
+            hoverGrace = true;
+        } else if (active && !forceOpen) {
+            hoverGraceTimer.restart();
+        }
+    }
+
+    function dismissHover() {
+        hoverGraceTimer.stop();
+        hoverGrace = false;
+        popupHovered = false;
+    }
+
+    Timer {
+        id: hoverGraceTimer
+        interval: 260
+        onTriggered: {
+            if (!root.targetHovered && !root.popupHovered)
+                root.hoverGrace = false;
+        }
+    }
+
+    active: !!(hoverTarget && (targetHovered || popupHovered || hoverGrace || forceOpen))
+    onActiveChanged: if (!active) { hoverGraceTimer.stop(); hoverGrace = false; popupHovered = false; }
 
     component: PanelWindow {
         id: popupWindow
@@ -101,6 +132,10 @@ LazyLoader {
 
             border.width: 2
             border.color: Appearance.colors.colPrimary
+
+            HoverHandler {
+                onHoveredChanged: root.popupHovered = hovered
+            }
         }
     }
 }

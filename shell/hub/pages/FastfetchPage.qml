@@ -108,6 +108,7 @@ Item {
         { "key": "memory", "label": "Memory" }, { "key": "disk", "label": "Disk" },
         { "key": "kernel", "label": "Kernel" }, { "key": "os", "label": "OS" },
         { "key": "host", "label": "Host" }, { "key": "uptime", "label": "Uptime" },
+        { "key": "osage", "label": "OS Age" },
         { "key": "packages", "label": "Packages" }, { "key": "shell", "label": "Shell" },
         { "key": "terminal", "label": "Terminal" }, { "key": "wm", "label": "WM" },
         { "key": "de", "label": "Desktop" }, { "key": "battery", "label": "Battery" },
@@ -244,6 +245,11 @@ Item {
             m.rows.push({ "kind": "break", "enabled": true, "label": "Spacer" });
         else if (key === "__colors")
             m.rows.push({ "kind": "colors", "enabled": true, "label": "Colour swatches", "raw": { "type": "colors", "symbol": "circle" } });
+        else if (key === "osage")
+            m.rows.push({
+                "kind": "module", "enabled": true, "module": "disk", "key": "OS AGE", "label": "OS AGE",
+                "raw": { "type": "disk", "key": "OS AGE", "folders": "/", "format": "{?years}{years}y {?}{?days-of-year}{days-of-year}d {?}{?hours}{hours}h {?}{minutes}m" }
+            });
         else {
             var lbl = key.toUpperCase();
             for (var i = 0; i < pg.catalog.length; i++)

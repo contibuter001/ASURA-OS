@@ -739,11 +739,13 @@ Item {
     }
     function openPick(kind) { pg.pickKind = kind; picker.open(); }
 
-    // ── head: eyebrow, Fraunces title with quick actions, blurb ─────────────
+    // ── head: eyebrow, Fraunces title, blurb ────────────────────────────────
     Column {
         id: head
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        anchors.topMargin: Tokens.s6
+        anchors.leftMargin: Tokens.s6
+        anchors.rightMargin: Tokens.s6
+        anchors.topMargin: Tokens.cards ? 0 : Tokens.s6
         // the register row sits off the title: a rule over a 32px
         // title needs more than the gap between two lines of body text
         spacing: Tokens.s3
@@ -784,17 +786,6 @@ Item {
                 text: I18n.tr("Displays"); color: Tokens.ink
                 font.family: Tokens.display; font.pixelSize: Tokens.fTitle
             }
-            // the page's utility actions sit beside the title, per DESIGN section
-            // 8. Each computes a layout and applies it through the seam. MIRROR is
-            // gated on the output-mirroring capability, so it is absent where the
-            // compositor cannot clone one output onto another.
-            Row {
-                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.s2
-                Btn { visible: Settings.supports("outputMirror"); text: I18n.tr("MIRROR"); armed: pg.monCount > 1; onAct: pg.mirrorAll() }
-                Btn { text: I18n.tr("EXTEND"); armed: pg.monCount > 1; onAct: pg.extend() }
-                Btn { text: I18n.tr("DPI AUTO-SCALE"); armed: pg.monCount > 0; onAct: pg.dpiAutoscale() }
-            }
         }
 
         Text {
@@ -805,27 +796,44 @@ Item {
         }
     }
 
-    // ── body: detected readout, drag canvas, per-monitor controls ───────────
+    // ── body: detected readout, quick actions, drag canvas, per-monitor controls
     Item {
         id: body
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: bar.top }
         anchors.leftMargin: Tokens.s6; anchors.rightMargin: Tokens.s6
         anchors.topMargin: Tokens.s5; anchors.bottomMargin: Tokens.s5
 
-        // detected-count readout: singular/plural on monCount.
-        Text {
-            id: detected
-            anchors.left: parent.left; anchors.top: parent.top
-            text: (pg.monCount === 1 ? I18n.tr("1 DISPLAY DETECTED") : I18n.tr("%1 DISPLAYS DETECTED").arg(pg.monCount))
-            color: Tokens.inkMuted; font.family: Tokens.ui
-            font.pixelSize: Tokens.fMicro; font.weight: Font.Medium
-            font.letterSpacing: Tokens.trackLabel
+        Item {
+            id: bodyBar
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Math.max(detected.implicitHeight, bodyActions.implicitHeight)
+
+            // detected-count readout: singular/plural on monCount.
+            Text {
+                id: detected
+                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                text: (pg.monCount === 1 ? I18n.tr("1 DISPLAY DETECTED") : I18n.tr("%1 DISPLAYS DETECTED").arg(pg.monCount))
+                color: Tokens.inkMuted; font.family: Tokens.ui
+                font.pixelSize: Tokens.fMicro; font.weight: Font.Medium
+                font.letterSpacing: Tokens.trackLabel
+            }
+
+            // utility actions sit on the body bar instead of top-right of titleRow,
+            // so they never collide with Hub's Files/Updates masthead buttons.
+            Row {
+                id: bodyActions
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                spacing: Tokens.s2
+                Btn { visible: Settings.supports("outputMirror"); text: I18n.tr("MIRROR"); armed: pg.monCount > 1; onAct: pg.mirrorAll() }
+                Btn { text: I18n.tr("EXTEND"); armed: pg.monCount > 1; onAct: pg.extend() }
+                Btn { text: I18n.tr("DPI AUTO-SCALE"); armed: pg.monCount > 0; onAct: pg.dpiAutoscale() }
+            }
         }
 
         // ── the drag-arrange canvas ──
         Rectangle {
             id: canvasArea
-            anchors.left: parent.left; anchors.top: detected.bottom
+            anchors.left: parent.left; anchors.top: bodyBar.bottom
             anchors.bottom: parent.bottom; anchors.right: controls.left
             anchors.topMargin: Tokens.s3; anchors.rightMargin: Tokens.s5
             radius: Tokens.radius
@@ -988,7 +996,7 @@ Item {
         // ── per-monitor controls + profiles ──
         Flickable {
             id: controls
-            anchors.right: parent.right; anchors.top: detected.bottom; anchors.bottom: parent.bottom
+            anchors.right: parent.right; anchors.top: bodyBar.bottom; anchors.bottom: parent.bottom
             anchors.topMargin: Tokens.s3
             width: 392
             contentWidth: width
@@ -1014,6 +1022,7 @@ Item {
                 SettingCard {
                     width: ctlCol.width
                     visible: !!pg.sel
+                    preserveTitleCase: true
                     title: pg.sel ? pg.sel.name : I18n.tr("DISPLAY")
 
                     // the main (primary) display: put this screen at the global

@@ -38,31 +38,24 @@ tlp                    # TLP power management utility, gated by LookPath in tore
 xbps-install           # Void Linux package installer, gated by LookPath in toren-sysd
 xbps-query             # Void Linux package query tool, gated in pkg.go
 zed                    # code editor, gated in toren-app
-toren-vm-fetch         # fast-path VM downloader, gated by have in toren-vmd
 bsdtar                 # archive extraction fallback, gated in stash-install.sh
 cava                   # audio visualizer, gated by command -v in QML
 hypridle               # idle management daemon, optional on Void
 hyprpicker             # color picker tool, gated by have/command -v
 ddcutil                # external monitor DDC/CI control, gated in Devices.qml
-genisoimage            # ISO creation tool fallback in toren-vmd
 gtk-update-icon-cache  # icon cache updater, gated in toren-cmd-folders
-mkisofs                # ISO creation tool fallback in toren-vmd
 openrgb                # RGB lighting controller, gated by LookPath in lighting.go
 plocate                # fast file search, gated in Find.qml
 powerprofilesctl       # power profiles daemon client, gated in toren-cmd-game-mode
 qalc                   # calculator engine, gated in toren-cmd-calc
-qemu-img               # QEMU disk image utility in toren-vmd
-quickemu               # quickemu VM runtime in toren-vmd
-quickget               # quickget VM image downloader in toren-vmd
 toren-motion          # recording motion helper, gated in scripts
 secret-tool            # Secret service credential helper, gated in ssh.go
 songrec                # song recognition utility, gated in toren-cmd-songrec
 tesseract              # OCR engine in toren-cmd-ocr
 voxtype                # speech recognition engine, gated by voiceEngine
 xdg-terminal-exec      # desktop terminal execution fallback in Dock/Launcher
-xorriso                # ISO creation utility in toren-vmd
 yt-dlp                 # media downloader in stash
 zbarimg                # QR barcode reader in toren-cmd-qr-scan
-zenity                 # graphical dialog fallback in chat/shot/vm
+zenity                 # graphical dialog fallback in chat/shot
 prepare_grub_to_access_device  # session/grub/40_toren_snapshots: a grub-mkconfig_lib function, sourced and checked with command -v
 make_system_path_relative_to_its_root  # session/grub/40_toren_snapshots: a grub-mkconfig_lib function, sourced and checked with command -v

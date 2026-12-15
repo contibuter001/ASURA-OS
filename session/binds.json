@@ -267,15 +267,6 @@
       "argument": "notes"
     },
     {
-      "id": "vm",
-      "category": "apps",
-      "label": "Open the virtual machine manager",
-      "chord": "SUPER + SHIFT + V",
-      "kind": "app",
-      "action": "toren-summon",
-      "argument": "toren-vm flock -n -o /tmp/toren-vm.lock toren-vm"
-    },
-    {
       "id": "close",
       "category": "windows",
       "label": "Close the window",

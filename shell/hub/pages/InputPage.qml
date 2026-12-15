@@ -588,14 +588,6 @@ Item {
         }
     }
 
-    // background typography: the section kanji set huge and faint behind the
-    // whole page, bled off the lower-right and softened, so it dresses the dead
-    // margin without ever competing with a control. Texture, not text to read.
-    Watermark {
-        anchors.fill: parent
-        text: "INPUT"
-    }
-
     // ── head: eyebrow, Fraunces title, blurb (matches every settings page) ──
     Column {
         id: head
