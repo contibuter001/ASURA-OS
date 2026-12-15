@@ -117,11 +117,6 @@ func TestSetLockSkinIn(t *testing.T) {
 	}
 }
 
-// A skin pulled from the catalogue lands 0700 user-owned (os.MkdirTemp), but the
-// greeter runs as the unprivileged `sddm` user: installGreeter must widen the
-// copy to world-readable, else SDDM can't read the theme and silently falls back
-// to its embedded one on every boot.
-
 func TestRunLockRejectsMovedStoreCommands(t *testing.T) {
 	for _, command := range []string{"catalog", "install", "cache"} {
 		if err := runLock([]string{command}); err == nil {

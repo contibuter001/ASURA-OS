@@ -1,101 +1,211 @@
 # The login screen
 
-Toren's login screen is an SDDM theme, `session/sddm/themes/toren`. SDDM runs it
-inside the kiosk Weston that `session/toren-greeter` starts (`shell=kiosk-shell.so`).
-The theme logs in through SDDM's own API (`sddm.login`), so PAM does the
-authenticating exactly as it does for any SDDM theme and Toren touches nothing
-under `/etc/pam.d`.
+Toren's login screen is greetd plus a Quickshell surface. greetd owns the virtual
+terminal, authenticates through PAM, and starts `session/toren-greeter`, which
+runs a kiosk Weston with Quickshell on it. The surface is
+`session/greeter/shell.qml`, and the form it draws is
+`session/greeter/Main.qml`. Toren speaks greetd's own IPC protocol, so
+authentication is PAM's exactly as it is for any greetd greeter, and Toren
+touches nothing under `/etc/pam.d`.
 
 The clock (`HH:mm`) and the date sit at the top center. A bar at the top right
-shows the battery, when `/sys` can be read, and Sleep, Restart and Shut down
-when the daemon allows them (`sddm.canSuspend`, `sddm.canReboot`,
-`sddm.canPowerOff`). Those power controls, and each profile and session row,
-are the chips in `session/sddm/themes/toren/Chip.qml`. The center is the
-selected account: a round avatar (the account image, or the first letter of
-the name), the name, and a password pill. The account is the one SDDM remembers
-(`userModel.lastUser`), or the first account when there is no remembered user.
-A Settings gear at the bottom right opens Profiles and Desktop. Profiles lists
-the accounts SDDM already exposes; Desktop lists sessions, with the
-`toren.desktop` session first and preselected. The background is
-`/usr/share/toren/backgrounds/eva-berserk.jpg`.
+shows the battery when `/sys` can be read, Sleep when `/sys/power/state` names a
+suspend state, and Restart and Shut down. Those power controls, and each profile and session row,
+are the chips in `session/greeter/Chip.qml`. The center is the selected account:
+a round avatar (the account image, or the first letter of the name), the name,
+and a password pill. The account is the last one that logged in, or the first
+account when there is no remembered user. A Settings gear at the bottom right
+opens Profiles and Desktop. Profiles lists the machine's accounts; Desktop lists
+installed Wayland sessions, with `toren.desktop` first and preselected. The
+background is a still picture: the one Toren ships
+(`/usr/share/toren/backgrounds/eva-berserk.jpg`) or one the administrator chose.
+
+## The wallpaper
+
+The greeter runs as `_greeter`, before any account has authenticated, so it
+cannot be trusted to read a user's home directory. The chosen picture is
+therefore copied into a root-owned, world-readable place and named in `/etc`:
+
+| Path | What |
+| ---- | ---- |
+| `/etc/toren/greeter-wallpaper` | one absolute path: the copy the surface opens |
+| `/etc/toren/greeter-wallpaper.mode` | `custom` or `sync`, for `show` |
+| `/etc/toren/greeter-wallpaper.source` | the original file, for `show` |
+| `/var/lib/toren/greeter/wallpaper` | the copy itself, mode `0644` |
+| `/usr/share/toren/backgrounds/eva-berserk.jpg` | the default when nothing is chosen |
+
+`session/toren-greeter` reads `/etc/toren/greeter-wallpaper` and exports the
+path as `TOREN_GREETER_WALLPAPER`; `shell.qml` turns that into a URL and passes
+it to `Main.qml` as its `wallpaper` property. A missing or unreadable choice is
+not fatal — the surface falls back to the shipped picture rather than refusing
+to come up, because a login screen with the wrong wallpaper still logs people
+in.
+
+`toren greeter wallpaper` is the only writer:
+
+```sh
+toren greeter wallpaper show          # what is chosen now
+sudo toren greeter wallpaper sync     # copy the desktop wallpaper of $SUDO_USER
+sudo toren greeter wallpaper set PATH # pin a still of your own
+sudo toren greeter wallpaper default  # go back to the shipped picture
+```
+
+`sync` reads the invoking account's wallpaper (the `~/.config/toren/current/
+background` link, then the wallpaper daemon's state, then the desktop's
+settings). When that wallpaper is a video, the recorded `thumbnailPath` is the
+still that is copied: the login screen never plays a clip. The commands write
+`/etc` and `/var/lib`, so they need sudo; the Hub's Lockscreen page runs the
+same commands through `pkexec`.
+
+The choice is system-wide, not per-user: the login screen appears before there
+is a user to ask. The in-session lock screen is separate and is per-user; see
+[lock.md](lock.md).
+
+## The chain
+
+| Stage | Who | What |
+| ----- | --- | ---- |
+| greetd starts | runit | `/etc/sv/greetd/run` runs `greetd`, which reads `/etc/greetd/config.toml`, on `vt = 7` |
+| Login surface appears | `toren-greeter` | a kiosk Weston (`shell=kiosk-shell.so`) at the first connected output's first mode |
+| Login form is drawn | Quickshell | `quickshell -p /usr/share/toren/greeter/shell.qml`, as `_greeter` |
+| Accounts and sessions | `toren greeter users` / `sessions` | read `/etc/passwd` and `/usr/share/wayland-sessions`; the surface draws the JSON |
+| Authentication | greetd | PAM, in the `greetd` service. The image appends `pam_turnstile.so` and `pam_elogind.so` to `/etc/pam.d/system-login` |
+| Session starts | `toren-session` | greetd runs the selected desktop's `Exec=` argv after the greeter exits |
+
+greetd's socket is in `GREETD_SOCK`. It speaks newline-free, length-prefixed
+JSON: a native-endian `uint32` length followed by the payload. QML cannot frame
+that, so `toren greeter ipc` is a transparent bridge between greetd's framing
+and one JSON object per line on stdin/stdout. It does not interpret the
+messages; `shell.qml` sends `create_session`, `post_auth_message_response`,
+`start_session` and `cancel_session` itself. That keeps the protocol in QML,
+where the conversation is, and the framing in Go, where a byte reader belongs.
+
+`Main.qml` is plain QtQuick and has no greetd knowledge at all. The shell owns
+the conversation, the lists and the battery, and hands the form properties
+(`users`, `sessions`, `selectedSession`, `rememberedUser`, `busy`, `message`,
+`failed`, `resetToken`, `chargePercent`, `chargeStatus`, `canSuspend`,
+`canReboot`, `canPowerOff`) and signals
+(`loginRequested`, `sessionSelected`, `powerRequested`, `passwordEdited`). That
+split is what lets `qmltestrunner` drive the form without a daemon.
 
 The battery percentage comes from `/sys/class/power_supply` (the first of
-`BAT0`, `BAT1`, `BAT2`, `BATT`, `CMB0`, and `battery` that has a capacity).
-Qt refuses that `file://` read unless `QML_XHR_ALLOW_FILE_READ=1`.
-`session/sddm/toren.conf` sets that as `GreeterEnvironment`. A refused read, or
-no battery, leaves the indicator hidden. A status of `charging` draws a bolt
-beside the percentage.
+`BAT0`, `BAT1`, `BAT2`, `BATT`, `CMB0`, and `battery` that has a capacity),
+read once every 15 seconds. A refused read, or no battery, leaves the indicator
+hidden. A status of `Charging` draws a bolt beside the percentage.
 
-`session/toren-greeter` is the `CompositorCommand` in that same drop-in. The
-image's `/etc/environment` sets `LIBSEAT_BACKEND=seatd`, and SDDM runs the
-script as the unprivileged sddm user. If `LIBSEAT_BACKEND` is unset or `seatd`,
-`/run/seatd.sock` is not writable, and elogind is running or `/run/elogind` or
-`/run/systemd/seats` exists, the script sets `LIBSEAT_BACKEND=logind` so Weston
-can open the display. If `LIBGL_ALWAYS_SOFTWARE` is unset and the machine is a
-VirtualBox, VMware, QEMU, or KVM guest, the script sets
-`LIBGL_ALWAYS_SOFTWARE=1`. When `/etc/default/keyboard` names a layout, the
-script writes it into the Weston config it generates.
+`session/toren-greeter` is greetd's `default_session` command. The image's
+`/etc/environment` sets `LIBSEAT_BACKEND=seatd`, and the installer adds
+`_greeter` to `_seatd` so the greeter's Weston can use the same seat daemon as
+a user's compositor. On a machine where that group membership is missing, and
+elogind is running, or `/run/elogind` or `/run/systemd/seats` exists, the
+script sets `LIBSEAT_BACKEND=logind` so Weston can still open the display. If
+`LIBGL_ALWAYS_SOFTWARE` is unset and the machine is a VirtualBox, VMware, QEMU,
+or KVM guest, the script sets `LIBGL_ALWAYS_SOFTWARE=1`. When
+`/etc/default/keyboard` names a layout, the script writes it into the Weston
+config it generates. Every failure in mode selection falls back to plain
+Weston, so the login screen always comes up.
+
+## Power and the boot splash
+
+The greeter runs as `_greeter`, which has no session of its own to ask logind to
+end, and `plymouthd` runs as root. `session/greetd/sudoers` grants `_greeter`
+exactly the `loginctl suspend|reboot|poweroff` and `plymouth deactivate|--quit`
+commands, without a password, and nothing else. It is installed as
+`/etc/sudoers.d/zz-toren-greeter` with mode `0440`; the name sorts after
+`wheel`, because sudo applies the last matching entry.
 
 ## Turning it on
 
-The package ships the SDDM settings as `/usr/share/toren/session/sddm/toren.conf`
-and leaves `/etc` alone. Installing the package does not change the login screen.
+The package ships the greetd configuration as
+`/usr/share/toren/session/greetd/config.toml` and leaves `/etc` alone. Installing
+the package does not change the login screen.
 
-`installation/toren-installer.sh` copies that file to
-`/etc/sddm.conf.d/10-toren.conf` when the packaged config,
-`/usr/bin/sddm-greeter-qt6`, `/usr/bin/weston`, and `/etc/sv/sddm` are all
-present. On an unencrypted install it also links `/etc/sv/sddm` to
-`/etc/runit/runsvdir/default/sddm`, so SDDM comes up at boot. An encrypted
-install receives the same drop-in and does not link the service: after the
-LUKS passphrase, tty1 auto-logs in and `/etc/profile.d/toren-autologin.sh`
-starts `/usr/share/toren/session/toren-session`.
+`installation/toren-installer.sh` copies that file to `/etc/greetd/config.toml`
+when the packaged config, `/usr/bin/greetd`, `/usr/bin/quickshell`,
+`/usr/bin/weston`, and `/etc/sv/greetd` are all present. It also installs the
+sudoers drop-in, removes `/etc/sv/greetd/down`, and links the service to
+`/etc/runit/runsvdir/default/greetd`, so greetd comes up at boot. An encrypted
+install additionally appends:
+
+```toml
+[initial_session]
+command = "/usr/share/toren/session/toren-session"
+user = "<the account created by the installer>"
+```
+
+That is greetd's one-shot autologin: LUKS already authenticated the user, and
+greetd records the run in `/run/greetd.run`, so a logout lands on the greeter
+instead of looping back into the desktop. An unencrypted install has no
+`[initial_session]` and goes straight to the greeter.
 
 On a machine where that copy has not been made:
 
-1. `sudo xbps-install -S sddm weston`. Keep the current display manager until the
-   later steps have worked.
+1. `sudo xbps-install -S greetd quickshell weston`. Keep the current display
+   manager until the later steps have worked.
 2. `toren greeter test` draws the screen inside your session for a minute, with
-   logging in switched off. Esc leaves.
+   logging in switched off. Esc leaves sooner.
 3. `toren greeter enable` checks that everything is installed and prints the
-   `sudo install` command that copies the file to `/etc/sddm.conf.d/10-toren.conf`.
-4. Link and start the sddm runit service, then reboot. The link is what enables
-   a runit service:
+   `sudo install` commands for `/etc/greetd/config.toml` and
+   `/etc/sudoers.d/zz-toren-greeter`, the service link, and `sudo sv restart
+   greetd`.
+4. Reboot, or restart greetd from a text console. On a machine that still runs
+   SDDM, remove `/etc/runit/runsvdir/default/sddm` after greetd works; `enable`
+   names that link when it is present.
 
-   `sudo ln -sf /etc/sv/sddm /etc/runit/runsvdir/default/sddm && sudo sv start sddm`
-
-`toren greeter disable` prints the command that removes
-`/etc/sddm.conf.d/10-toren.conf`. Removing that file leaves the service link in
-place.
+`toren greeter disable` prints the command that installs the package's text
+greeter, `/usr/share/toren/session/greetd/agreety.toml`, over
+`/etc/greetd/config.toml`. That gets `agreety` back, so the machine still logs
+in; deleting the file instead would leave greetd with no configuration at all.
+The service link stays in place.
 
 ## If the login screen is broken
 
-Switch to a text console with Ctrl+Alt+F3, log in, and run
-`sudo rm /etc/sddm.conf.d/10-toren.conf`. SDDM's own default is an X11 greeter.
-`system/packages-void.yaml` includes `xorg-server-xwayland` and does not include
-the Xorg display server that greeter needs, so if SDDM still does not come up,
-stop the sddm runit service (`sudo sv stop sddm`) and start whichever display
-manager you had.
+Switch to a text console with Ctrl+Alt+F3, log in, and run:
 
-To find out why: `journalctl -u sddm`. The helper at `system/helpers/journalctl`
-reads `/var/log/sddm/current` and ignores `-b`. "Fallback to embedded theme"
-followed by a QML error means the theme did not load; "Wayland socket watcher
-timed out" means Weston did not start.
+```sh
+sudo install -D -m 0644 /usr/share/toren/session/greetd/agreety.toml /etc/greetd/config.toml
+sudo sv restart greetd
+```
+
+That restores the package's text greeter, `agreety`, on the same VT. greetd
+exits at startup when `/etc/greetd/config.toml` is missing, so deleting the file
+leaves no login screen; installing the fallback is the recovery. If greetd
+itself does not start, stop its service (`sudo sv stop greetd`) and log in from
+the text console; the getty on Ctrl+Alt+F3 does not depend on greetd.
+
+To find out why: the greeter wrapper and Quickshell log to the console, and
+system messages are under `/var/log/socklog/` (`toren journalctl` reads them).
+"letting weston choose a mode" is normal. A Quickshell error naming
+`GREETD_SOCK` means greetd did not pass its socket; an error naming
+`/usr/share/toren/greeter/shell.qml` means the package's surface is missing or
+unreadable.
 
 ## What has not been run
 
-The theme has been driven with mock SDDM objects under `qmltestrunner` and
-rendered offscreen (`session/sddm/theme_test.qml`, from `session/greeter_test.sh`).
-It has not been run inside `sddm-greeter-qt6` under Weston. Check first that
-`toren greeter test` shows the screen, then that a real login works from the
-greeter, then a second monitor: every screen shows the form, and keyboard focus
-lands on whichever Weston activates.
+The form has been driven with plain properties under `qmltestrunner` and
+rendered offscreen (`session/greeter/theme_test.qml`, from
+`session/greeter_test.sh`). The greetd conversation and the IPC bridge are
+tested in `desktop/cmd/toren/greeter_test.go`; the bridge is tested against a
+fake socket that speaks greetd's framing. A real login inside `toren-greeter`
+under kiosk Weston has not been run in CI. Check first that `toren greeter test`
+shows the screen, then that a real login works from the greeter, then a second
+monitor: every screen shows the form, and keyboard focus lands on whichever
+Weston activates.
 
 ## Left out on purpose
 
-No blur and no keyboard-layout indicator, and no field for an account SDDM
-hides. The password field uses the keymap `toren-greeter` copied from
-`/etc/default/keyboard`. SDDM's keyboard model is empty under Wayland, so a
-layout indicator would have to be guessed from key events. A Caps Lock notice
-appears in the line under the password only when PAM sends one through SDDM.
-SDDM's remembered last session is ignored: Toren stays preselected until a
-Desktop row in the Settings menu picks another.
+No blur and no keyboard-layout indicator, and no field for an account the
+greeter filters out. The password field uses the keymap `toren-greeter` copied
+from `/etc/default/keyboard`; a layout indicator would have to be guessed from
+key events. A message from PAM (a locked account, an expired password) appears
+in the line under the password. The remembered last session is ignored: Toren
+stays preselected until a Desktop row in the Settings menu picks another.
+
+A second authentication question (an OTP, a hardware token) cannot be answered:
+the surface has one password field, so a second `secret`/`visible` prompt
+cancels the conversation and says the account needs another step. The last
+account is remembered in `/var/lib/_greeter/.toren-greeter-last-user` by a
+detached `toren greeter remember` call, because the greeter process exits the
+moment the session starts. Avatars come from AccountsService
+(`/var/lib/AccountsService/icons/<user>`), which `_greeter` can read; a
+per-user `.face` it cannot read falls back to the initial.

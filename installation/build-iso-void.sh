@@ -327,6 +327,21 @@ if [ -d "$REPO_ROOT/session/grub" ]; then
 	cp "$REPO_ROOT/session/grub"/* "$INCLUDE_DIR/usr/share/toren/session/grub/"
 fi
 
+# The portable lock surface: a still wallpaper, a password field, PAM. Safe Mode
+# runs it from Super+L; the desktop's own lock vendors the same Wallpaper.qml.
+if [ -d "$REPO_ROOT/session/toren-lock" ]; then
+	mkdir -p "$INCLUDE_DIR/usr/share/toren/session/toren-lock"
+	for f in "$REPO_ROOT/session/toren-lock"/*.qml; do
+		# The test needs QtTest, which is a development package; it is never
+		# loaded on a running machine.
+		[ "${f##*/}" = lock_test.qml ] && continue
+		cp "$f" "$INCLUDE_DIR/usr/share/toren/session/toren-lock/"
+	done
+	install -m 0755 "$REPO_ROOT/session/toren-lock/run" \
+		"$INCLUDE_DIR/usr/share/toren/session/toren-lock/run"
+	install -m 0755 "$REPO_ROOT/session/toren-lock/run" "$INCLUDE_DIR/usr/bin/toren-lock"
+fi
+
 # Copy all shell scripts (toren-app, toren-cmd-*, toren-summon, etc.) to /usr/bin/
 if [ -d "$REPO_ROOT/shell/scripts" ]; then
 	cp "$REPO_ROOT/shell/scripts"/* "$INCLUDE_DIR/usr/bin/"
@@ -506,8 +521,15 @@ EOF
 cp -r "$REPO_ROOT/session/hyprland"/* "$INCLUDE_DIR/usr/share/toren/hyprland/"
 mkdir -p "$INCLUDE_DIR/usr/share/toren/safe-mode"
 cp -r "$REPO_ROOT/session/safe-mode"/* "$INCLUDE_DIR/usr/share/toren/safe-mode/"
-if [ -d "$REPO_ROOT/session/sddm" ]; then
-	cp -r "$REPO_ROOT/session/sddm" "$INCLUDE_DIR/usr/share/toren/session/" 2>/dev/null || true
+# The login screen: Quickshell's surface at /usr/share/toren/greeter, and the
+# greetd configuration plus its sudoers drop-in under session/greetd.
+if [ -d "$REPO_ROOT/session/greeter" ]; then
+	mkdir -p "$INCLUDE_DIR/usr/share/toren/greeter"
+	cp -r "$REPO_ROOT/session/greeter"/. "$INCLUDE_DIR/usr/share/toren/greeter/"
+fi
+if [ -d "$REPO_ROOT/session/greetd" ]; then
+	mkdir -p "$INCLUDE_DIR/usr/share/toren/session/greetd"
+	cp -r "$REPO_ROOT/session/greetd"/. "$INCLUDE_DIR/usr/share/toren/session/greetd/"
 fi
 cp -r "$REPO_ROOT/shell"/* "$INCLUDE_DIR/usr/share/toren/shell/"
 # The desktop, the default shell (org.toren.shell desktop-shell = desktop).

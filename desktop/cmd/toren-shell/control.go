@@ -94,8 +94,18 @@ func (d *daemon) brightness(sub string) string {
 	return "ok"
 }
 
-// isLocked reports whether hyprlock is holding the session lock.
-func isLocked() bool { return lockProcessRunning() }
+// isLocked reports whether the session is locked: Toren Lock and hyprlock
+// hold the compositor lock while they live, and the desktop shell holds its
+// own WlSessionLock, so any one of them answers yes. The shell query is
+// bounded by lockShellTimeout so a dead or wedged instance cannot hang
+// `lock status`.
+func isLocked() bool {
+	if lockProcessRunning() || torenLockRunning() {
+		return true
+	}
+	out, ok := lockShellAsk("locked", lockShellTimeout)
+	return ok && out == "true"
+}
 
 // menuClose closes every open menu on the active monitor (reference close-all).
 func (d *daemon) menuClose() string {

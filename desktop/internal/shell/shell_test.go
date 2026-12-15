@@ -357,7 +357,7 @@ func TestCommentStrippingKeepsURLs(t *testing.T) {
 func TestPathOutsideTheBoundaryIsFound(t *testing.T) {
 	files := goodShell()
 	files["Widgets/Clock.qml"] = "import Quickshell\n" +
-		"Item { source: \"/etc/sddm.conf.d/10-toren.conf\" }\n"
+		"Item { source: \"/etc/greetd/config.toml\" }\n"
 
 	findings := Check(treeEnv(t, files))
 	if !hasRule(findings, "boundary") {

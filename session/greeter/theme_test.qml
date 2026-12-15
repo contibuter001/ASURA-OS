@@ -1,59 +1,46 @@
 import QtQuick
 import QtTest
 
-// Runs the real theme against stand-ins for the objects SDDM injects, because
-// the greeter itself cannot run without a display manager. Run by
+// Runs the real login surface against plain properties instead of greetd,
+// because the surface cannot have a daemon under qmltestrunner. Run by
 // session/greeter_test.sh when qmltestrunner is installed.
 Item {
     id: top
     width: 1600
     height: 900
 
-    QtObject {
-        id: sddm
-        property bool canSuspend: true
-        property bool canReboot: true
-        property bool canPowerOff: true
-        property var calls: []
-        signal loginFailed()
-        function login(user, pw, row) { calls.push(["login", user, pw, row]) }
-        function powerOff() { calls.push(["powerOff"]) }
-        function suspend() { calls.push(["suspend"]) }
-        function reboot() { calls.push(["reboot"]) }
-    }
-    ListModel {
-        id: userModel
-        property string lastUser: "mohit"
-        ListElement { name: "guest"; realName: ""; icon: "" }
-        ListElement { name: "mohit"; realName: "Mohit"; icon: "" }
-    }
-    // Alphabetical, as SDDM lists them: Toren arrives last.
-    ListModel {
-        id: sessionModel
-        ListElement { file: "/usr/share/wayland-sessions/gnome.desktop"; name: "GNOME" }
-        ListElement { file: "/usr/share/wayland-sessions/hyprland.desktop"; name: "Hyprland" }
-        ListElement { file: "/usr/share/wayland-sessions/toren.desktop"; name: "Toren" }
-    }
-
     Loader {
         id: loader
         anchors.fill: parent
         focus: true
-        source: Qt.resolvedUrl("themes/toren/Main.qml")
+        source: Qt.resolvedUrl("Main.qml")
     }
 
     TestCase {
-        name: "theme"
+        name: "greeter"
         when: windowShown
 
-        // Each test gets a fresh theme: QML runs test functions alphabetically,
-        // and a click in one must not leak into the next.
+        readonly property var users: [
+            { name: "guest", label: "guest", face: "" },
+            { name: "mohit", label: "Mohit", face: "" }
+        ]
+        // As toren greeter sessions prints them: Toren first.
+        readonly property var sessions: [
+            { name: "Toren", file: "/usr/share/wayland-sessions/toren.desktop", argv: ["/usr/share/toren/session/toren-session"] },
+            { name: "Hyprland", file: "/usr/share/wayland-sessions/hyprland.desktop", argv: ["/usr/bin/Hyprland"] }
+        ]
+
+        // Each test gets a fresh surface: QML runs test functions
+        // alphabetically, and a click in one must not leak into the next.
         function init() {
-            sddm.calls = []
             loader.active = false
             loader.active = true
-            tryVerify(function() { return loader.item.sessions.length === 3 })
-            wait(100)
+            wait(50)
+            loader.item.rememberedUser = "mohit"
+            loader.item.users = users
+            loader.item.sessions = sessions
+            loader.item.selectedSession = 0
+            wait(50)
         }
 
         function chip(item, text) {
@@ -83,32 +70,56 @@ Item {
                 keyClick(text[i])
         }
 
-        function test_toren_is_listed_first_and_preselected() {
+        function test_remembered_user_is_selected_and_toren_is_first() {
             compare(loader.item.sessions[0].name, "Toren")
-            compare(loader.item.sessions[0].row, 2)
-            compare(loader.item.sessionPos, 0)
+            compare(loader.item.selectedSession, 0)
             compare(loader.item.userName, "mohit")
+            compare(loader.item.userLabel, "Mohit")
         }
 
-        function test_login_sends_user_password_and_the_models_row() {
+        function test_typing_and_enter_ask_for_a_login() {
+            var calls = []
+            loader.item.loginRequested.connect(function (user, password) {
+                calls.push([user, password])
+            })
             type("secret")
             keyClick(Qt.Key_Return)
-            compare(sddm.calls.length, 1)
-            compare(sddm.calls[0], ["login", "mohit", "secret", 2])
+            compare(calls.length, 1)
+            compare(calls[0], ["mohit", "secret"])
         }
 
-        // Clearing the field after a failure used to wipe the message too.
-        function test_failure_keeps_its_message_and_empties_the_field() {
-            type("wrong")
-            sddm.loginFailed()
-            compare(loader.item.message, "Incorrect password")
-            type("x")
-            compare(loader.item.message, "")
+        // A busy surface must not send the same password twice while greetd is
+        // still answering the first attempt.
+        function test_a_busy_surface_does_not_send_again() {
+            var calls = 0
+            loader.item.loginRequested.connect(function () { calls += 1 })
+            loader.item.busy = true
+            type("secret")
             keyClick(Qt.Key_Return)
-            compare(sddm.calls[0][2], "x")
+            compare(calls, 0)
+            loader.item.busy = false
+        }
+
+        // Clearing the field after a failure used to wipe the shell's message
+        // along with the password. The surface reports the edit and the shell
+        // decides what the message becomes; the shell's own clear is silent.
+        function test_editing_after_a_failure_reports_the_edit_and_clears_the_field() {
+            var edits = 0
+            loader.item.passwordEdited.connect(function () { edits += 1 })
+            loader.item.failed = true
+            loader.item.message = "Incorrect password"
+            type("wrong")
+            keyClick(Qt.Key_Return)
+            verify(edits > 0)
+            var before = edits
+            loader.item.resetToken += 1
+            compare(edits, before)
+            compare(named(loader.item, "passwordHint").visible, true)
         }
 
         function test_choosing_a_session_and_a_user_changes_the_login() {
+            var chosen = -1
+            loader.item.sessionSelected.connect(function (index) { chosen = index })
             var button = named(loader.item, "settingsButton")
             var menu = named(loader.item, "settingsMenu")
             mouseClick(button)
@@ -116,32 +127,28 @@ Item {
             verify(chip(loader.item, "Toren").active)
             mouseClick(chip(loader.item, "Hyprland"))
             verify(!menu.visible)
-            compare(loader.item.sessions[loader.item.sessionPos].name, "Hyprland")
+            compare(chosen, 1)
+
             mouseClick(button)
             verify(menu.visible)
             mouseClick(chip(loader.item, "guest"))
             verify(!menu.visible)
             compare(loader.item.userName, "guest")
-            type("secret")
-            keyClick(Qt.Key_Return)
-            compare(sddm.calls.length, 1)
-            compare(sddm.calls[0][1], "guest")
-            compare(sddm.calls[0][3], 1)
+            compare(loader.item.userLabel, "guest")
         }
 
-        function test_power_follows_what_the_daemon_allows() {
+        function test_power_follows_what_the_shell_allows() {
+            var actions = []
+            loader.item.powerRequested.connect(function (action) { actions.push(action) })
             mouseClick(chip(loader.item, "Shut down"))
-            compare(sddm.calls[0], ["powerOff"])
-            sddm.canReboot = false
+            compare(actions[0], "poweroff")
+            mouseClick(chip(loader.item, "Restart"))
+            compare(actions[1], "reboot")
+            mouseClick(chip(loader.item, "Sleep"))
+            compare(actions[2], "suspend")
+            loader.item.canReboot = false
             verify(!chip(loader.item, "Restart").visible)
-            sddm.canReboot = true
-        }
-
-        function test_test_mode_sends_nothing() {
-            loader.item.testMode = true
-            keyClick(Qt.Key_Return)
-            compare(sddm.calls.length, 0)
-            loader.item.testMode = false
+            loader.item.canReboot = true
         }
 
         function test_clock_shows_time_and_date() {
@@ -172,6 +179,10 @@ Item {
         }
 
         function test_password_pill_submits_from_its_button() {
+            var calls = []
+            loader.item.loginRequested.connect(function (user, password) {
+                calls.push([user, password])
+            })
             var pill = named(loader.item, "passwordPill")
             var hint = named(loader.item, "passwordHint")
             var submit = named(loader.item, "submitLogin")
@@ -184,8 +195,8 @@ Item {
             type("secret")
             verify(!hint.visible)
             mouseClick(submit)
-            compare(sddm.calls.length, 1)
-            compare(sddm.calls[0], ["login", "mohit", "secret", 2])
+            compare(calls.length, 1)
+            compare(calls[0], ["mohit", "secret"])
         }
 
         function test_settings_menu_opens_on_the_gear_and_toren_is_active() {
@@ -201,7 +212,6 @@ Item {
             verify(menu.visible)
             verify(chip(loader.item, "Toren").active)
             verify(chip(loader.item, "Mohit").active)
-            verify(userModel.count > 0)
             mouseClick(button)
             verify(!menu.visible)
         }
@@ -241,6 +251,21 @@ Item {
             verify(!glyph.showBolt)
             loader.item.chargePercent = -1
             verify(!pill.visible)
+        }
+
+        // The shell owns the messages; the surface says what is missing when
+        // the shell has nothing to say.
+        function test_missing_accounts_or_sessions_are_named() {
+            loader.item.users = []
+            compare(loader.item.statusMessage, "No accounts available")
+            loader.item.users = users
+            loader.item.sessions = []
+            compare(loader.item.statusMessage, "No desktop session is installed")
+            loader.item.sessions = sessions
+            compare(loader.item.statusMessage, "")
+            loader.item.message = "Incorrect password"
+            compare(loader.item.statusMessage, "Incorrect password")
+            loader.item.message = ""
         }
     }
 }

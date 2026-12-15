@@ -23,7 +23,7 @@ switch` goes through the daemon and does not need it. No tunable with `gpu == "i
 - `wm preview <name>`: always an error. `wm list` has exactly one row (`hyprland`, active) and
   no `package`/`available`/`reclaim`: W08 hides the compositor switch.
 - `desktop plugins rebuild|add|remove`: exit 1. Plugins are the packaged `hyprland-plugin-*`.
-- `lock apply-greeter`: dropped (Toren leaves the SDDM configuration alone). `lock list|set`
+- `lock apply-greeter`: dropped (Toren leaves the login configuration alone). `lock list|set`
   keep upstream's qylock-skin shape but nothing on Toren reads the preference (hyprlock locks);
   W10 should not offer it.
 

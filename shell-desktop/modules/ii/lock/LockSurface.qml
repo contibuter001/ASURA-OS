@@ -19,6 +19,50 @@ MouseArea {
     property bool showInputField: active || context.currentText.length > 0
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
 
+    // A single still frame, never the live desktop: the lock surface owns the
+    // screen until PAM says otherwise. The scrim keeps the white clock and the
+    // password capsule legible on a bright picture.
+    LockWallpaper {
+        id: lockWallpaper
+        anchors.fill: parent
+        z: -2
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        z: -1
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#66000000" }
+            GradientStop { position: 0.45; color: "#26000000" }
+            GradientStop { position: 1.0; color: "#a6000000" }
+        }
+    }
+
+    Column {
+        anchors {
+            top: parent.top
+            topMargin: Math.round(root.height * 0.13)
+            horizontalCenter: parent.horizontalCenter
+        }
+        spacing: Math.max(0, Math.round(root.height * 0.003))
+
+        StyledText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: DateTime.time
+            color: "#f2f2f2"
+            font.pixelSize: Math.round(root.height * 0.1)
+            font.weight: Font.Light
+        }
+
+        StyledText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: DateTime.collapsedCalendarFormat
+            color: "#d9d9d9"
+            font.pixelSize: Math.max(14, Math.round(root.height * 0.022))
+            font.weight: Font.Light
+        }
+    }
+
     // Force focus on entry
     function forceFieldFocus() {
         passwordBox.forceActiveFocus();

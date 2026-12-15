@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 
 // A tappable user, session, or power action. Tests find these by `.text` and
 // `clicked`, so both stay on this item no matter which layout is showing.

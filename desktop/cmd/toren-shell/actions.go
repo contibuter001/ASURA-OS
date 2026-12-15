@@ -26,6 +26,16 @@ func shellRoot() string {
 	return "/usr/share/toren/shell"
 }
 
+// desktopShellRoot is the shell-desktop tree: ASURA_DESKTOP_SHELL_DIR names a
+// repo checkout, and an installed box uses the packaged tree. Like shellRoot,
+// the path is what `quickshell ipc -p` identifies the instance by.
+func desktopShellRoot() string {
+	if dir := os.Getenv("ASURA_DESKTOP_SHELL_DIR"); dir != "" {
+		return dir
+	}
+	return "/usr/share/toren/shell-desktop"
+}
+
 var frameBarMenuIDs = map[string]bool{
 	"quick-settings": true,
 	"theme":          true,
@@ -149,6 +159,61 @@ var shellIpc = func(fn string, args ...string) string {
 	return ipcCallN(shellRoot(), "shell", fn, args...)
 }
 
+// lockShellCall asks the desktop shell's lock IpcHandler for one verb ("activate"
+// to lock, "locked" to read the state). A package var so tests can stand in for
+// a live Quickshell; stdout is returned trimmed because the shell prints a
+// boolean return as "true"/"false".
+var lockShellCall = func(verb string) (string, error) {
+	cmd := exec.Command("quickshell", "ipc", "-p", desktopShellRoot(), "call", "lock", verb)
+	cmd.Env = withWaylandDisplay(os.Environ())
+	out, err := cmd.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// lockShellAsk runs one lockShellCall under a timeout, so a wedged Quickshell
+// cannot hang the lock verbs; ok is false on error or timeout.
+func lockShellAsk(verb string, timeout time.Duration) (out string, ok bool) {
+	type reply struct {
+		out string
+		err error
+	}
+	replies := make(chan reply, 1)
+	go func() {
+		o, err := lockShellCall(verb)
+		replies <- reply{o, err}
+	}()
+	select {
+	case r := <-replies:
+		return r.out, r.err == nil
+	case <-time.After(timeout):
+		return "", false
+	}
+}
+
+// shellLock asks the desktop shell to lock and confirms it took. The shell's
+// WlSessionLock draws the lock itself; when Config.options.lock.useHyprlock is
+// set, its activate spawns hyprlock instead, so a live hyprlock counts as
+// locked too. False means the shell is not running (IPC failed) or the deadline
+// passed with no lock, and the caller falls back to spawning hyprlock.
+func shellLock(deadline time.Time) bool {
+	if _, ok := lockShellAsk("activate", lockShellTimeout); !ok {
+		return false
+	}
+	for {
+		if lockProcessRunning() || torenLockRunning() {
+			return true
+		}
+		if out, ok := lockShellAsk("locked", lockShellTimeout); ok && out == "true" {
+			return true
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return false
+		}
+		time.Sleep(min(lockPoll, remaining))
+	}
+}
+
 var (
 	// lockSettle is how long a freshly started hyprlock gets to put its surface
 	// up before the session counts as locked: hyprlock gives no readiness signal
@@ -157,9 +222,19 @@ var (
 	lockWait   = 3 * time.Second
 	lockPoll   = 50 * time.Millisecond
 
+	// lockShellTimeout bounds one shell IPC call: enough for a healthy instance
+	// to answer, short enough that a dead one falls back promptly.
+	lockShellTimeout = 500 * time.Millisecond
+
 	lockRequestMu      sync.Mutex
 	lockProcessRunning = hyprlockRunning
 	lockStarter        = spawnLocker
+	// torenLockRunning/torenLockStarter are the default locker: Toren Lock
+	// (Toren-Linux/toren-lock, installed as /usr/bin/toren-lock). Package vars
+	// so tests can stand in for them; unstubbed, a developer machine with
+	// toren-lock installed would lock the real screen during tests.
+	torenLockRunning = torenLockProcessRunning
+	torenLockStarter = spawnTorenLock
 )
 
 // hyprlockRunning reports whether this user has a hyprlock process. hyprlock
@@ -188,7 +263,73 @@ func ownedBy(info os.FileInfo, uid int) bool {
 	return ok && int(st.Uid) == uid
 }
 
-// lockSession locks the screen with hyprlock unless it is already running.
+// torenLockProcessRunning reports whether this user has a Toren Lock process
+// holding the session lock. Toren Lock runs Quickshell on its surface, so the
+// marker is the surface path in the cmdline, not the process name.
+func torenLockProcessRunning() bool {
+	ents, err := os.ReadDir("/proc")
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		if _, err := strconv.Atoi(e.Name()); err != nil {
+			continue
+		}
+		b, err := os.ReadFile("/proc/" + e.Name() + "/cmdline")
+		if err != nil || !strings.Contains(string(b), "toren-lock/shell.qml") {
+			continue
+		}
+		if st, err := os.Stat("/proc/" + e.Name()); err == nil && ownedBy(st, os.Getuid()) {
+			return true
+		}
+	}
+	return false
+}
+
+// spawnTorenLock starts Toren Lock detached, so it survives a daemon restart
+// (the lock must outlive whatever asked for it).
+func spawnTorenLock() error {
+	bin := os.Getenv("TOREN_LOCK_BIN")
+	if bin == "" {
+		found, err := exec.LookPath("toren-lock")
+		if err != nil {
+			return fmt.Errorf("toren-lock is not installed")
+		}
+		bin = found
+	}
+	cmd := exec.Command(bin)
+	cmd.Env = withWaylandDisplay(os.Environ())
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+// waitLocked polls running until the locker either holds the lock past the
+// settle or the attempt's own deadline passes. Each locker in the chain gets
+// a fresh lockWait budget: the deadline that bounds the whole request is the
+// caller's, but a locker that crashed instantly must not starve the next one.
+func waitLocked(running func() bool, name string) error {
+	deadline := time.Now().Add(lockWait)
+	for {
+		if running() {
+			time.Sleep(lockSettle)
+			if running() {
+				return nil
+			}
+			return fmt.Errorf("%s exited right after starting", name)
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return fmt.Errorf("%s did not start before the deadline", name)
+		}
+		time.Sleep(min(lockPoll, remaining))
+	}
+}
+
+// lockSession locks the screen with Toren Lock, the default locker.
 func lockSession() string {
 	if err := ensureSessionLocked(time.Now().Add(lockWait)); err != nil {
 		return "err lock: " + err.Error()
@@ -198,36 +339,36 @@ func lockSession() string {
 
 // ensureSessionLocked serializes launch-to-locked. The process-local mutex keeps
 // two requests (a keybind and logind's Lock signal, say) from starting two
-// lockers; a second hyprlock would be refused by the compositor anyway.
+// lockers; a second locker would be refused by the compositor anyway.
+//
+// Toren Lock is the default locker and is tried first. When it is not
+// installed, crashes instantly, or never takes the lock, the desktop shell's
+// own WlSessionLock is asked next; hyprlock is the last resort for a machine
+// with neither. A failed attempt never fails the request while a later locker
+// is still untried. The deadline bounds the first attempt's start; each
+// attempt then gets its own lockWait budget in waitLocked/shellLock.
 func ensureSessionLocked(deadline time.Time) error {
 	lockRequestMu.Lock()
 	defer lockRequestMu.Unlock()
 
-	if lockProcessRunning() {
+	if lockProcessRunning() || torenLockRunning() {
 		return nil
 	}
 	if !deadline.After(time.Now()) {
 		return fmt.Errorf("lock deadline already expired")
 	}
+	if err := torenLockStarter(); err == nil {
+		if err := waitLocked(torenLockRunning, "toren-lock"); err == nil {
+			return nil
+		}
+	}
+	if shellLock(time.Now().Add(lockWait)) {
+		return nil
+	}
 	if err := lockStarter(); err != nil {
 		return err
 	}
-	for {
-		if lockProcessRunning() {
-			// Past the settle the surface is up; an immediate exit (hyprlock
-			// refusing to start) has already emptied the process table.
-			time.Sleep(lockSettle)
-			if lockProcessRunning() {
-				return nil
-			}
-			return fmt.Errorf("hyprlock exited right after starting")
-		}
-		remaining := time.Until(deadline)
-		if remaining <= 0 {
-			return fmt.Errorf("hyprlock did not start before the deadline")
-		}
-		time.Sleep(min(lockPoll, remaining))
-	}
+	return waitLocked(lockProcessRunning, "hyprlock")
 }
 
 // spawnLocker starts hyprlock detached, so it survives a daemon restart (the

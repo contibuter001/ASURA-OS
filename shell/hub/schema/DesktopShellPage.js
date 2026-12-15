@@ -1007,6 +1007,30 @@ var rows = [
     },
     {
         "tab": "Lock screen",
+        "group": "WALLPAPER",
+        "key": "lock.wallpaper.mode",
+        "ctl": "seg",
+        "label": "Lock screen wallpaper",
+        "desc": "Match the desktop wallpaper, or pin a picture used only while locked. A video desktop uses its still frame, never the video",
+        "def": "desktop",
+        "opts": ["Desktop", "Custom"],
+        "map": {
+            "Desktop": "desktop",
+            "Custom": "custom"
+        }
+    },
+    {
+        "tab": "Lock screen",
+        "group": "WALLPAPER",
+        "key": "lock.wallpaper.path",
+        "ctl": "text",
+        "label": "Custom lock wallpaper",
+        "desc": "Absolute path to a PNG, JPEG, WebP, GIF or BMP; used when the lock screen wallpaper is Custom",
+        "def": "",
+        "eg": "/usr/share/toren/backgrounds/eva-berserk.jpg"
+    },
+    {
+        "tab": "Lock screen",
         "group": "LOCK SCREEN",
         "key": "lock.blur.enable",
         "ctl": "sw",

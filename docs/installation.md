@@ -78,14 +78,16 @@ the mapping `luks-<UUID>`, and GRUB's command line gets `rd.luks.uuid=<UUID>` an
 
 ### Login after install
 
-Unencrypted installs enable SDDM when `usr/share/toren/session/sddm/toren.conf`,
-`sddm-greeter-qt6`, Weston, and the runit service `sddm` are present. The service is linked
-into `/etc/runit/runsvdir/default/sddm`, and tty1 does not auto-login. Plymouth is quit from
-`/etc/rc.local` so it does not cover the greeter.
+Unencrypted installs enable greetd when `usr/share/toren/session/greetd/config.toml`,
+`greetd`, Quickshell, Weston, and the runit service `greetd` are present. The configuration
+is copied to `/etc/greetd/config.toml`, the greeter's sudoers drop-in is installed, and the
+service is linked into `/etc/runit/runsvdir/default/greetd`. tty1 does not auto-login, and
+Plymouth is quit before the greeter draws.
 
-Encrypted installs do not enable SDDM. After the LUKS passphrase, tty1 auto-logs in as the
-new user (`agetty --autologin`) and `/etc/profile.d/toren-autologin.sh` starts
-`/usr/share/toren/session/toren-session`.
+Encrypted installs use the same greeter and append `[initial_session]` to the configuration.
+After the LUKS passphrase, greetd starts `/usr/share/toren/session/toren-session` as the new
+user once per boot without a second password; greetd's `/run/greetd.run` makes a logout land
+on the greeter rather than looping back into the desktop.
 
 ---
 

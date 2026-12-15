@@ -12,6 +12,7 @@ hl.monitor({
 local mainMod = "SUPER"
 
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("ghostty"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("toren-lock"))
 hl.bind(mainMod .. " + Q", hl.dsp.window.kill())
 hl.bind(mainMod .. " + C", hl.dsp.window.kill())
 hl.bind(mainMod .. " + M", hl.dsp.exit())

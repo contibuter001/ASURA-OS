@@ -55,8 +55,8 @@ And, for anything that is not documentation:
       `(cd system/hardware && go vet ./... && go test ./...)` are clean
 - [ ] `glib-compile-schemas --strict --dry-run shell/` is clean (the schemas are
       `shell/org.toren.shell.gschema.xml` and `shell/org.toren.desktop.gschema.xml`)
-- [ ] `sh shell/shell_test.sh`, `sh session/session_test.sh`, `sh session/greeter_test.sh` and
-      `sh tests/contract/qml.sh` pass. QML is under `shell/`, `shell-desktop/` and `session/`;
+- [ ] `sh shell/shell_test.sh`, `sh session/session_test.sh`, `sh session/greeter_test.sh`,
+      `sh session/toren-lock_test.sh` and `sh tests/contract/qml.sh` pass. QML is under `shell/`, `shell-desktop/` and `session/`;
       there is no `desktop/shell/`
 - [ ] Any new `LICENSE` matches the root `LICENSE`
 

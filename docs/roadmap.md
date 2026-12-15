@@ -131,12 +131,12 @@ Exit criterion: an Toren ISO boots on a clean machine into the live Wayland desk
 ## M5 — Session and portals
 
 _Status: the session is now wired end to end in source and packaged — entry
-point, the runit user services, the SDDM drop-in (packaged and installed on
-request, or by the installer on unencrypted installs) and all six registrations,
-with `toren doctor` asserting that every registration is installed and that
-every service points at a binary that exists. Encrypted installs hand off from
-the disk unlock prompt to the user's Wayland session, where hyprlock owns
-subsequent locking._
+point, the runit user services, the greetd configuration (packaged and installed
+by the installer, or by the command `toren greeter enable` prints) and all six
+registrations, with `toren doctor` asserting that every registration is
+installed and that every service points at a binary that exists. Encrypted
+installs hand off from the disk unlock prompt to the user's Wayland session
+through greetd's `[initial_session]`, where the shell lock surface owns subsequent locking (hyprlock fallback)._
 
 Before any shell work, because it validates the base-layer bet.
 
@@ -162,20 +162,21 @@ Before any shell work, because it validates the base-layer bet.
       configuration is actually being read
 - [x] The runit user services (`system/runit/user-services/`) — each is a
       `run` script naming the daemon it starts
-- [x] The SDDM drop-in — shipped (`session/sddm/toren.conf`, packaged to
-      `/usr/share/toren/session/sddm/toren.conf`). It sets
-      `DisplayServer=wayland`, `CompositorCommand=/usr/share/toren/session/toren-greeter`,
-      the greeter environment and the Toren theme directory. A package never
-      installs it to `/etc/sddm.conf.d/10-toren.conf` on its own: `toren greeter
-      enable` checks the greeter, theme and wrapper are present and prints the
-      `sudo install` command that copies it there, and the installer
-      (`installation/toren-installer.sh`) installs it and enables the SDDM runit
-      service on unencrypted installs. The greeter itself is an M6 item; see
+- [x] The greetd configuration — shipped (`session/greetd/config.toml`,
+      packaged to `/usr/share/toren/session/greetd/config.toml`). It sets
+      `vt = 7`, the `default_session` command
+      `/usr/share/toren/session/toren-greeter`, the `_greeter` user, and the
+      `greetd` PAM service. A package never installs it to
+      `/etc/greetd/config.toml` on its own: `toren greeter enable` checks the
+      daemon, surface and wrapper are present and prints the `sudo install`
+      command that copies it there, and the installer
+      (`installation/toren-installer.sh`) installs it, the sudoers drop-in and
+      the runit link. The surface itself is an M6 item; see
       [`docs/greeter.md`](greeter.md).
-- [ ] The Toren login screen verified inside real `sddm-greeter-qt6` under
-      Weston — the theme is tested with mock SDDM objects and offscreen
-      rendering, and has not yet run in the real greeter (see
-      [`docs/greeter.md`](greeter.md))
+- [ ] The Toren login screen verified inside real greetd and kiosk Weston — the
+      form is tested with plain properties and offscreen rendering, the greetd
+      conversation and IPC framing are tested separately, and a real graphical
+      login has not yet been run in CI (see [`docs/greeter.md`](greeter.md))
 - [x] All six registrations packaged, every one on the sanctioned list in
       [architecture.md](architecture.md), each a pointer to content under
       `/usr/share/toren/`
@@ -188,7 +189,7 @@ Before any shell work, because it validates the base-layer bet.
       Screenshot portal at all and a screenshot keybinding produces nothing
 - [x] Verified under a screenshot round trip — both the granted path (the dispatcher returns a real PNG) and the consent path (the GTK access dialog appears; Allow stores the permission, Deny is remembered silently in the permission store under app id "") — raw guest serial output in the Stage 4 verification run
 - [ ] Verified under screen sharing, camera access, the GTK file chooser and a secret round-trip — none of which can be done without a display
-- [x] Encrypted boot authentication flows directly into the user session without a passwordless sudo rule; hyprlock handles session locking
+- [x] Encrypted boot authentication flows directly into the user session without a passwordless sudo rule; the shell lock surface handles session locking, with hyprlock as fallback
 
 M6 owns the shell. The `quickshell` runit service reads
 `/usr/share/toren/shell` with `quickshell -p`.
@@ -226,16 +227,18 @@ catalogue, the notification server and the settings bridge — and it is package
 Quickshell is no longer source-only: it is in `system/packages-void.yaml` and
 the Hyprland stack the live ISO installs, and the default desktop is
 `shell-desktop/` (see M4). What is still unproven is narrower than it was: per
-[`docs/greeter.md`](greeter.md) the login theme has been driven with mock SDDM
-objects and rendered offscreen, but has never run inside real
-`sddm-greeter-qt6` under Weston. The encrypted QEMU installer E2E verifies the
-boot path through runit stage 2 before the shell owns the Wayland session._
+[`docs/greeter.md`](greeter.md) the login form has been driven with plain
+properties and rendered offscreen, but a real graphical login through greetd
+under kiosk Weston has not been run in CI. The encrypted QEMU installer E2E
+verifies the boot path through runit stage 2 before the shell owns the Wayland
+session._
 
 - [x] `toren-greeter` (`session/toren-greeter`), which starts a kiosk Weston
-  (`shell=kiosk-shell.so` in a generated `weston.ini`) hosting the SDDM greeter
-  and Toren's login surface. The SDDM drop-in points at it, so the login screen
-  cannot be enabled without it. M6 owns it because it is a Quickshell surface
-  like everything else on the desktop. See [`docs/greeter.md`](greeter.md).
+  (`shell=kiosk-shell.so` in a generated `weston.ini`) hosting Toren's
+  Quickshell login surface. greetd's `default_session` points at it, so the
+  login screen cannot be enabled without it. M6 owns it because it is a
+  Quickshell surface like everything else on the desktop. See
+  [`docs/greeter.md`](greeter.md).
 - [x] `org.toren.shell` and `org.toren.desktop`, the schemas the shell reads
       (`shell/org.toren.shell.gschema.xml`, `shell/org.toren.desktop.gschema.xml`).
       The keys adoption imports into — `wallpaper-path`, `wallpaper-path-dark` —
@@ -271,19 +274,19 @@ boot path through runit stage 2 before the shell owns the Wayland session._
       to nothing until they are mapped onto the codepoints the archive's font has.
       The map is the missing piece, and it belongs in the bridge
 - [x] `toren-greeter` — the kiosk Weston wrapper, which is the part that can be
-      tested without a display, plus seventeen checks in `session/greeter_test.sh`
+      tested without a display, plus the checks in `session/greeter_test.sh`
       that run it against stubbed weston and modetest
-- [x] The login surface itself — the SDDM theme at
-      `session/sddm/themes/toren/Main.qml`, packaged to
-      `/usr/share/toren/session/sddm/themes/toren` and logging in through SDDM's
-      own API (`sddm.login`, so PAM authenticates). It ships in the package but
-      nothing installs the drop-in that enables it except `toren greeter enable`
-      (manual, by design) or the installer on unencrypted installs
-- [ ] The login surface verified in the real greeter: it has been driven with
-      mock SDDM objects under `qmltestrunner` and rendered offscreen, but never
-      run inside `sddm-greeter-qt6` under Weston — a real login succeeding, and a
-      second monitor behaving, are still to be checked (see
-      [`docs/greeter.md`](greeter.md))
+- [x] The login surface itself — `session/greeter/shell.qml` and
+      `session/greeter/Main.qml`, packaged to `/usr/share/toren/greeter` and
+      logging in by speaking greetd's IPC protocol (`toren greeter ipc` frames
+      it, PAM authenticates). It ships in the package but nothing installs the
+      configuration that enables it except `toren greeter enable` (manual, by
+      design) or the installer
+- [ ] The login surface verified in the real greeter: the form has been driven
+      under `qmltestrunner` and rendered offscreen, and the greetd conversation
+      and framing are tested without a display, but a real login through greetd
+      under kiosk Weston — and a second monitor behaving — are still to be
+      checked (see [`docs/greeter.md`](greeter.md))
 - [x] The notification server. `org.freedesktop.Notifications` is a
       session-scoped bus name and no daemon in the image holds it, so with the
       shell not running it every application that sends a notification gets an error
@@ -294,7 +297,9 @@ boot path through runit stage 2 before the shell owns the Wayland session._
 - [x] Idle policy in `org.toren.desktop` — dim, blank and lock timeouts, each
       independent, 0 meaning never — run by hypridle through the `toren-idle` runit
       service; `Idle.qml` draws the dim scrim
-- [x] The lock itself, by `hyprlock` rather than by the shell. That is a decision,
+- [x] The lock itself, by `hyprlock` rather than by the shell — since superseded: the
+      shell's `WlSessionLock` surface is now the lock, with `hyprlock` as the fallback when
+      no shell is running. That earlier choice was a decision,
       not a platform limit: Quickshell here links libpam and has `Quickshell.Services.Pam`.
       `hyprlock` is mature, runs as a process of its own, and is in the archive,
       so rule 2 settles it; every competing locker is now excluded, so the image has exactly one
@@ -391,7 +396,7 @@ been run against a real machine that was about to be switched._
 
 **Note:** This milestone documents the Ubuntu/APT-based adoption design. A Void/XBPS-based
 adoption would follow the same principles but with different package manager commands and
-no GDM dependency (Toren uses SDDM). The design in [`adopting-toren.md`](adopting-toren.md)
+no GDM dependency (Toren uses greetd). The design in [`adopting-toren.md`](adopting-toren.md)
 is preserved for reference.
 
 Switching an existing GNOME desktop on the base layer over to the Toren shell, in place,

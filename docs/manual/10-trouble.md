@@ -13,13 +13,15 @@
    **Ctrl+Alt+F3**, log in, and run `toren recovery` — a guided TTY menu
    covering doctor, a desktop reset, reinstalling shipped files,
    snapshots, the safe-mode session, and recent logs.
-4. **The Toren login screen (the SDDM theme) is the problem**:
+4. **The Toren login screen (greetd plus Quickshell) is the problem**:
    `toren greeter test` previews it for a minute. `toren greeter enable`
-   checks what is installed and prints the `sudo install` command for
-   `/etc/sddm.conf.d/10-toren.conf`; `toren greeter disable` prints the
-   matching `sudo rm` command — neither switches it by itself. If the
-   login screen fails, use the text console above and run that
-   `sudo rm /etc/sddm.conf.d/10-toren.conf` to turn it off.
+   checks what is installed and prints the commands that install
+   `/etc/greetd/config.toml` and link the service; `toren greeter disable`
+   prints the command that restores greetd's text greeter — neither switches
+   it by itself. If the login screen fails, use the text console above and
+   run that command (then `sudo sv restart greetd`) to return to the text
+   greeter. Deleting the file is not a recovery: greetd exits without a
+   configuration.
 5. **It broke after an update**: `toren snapshot` lists the system
    snapshots; `sudo toren rollback --system NAME` restores one, taking
    effect at the next reboot. The current root is kept aside, and

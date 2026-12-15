@@ -229,13 +229,11 @@ func revertOutputs() error {
 	})
 }
 
-// publishGreeterPrimary records the layout's main output where the login
-// greeter can read it. The greeter runs as the sddm user before any session
-// exists, so it cannot see the per-user compositor config that otherwise holds
-// the choice; without this hand-off it falls back to an internal-panel
-// heuristic and a desktop whose main is an external gets its login form on the
-// wrong screen. Best-effort: the file is created by tmpfiles on a packaged box,
-// and a checkout without it simply keeps today's behaviour.
+// publishGreeterPrimary records the layout's main output where a login
+// greeter can read it. The greeter runs as its own unprivileged account before
+// any session exists, so it cannot see the per-user compositor config that
+// otherwise holds the choice. Best-effort: the file is created by tmpfiles on a
+// packaged box, and a checkout without it simply keeps today's behaviour.
 func publishGreeterPrimary(layout []wm.OutputLayout) {
 	// The page's "Set as main" re-bases the layout so the chosen output sits at
 	// the global origin; a layout that predates that convention still has a

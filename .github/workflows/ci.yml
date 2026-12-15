@@ -146,6 +146,8 @@ jobs:
         run: sh session/session_test.sh
       - name: session/greeter_test.sh
         run: sh session/greeter_test.sh
+      - name: session/toren-lock_test.sh
+        run: sh session/toren-lock_test.sh
 
   hyprland-config:
     name: Session — Hyprland accepts hyprland.lua

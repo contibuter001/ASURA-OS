@@ -52,10 +52,10 @@ every boot.
 
 And the list of things Toren deliberately does **not** touch:
 
-- `/etc/sddm.conf` and `/etc/sddm.conf.d/` — the login manager's configuration. No package
-  writes it; the opt-in `10-toren.conf` drop-in is installed by the user, with the command
-  `toren greeter enable` prints.
-- `/etc/pam.d/sddm` and the rest of SDDM's own PAM service. The image build appends
+- `/etc/greetd/config.toml` — the login manager's configuration. No package writes it;
+  the installer copies it on a fresh system, and on an existing one the command
+  `toren greeter enable` prints does.
+- `/etc/pam.d/greetd` and the rest of greetd's own PAM service. The image build appends
   `session optional pam_turnstile.so` and `session optional pam_elogind.so` to
   `/etc/pam.d/system-login` (`installation/build-iso-void.sh`). The keyring is unlocked
   by the base layer's own PAM module.
@@ -181,24 +181,28 @@ should be supervised.
 
 ## The login manager and the session file
 
-The login manager is the base layer's, and Toren uses it as shipped.
+The login manager is **greetd**, and Toren supplies the greeter it starts.
 
 ### What it does
 
-1. Starts the greeter on the first virtual terminal.
-2. Authenticates the user through PAM, in the `sddm-session` service.
-3. Starts the session file the user selected, as that user, with the session's environment.
+1. greetd takes over `vt = 7` and starts the `default_session` command as `_greeter`.
+2. The command is `session/toren-greeter`: a kiosk Weston holding the DRM card, hosting
+   `quickshell -p /usr/share/toren/greeter/shell.qml`.
+3. The surface authenticates by speaking greetd's IPC protocol. greetd asks PAM, in the
+   `greetd` service.
+4. On success the surface sends `start_session` with the selected desktop's `Exec=` argv,
+   and exits. greetd then starts that session as the user.
+5. On an encrypted install, `[initial_session]` starts `toren-session` once per boot without
+   a second password; greetd records the run in `/run/greetd.run`, so a later logout lands
+   on the greeter.
 
-The greeter is a **Wayland** surface. The base layer's login manager has no Wayland greeter of
-its own, so Toren supplies one: `DisplayServer=wayland` in a drop-in under `/etc/sddm.conf.d/`,
-with `CompositorCommand` pointing at `toren-greeter`, which runs `weston --shell=kiosk` to hold
-the DRM card and hosts Toren's own login surface on it. The package manifest therefore excludes
-an Xorg server and ships `xorg-server-xwayland`, and nothing is needed for the login screen at all —
-which is the point. XWayland remains the compositor serving X11 applications inside the session;
-it is not a second session type, and it is not what draws the login screen.
+The package manifest excludes an Xorg server and ships `xorg-server-xwayland`. XWayland
+remains the compositor serving X11 applications inside the session; it is not a second
+session type, and it is not what draws the login screen.
 
 This is settled, and the reasoning is written up in
-[`architecture.md`](architecture.md#what-draws-the-login-screen).
+[`architecture.md`](architecture.md#what-draws-the-login-screen). The surface itself, its
+protocol, its power controls and its recovery path are in [`greeter.md`](greeter.md).
 
 ### The session file
 
@@ -501,9 +505,10 @@ cause.
 
 Everything a stock desktop shell used to provide is now the shell's job or the compositor's
 job. The notification server and the global shortcuts are the shell's outright, because no
-other component in the image provides them. The lock screen is not one of them: `hyprlock`
-is in the base layer's archive and does the locking, and `hypridle` owns the decision to lock;
-the shell only draws the dim scrim. Idle is the exception: it is split several ways, and
+other component in the image provides them. The lock screen is the shell's as well: its
+`WlSessionLock` surface draws one still wallpaper and authenticates through PAM, while
+`hypridle` owns the decision to lock and `hyprlock` remains only the fallback when the
+shell is not running. Idle is the exception: it is split several ways, and
 confusing the split is how a laptop ends up suspending with the screen unlocked.
 
 ### The notification server
@@ -612,22 +617,21 @@ doctor checks the configuration against.
 
 ### The lock screen
 
-**The shell does not draw the lock screen, and it does not speak PAM.** `hyprlock` does the
-locking, and that is a decision rather than a limit of the platform: Quickshell as built here
-links libpam and has `Quickshell.Services.Pam`, so a shell-drawn lock could authenticate.
-`hyprlock` is mature, it is in the base layer's archive, and it runs as a process of its own,
-apart from the shell. An earlier version of this section said the shell hosts the lock surface
-and authenticates itself, and a later one said there is no QML PAM API and that a shell-drawn
-lock would accept any password; neither was right.
+**The shell draws the lock screen and speaks PAM.** Its `WlSessionLock` surface authenticates
+through `Quickshell.Services.Pam` and draws exactly one still picture: the desktop wallpaper
+(its recorded still when the wallpaper is a video), or the custom file at
+`lock.wallpaper.path` when `lock.wallpaper.mode` is `custom`, falling back to the shipped
+still. Nothing animates behind the password field. Where no desktop shell is running, notably
+in Safe Mode, the standalone surface in `session/toren-lock/` (`toren-lock`, also the
+`Toren-Linux/toren-lock` repository) draws the same still.
 
 So the division is the one recorded in
 [`architecture.md`](architecture.md#the-shell): `hypridle` decides **when** —
 `toren-idle` runs it with the timeouts of `org.toren.desktop`'s `idle-*` keys — and
 `toren-shell lock` is the one command every trigger runs (the bind, hypridle's lock stage,
-`loginctl lock-session`, before sleep). That command runs `hyprlock`, and the shell only draws
-the dim scrim (`Idle.qml`). The base layer carries hyprlock, so under the base-layer rule
-Toren does not repackage it. Every competing locker is excluded, so the image has exactly one
-and which one is in front never depends on start order. [`lock.md`](lock.md) has the details.
+`loginctl lock-session`, before sleep). It starts Toren Lock first — the default locker —
+then asks the running shell, then falls back to `hyprlock`. [`lock.md`](lock.md) has the details, and [`greeter.md`](greeter.md) the separate,
+system-wide login wallpaper (`toren greeter wallpaper`).
 
 The `org.freedesktop.ScreenSaver` interface on the session bus is no longer the shell's. Its
 `Inhibit` and `UnInhibit` methods are what the base layer's portal Inhibit backend calls,
@@ -638,7 +642,7 @@ answering it.
 
 Before a suspend, hypridle runs `toren-shell lock` again and sets `inhibit_sleep = 3`, which
 delays the sleep until the session reports it is locked, so the machine does not suspend with
-the desktop showing. If hyprlock never starts, logind suspends after its own delay anyway.
+the desktop showing. If no locker ever reports the lock, logind suspends after its own delay anyway.
 
 ### Idle
 
@@ -652,8 +656,8 @@ unlocked.
   service runs hypridle with the three timeouts of `org.toren.desktop` (`idle-dim-seconds`,
   `idle-blank-seconds`, `idle-lock-seconds`; 0 means never). hypridle also honours D-Bus and
   elogind inhibitors, so a video or Keep Awake holds every stage.
-- **The shell draws the dim scrim** (`Idle.qml`) when hypridle says so, and locks nothing
-  itself. Screen-off is `hyprctl dispatch dpms off`, and there is no suspend stage.
+- **The shell draws the dim scrim** (`Idle.qml`) when hypridle says so. Screen-off is
+  `hyprctl dispatch dpms off`, and there is no suspend stage.
 - **The actions go through logind**, so the standard inhibitors apply. Locking is
   `toren-shell lock`, which `loginctl lock-session` reaches too.
 
@@ -860,7 +864,7 @@ greeter.
 of this — or from another session:
 
 ```bash
-sudo sv status sddm elogind seatd turnstiled
+sudo sv status greetd elogind seatd turnstiled
 cat ~/.local/state/toren/session.log
 ```
 
@@ -898,7 +902,7 @@ command.
 
 | Question                              | Why it matters                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~The login screen's display server~~ | **Settled** — SDDM in Wayland greeter mode with a Weston kiosk compositor hosted by Toren. The package manifest ships `xorg-server-xwayland` and does not install an Xorg server. See [architecture.md](architecture.md#what-draws-the-login-screen).                                                                                                   |
+| ~~The login screen's display server~~ | **Settled** — greetd owns the VT, and a kiosk Weston hosts Toren's Quickshell surface. The package manifest ships `xorg-server-xwayland` and does not install an Xorg server. See [architecture.md](architecture.md#what-draws-the-login-screen).                                                                                            |
 | ~~The Secret portal~~                 | **Settled** — `xdg-desktop-portal-lxqt`, named for Secret in `asura-portals.conf`; see [the portal seam](architecture.md#the-portal-seam). [The secret gap](#the-secret-gap) is the failure mode if it reopens.                                                                                                            |
 | The shell as a portal backend         | The shell owns `org.freedesktop.Notifications`, so every ordinary application is served. The portal's own Notification interface still resolves to the GTK backend, because the shell is not a registered portal backend. Whether it becomes one decides whether a portal client sees the shell's surface or a GTK window. |
 | The `toren-session` script's scope    | It is the session entry point today. Whether it also owns the pre-flight checks — the portal preference file, the PAM stack, the keyring — is not decided. The failure modes above are all "something was wrong and nobody was told", and that is the argument for it.                                                     |

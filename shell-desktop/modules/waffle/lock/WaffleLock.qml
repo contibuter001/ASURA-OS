@@ -33,53 +33,22 @@ LockScreen {
             interactables.switchToFocusedView();
         }
 
-        StyledImage {
+        // One still frame, chosen by the same rules as the ii lock surface:
+        // the desktop wallpaper (its recorded still for a clip) or a custom
+        // picture. No slide, no video, no GIF: the lock screen does not move.
+        LockWallpaper {
             id: bg
             z: 0
-            width: parent.width
-            height: parent.height
-            onStatusChanged: {
-                if (status === Image.Ready) {
-                    print("Lock wallpaper loaded");
-                    print(lockSurfaceItem.height);
-                    y = -lockSurfaceItem.height;
-                    openAnim.restart();
-                }
-            }
-            source: Config.options.background.wallpaperPath
-            fillMode: Image.PreserveAspectCrop
-
-            PropertyAnimation {
-                id: openAnim
-                target: bg
-                property: "y"
-                to: 0
-                duration: 350
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Looks.transition.easing.bezierCurve.easeIn
-            }
+            anchors.fill: parent
         }
 
         GaussianBlur {
             z: 1
             anchors.fill: bg
-            source: bg
-            radius: 100
-            samples: radius * 2 + 1
-            scale: root.passwordView ? 1.1 : 1
-            opacity: root.passwordView ? 1 : 0
-
-            Behavior on opacity {
-                animation: Looks.transition.opacity.createObject(this)
-            }
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: 400
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Looks.transition.easing.bezierCurve.easeIn
-                }
-            }
+            source: bg.imageItem
+            radius: Config.options.lock.blur.radius
+            samples: Math.round(Config.options.lock.blur.radius * 2 + 1)
+            visible: Config.options.lock.blur.enable
         }
 
         Interactables {

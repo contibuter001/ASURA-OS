@@ -1,0 +1,37 @@
+# Toren's greetd configuration.
+#
+# Packaged at /usr/share/toren/session/greetd/config.toml and installed to
+# /etc/greetd/config.toml by the installer or by the command
+# `toren greeter enable` prints. greetd's own package default runs agreety on
+# the first VT; this file starts Toren's graphical greeter on vt7 instead.
+#
+# The greeter is a kiosk Weston hosting the Quickshell surface in
+# /usr/share/toren/greeter. greetd puts its socket in GREETD_SOCK for the
+# default session, and Weston passes that through to Quickshell.
+#
+# Login authenticates through the "greetd" PAM service, which includes
+# system-local-login; that is where the image's pam_turnstile and pam_elogind
+# lines live, so the greeter session is registered with elogind. The greeter
+# session itself is opened through the same service: greetd's own default
+# "greetd-greeter" service is not shipped by the Void package, and greetd falls
+# back to the general service rather than failing (greetd's server.rs).
+#
+# vt7 is deliberate: Void's getty services own tty1..tty6, and leaving them
+# alone keeps Ctrl+Alt+F3 a usable recovery console when the greeter is broken.
+#
+# If the login screen is ever broken: switch to a text console with
+# Ctrl+Alt+F3, log in, and put the package's text greeter back:
+#
+#   sudo install -D -m 0644 /usr/share/toren/session/greetd/agreety.toml \
+#       /etc/greetd/config.toml && sudo sv restart greetd
+#
+# greetd exits when its configuration is missing, so removing this file is not
+# a recovery. docs/greeter.md has the whole path.
+
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/share/toren/session/toren-greeter"
+user = "_greeter"
+service = "greetd"

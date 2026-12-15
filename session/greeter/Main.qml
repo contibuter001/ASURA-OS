@@ -2,9 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// Login screen: clock, the person, a password, and a settings menu.
-// Power and battery sit at the top right. SDDM injects `sddm`, `userModel`
-// and `sessionModel`. Plain QtQuick only.
+// The login surface, drawn by Quickshell for greetd.
+//
+// This file is plain QtQuick and knows nothing about greetd or a socket. The
+// shell entry point (shell.qml) owns the greetd conversation, the account and
+// session lists, and the power actions; it feeds this surface through the
+// properties below and listens for the three signals. That keeps the surface
+// runnable under qmltestrunner with no daemon, no compositor and no display.
 Rectangle {
     id: root
 
@@ -12,148 +16,116 @@ Rectangle {
 
     readonly property real u: Math.max(1, height / 900)
     readonly property real fieldWidth: Math.min(width - 80 * u, 400 * u)
-    // SDDM has no daemon to talk to under --test-mode, so login is a no-op there.
-    property bool testMode: Qt.application.arguments.indexOf("--test-mode") >= 0
+
+    // A file:// URL. shell.qml turns the administrator's choice in /etc into
+    // this; the default is the picture the package ships. The property, not a
+    // hard-coded path, is what `toren greeter wallpaper` changes.
+    property string wallpaper: "file:///usr/share/toren/backgrounds/eva-berserk.jpg"
+    property var users: []                  // [{ name, label, face }]
+    property var sessions: []               // [{ name, file, argv }], Toren first
+    property int selectedSession: 0
+    property string rememberedUser: ""
+    property bool busy: false
+    property bool testMode: false
+    property string message: ""
+    property bool failed: false
+    property int resetToken: 0
+    property int chargePercent: -1
+    property string chargeStatus: ""
+    property bool canSuspend: true
+    property bool canReboot: true
+    property bool canPowerOff: true
+
+    readonly property bool chargeCharging: chargeStatus.toLowerCase() === "charging"
+    // Everything the user needs to know before a login can be attempted. The
+    // shell's message wins; when there is none, say what is missing instead of
+    // leaving a dead arrow button.
+    readonly property string statusMessage: {
+        if (message !== "")
+            return message
+        if (users.length === 0)
+            return qsTr("No accounts available")
+        if (sessions.length === 0)
+            return qsTr("No desktop session is installed")
+        return ""
+    }
 
     property string userName: ""
     property string userLabel: ""
     property string userFace: ""
-    property var sessions: []
-    property int sessionPos: 0
-    property string message: ""
-    property bool failed: false
     property bool settingsOpen: false
+    // Set while the shell clears the field after a failure, so the clear does
+    // not look like the user typing again and erase the error it came with.
+    property bool clearingPassword: false
 
-    // -1 hides the indicator (desktop, or sysfs unreadable). Tests and previews
-    // set these directly; the timer fills them from /sys when it can.
-    property int chargePercent: -1
-    property string chargeStatus: ""
-    readonly property bool chargeCharging: chargeStatus.toLowerCase() === "charging"
-    property bool chargeSysBlocked: false
-
-    // SDDM lists sessions alphabetically. Toren goes first and is preselected,
-    // so the greeter never makes the user hunt for the desktop they installed.
-    function rebuild() {
-        var toren = []
-        var rest = []
-        for (var i = 0; i < probe.count; ++i) {
-            var s = probe.itemAt(i)
-            if (!s)
-                continue
-            if (/(^|\/)toren\.desktop$/.test(s.file))
-                toren.push({ row: i, name: s.name })
-            else
-                rest.push({ row: i, name: s.name })
-        }
-        sessions = toren.concat(rest)
-        sessionPos = 0
-    }
+    signal loginRequested(string user, string password)
+    signal sessionSelected(int index)
+    signal powerRequested(string action)
+    signal passwordEdited()
 
     function login() {
-        failed = true
-        if (userName === "")
-            message = qsTr("Choose a user")
-        else if (sessions.length === 0)
-            message = qsTr("No desktop session is installed")
-        else if (testMode)
-            message = qsTr("Test mode: nothing was sent")
-        else {
-            failed = false
-            message = qsTr("Signing in…")
-            sddm.login(userName, password.text, sessions[sessionPos].row)
-        }
+        if (busy || userName === "" || sessions.length === 0)
+            return
+        root.loginRequested(userName, password.text)
     }
 
     function selectUser(name, label, face) {
         userName = name
-        userLabel = label
-        userFace = face
+        userLabel = label || name
+        userFace = face || ""
     }
 
-    function considerUser(index, name, label, face) {
-        if (name === userModel.lastUser || (index === 0 && userName === ""))
-            selectUser(name, label || name, face)
+    function chooseUser(index) {
+        if (index < 0 || index >= users.length)
+            return
+        var u = users[index]
+        selectUser(u.name, u.label, u.face || "")
     }
+
+    function pickRemembered() {
+        if (users.length === 0) {
+            userName = ""
+            userLabel = ""
+            userFace = ""
+            return
+        }
+        var pick = 0
+        for (var i = 0; i < users.length; ++i)
+            if (users[i].name === rememberedUser) {
+                pick = i
+                break
+            }
+        chooseUser(pick)
+    }
+
+    onUsersChanged: pickRemembered()
+    // The shell learns the account and the list from the same helper; either
+    // may arrive first.
+    onRememberedUserChanged: pickRemembered()
+
+    // The shell bumps this after a failed password; a cleared field is what
+    // lets the next attempt start from a known state.
+    onResetTokenChanged: {
+        clearingPassword = true
+        password.text = ""
+        clearingPassword = false
+        password.forceActiveFocus()
+    }
+
+    // The password is the only field, so it is ready as soon as the screen is.
+    Component.onCompleted: password.forceActiveFocus()
 
     function closeSettings() {
         settingsOpen = false
         password.forceActiveFocus()
     }
 
-    // Qt refuses file:// XMLHttpRequest unless QML_XHR_ALLOW_FILE_READ=1.
-    // SDDM passes that in through GreeterEnvironment. A refused read, or no
-    // battery, leaves chargePercent at -1 and the indicator stays hidden.
-    function readSys(rel) {
-        if (chargeSysBlocked)
-            return ""
-        try {
-            var xhr = new XMLHttpRequest()
-            xhr.open("GET", "file:///sys/class/power_supply/" + rel, false)
-            xhr.send()
-            var body = xhr.responseText ? xhr.responseText.trim() : ""
-            if (xhr.status === 200 || (xhr.status === 0 && body !== ""))
-                return body
-        } catch (e) {
-            var msg = "" + e
-            if (msg.indexOf("Invalid state") >= 0 || msg.indexOf("disabled") >= 0)
-                chargeSysBlocked = true
-        }
-        return ""
-    }
-
-    function pollCharge() {
-        var names = ["BAT0", "BAT1", "BAT2", "BATT", "CMB0", "battery"]
-        for (var i = 0; i < names.length; ++i) {
-            var cap = readSys(names[i] + "/capacity")
-            if (cap === "")
-                continue
-            var n = parseInt(cap, 10)
-            if (isNaN(n))
-                continue
-            chargePercent = Math.max(0, Math.min(100, n))
-            chargeStatus = readSys(names[i] + "/status")
-            return
-        }
-        if (!chargeSysBlocked) {
-            chargePercent = -1
-            chargeStatus = ""
-        }
-    }
-
     Keys.onEscapePressed: function(event) {
         if (settingsOpen) {
             closeSettings()
             event.accepted = true
-        } else if (testMode && Window.window) {
-            Window.window.close()
-        }
-    }
-
-    Connections {
-        target: sddm
-        function onLoginFailed() {
-            // Clear the field first: editing it clears the message.
-            password.text = ""
-            root.failed = true
-            root.message = qsTr("Incorrect password")
-            password.forceActiveFocus()
-        }
-    }
-
-    Connections {
-        target: sddm
-        // SDDM's greeter protocol: a successful login is acknowledged by the
-        // daemon and the greeter is then closed by SDDM itself, so there is
-        // nothing for the surface to do here beyond staying out of the way.
-        function onLoginSucceeded() {
-            root.message = qsTr("Signing in…")
-        }
-        // SDDM forwards messages from PAM (for example "Caps Lock is on").
-        // SDDM 0.21 emits one argument (type is undefined); treat an explicit
-        // type 0 as informational and avoid styling 1-arg info as an error.
-        function onInformationMessage(message, type) {
-            root.message = message
-            root.failed = (type !== undefined && type !== 0)
+        } else if (testMode) {
+            Qt.quit()
         }
     }
 
@@ -170,45 +142,27 @@ Rectangle {
         onTriggered: clock.now = new Date()
     }
 
-    Timer {
-        interval: 15000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.pollCharge()
-    }
-
-    Repeater {
-        id: probe
-        model: sessionModel
-        delegate: Item {
-            required property string name
-            required property string file
-        }
-        onItemAdded: Qt.callLater(root.rebuild)
-        onItemRemoved: Qt.callLater(root.rebuild)
-    }
-
-    // Picks the remembered user even while the settings menu is closed.
-    Repeater {
-        model: userModel
-        delegate: Item {
-            required property int index
-            required property string name
-            required property string realName
-            required property string icon
-            width: 0
-            height: 0
-            Component.onCompleted: root.considerUser(index, name, realName || name, icon)
-        }
-    }
-
     Image {
+        id: wallpaperImage
         anchors.fill: parent
-        source: "file:///usr/share/toren/backgrounds/eva-berserk.jpg"
+        // The binding follows the chosen picture; a bad file falls back to the
+        // shipped one instead of painting the bare window colour.
+        property string fallback: "file:///usr/share/toren/backgrounds/eva-berserk.jpg"
+        property string shown: root.wallpaper
+        source: shown
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true
+        onStatusChanged: {
+            if (status === Image.Error && shown !== fallback)
+                shown = fallback
+        }
+        Connections {
+            target: root
+            function onWallpaperChanged() {
+                wallpaperImage.shown = root.wallpaper
+            }
+        }
     }
 
     Rectangle {
@@ -332,9 +286,10 @@ Rectangle {
                 focus: true
                 clip: true
                 selectByMouse: true
+                enabled: !root.busy
                 onAccepted: root.login()
-                // Typing again clears the last error.
-                onTextChanged: if (root.failed) root.message = ""
+                // Typing again clears the last error, which the shell owns.
+                onTextChanged: if (root.failed && !root.clearingPassword) root.passwordEdited()
             }
             Text {
                 objectName: "passwordHint"
@@ -419,7 +374,7 @@ Rectangle {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: root.message
+                text: root.statusMessage
                 color: root.failed ? "#ff8f86" : "#dedee6"
                 font.pixelSize: 14 * root.u
             }
@@ -587,25 +542,25 @@ Rectangle {
                 spacing: 2 * root.u
 
                 Chip {
-                    visible: sddm.canSuspend
+                    visible: root.canSuspend
                     text: qsTr("Sleep")
                     mark: "sleep"
                     quiet: true
-                    onClicked: sddm.suspend()
+                    onClicked: root.powerRequested("suspend")
                 }
                 Chip {
-                    visible: sddm.canReboot
+                    visible: root.canReboot
                     text: qsTr("Restart")
                     mark: "restart"
                     quiet: true
-                    onClicked: sddm.reboot()
+                    onClicked: root.powerRequested("reboot")
                 }
                 Chip {
-                    visible: sddm.canPowerOff
+                    visible: root.canPowerOff
                     text: qsTr("Shut down")
                     mark: "power"
                     quiet: true
-                    onClicked: sddm.powerOff()
+                    onClicked: root.powerRequested("poweroff")
                 }
             }
 
@@ -650,7 +605,7 @@ Rectangle {
             spacing: 8 * root.u
 
             Text {
-                visible: userModel.count > 0
+                visible: root.users.length > 0
                 text: qsTr("Profiles")
                 color: "#a4a4ae"
                 font.pixelSize: 11 * root.u
@@ -660,24 +615,22 @@ Rectangle {
             }
 
             Column {
-                visible: userModel.count > 0
+                visible: root.users.length > 0
                 width: parent.width
                 spacing: 6 * root.u
 
                 Repeater {
-                    model: userModel
+                    model: root.users
                     delegate: Chip {
                         required property int index
-                        required property string name
-                        required property string realName
-                        required property string icon
+                        required property var modelData
                         width: 268 * root.u
                         height: 36 * root.u
-                        text: realName || name
-                        face: icon
-                        active: name === root.userName
+                        text: modelData.label || modelData.name
+                        face: modelData.face || ""
+                        active: modelData.name === root.userName
                         onClicked: {
-                            root.selectUser(name, realName || name, icon)
+                            root.chooseUser(index)
                             root.closeSettings()
                         }
                     }
@@ -685,7 +638,7 @@ Rectangle {
             }
 
             Rectangle {
-                visible: userModel.count > 0 && root.sessions.length > 0
+                visible: root.users.length > 0 && root.sessions.length > 0
                 width: parent.width
                 height: 1
                 color: "#33ffffff"
@@ -714,9 +667,9 @@ Rectangle {
                         width: 268 * root.u
                         height: 36 * root.u
                         text: modelData.name
-                        active: index === root.sessionPos
+                        active: index === root.selectedSession
                         onClicked: {
-                            root.sessionPos = index
+                            root.sessionSelected(index)
                             root.closeSettings()
                         }
                     }

@@ -235,13 +235,16 @@ grep -Fq 'ctrl+shift+c=copy_to_clipboard' "$REPO_ROOT/apps/ghostty/config"
 grep -Fq 'ATTR{type}=="Mains"' "$REPO_ROOT/system/udev/99-toren-power.rules"
 test -x "$REPO_ROOT/system/runit/services/toren-sysd/log/run"
 grep -Fq 'svlogd' "$REPO_ROOT/system/runit/services/toren-sysd/log/run"
-grep -Fq 'sddm' "$MANIFEST"
+grep -Eq '^[[:space:]]+- greetd$' "$MANIFEST"
 grep -Eq '^[[:space:]]+- weston$' "$MANIFEST"
 grep -Fq 'install -m 0755 "$REPO_ROOT/session/$s" "$INCLUDE_DIR/usr/share/toren/session/$s"' "$SCRIPT"
-if grep -Fq 'greetd' "$MANIFEST"; then
-	echo "build-iso-void_test: greetd found in manifest" >&2
+if grep -Fq 'sddm' "$MANIFEST"; then
+	echo "build-iso-void_test: sddm found in manifest" >&2
 	exit 1
 fi
+# The login surface and its greetd configuration are staged for the installer.
+grep -Fq 'session/greeter' "$SCRIPT"
+grep -Fq 'session/greetd' "$SCRIPT"
 grep -Fq 'zoxide' "$MANIFEST"
 grep -Fq 'fzf' "$MANIFEST"
 # Neovim is the primary editor ($EDITOR / $VISUAL).

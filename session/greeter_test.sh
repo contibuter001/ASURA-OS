@@ -7,15 +7,17 @@
 # it is "does it come up anyway". Every branch that fails has to fall back to
 # plain Weston rather than exit.
 #
-# It is run rather than unit-tested, for the same reason toren-session is: the
-# properties are about how /bin/sh behaves, and the only way to know that is to
-# run it.
+# The wrapper is run rather than unit-tested, for the same reason toren-session
+# is: the properties are about how /bin/sh behaves, and the only way to know
+# that is to run it.
 #
 # Usage: session/greeter_test.sh
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 GREETER="$REPO_ROOT/session/toren-greeter"
+GREETD="$REPO_ROOT/session/greetd"
+SURFACE="$REPO_ROOT/session/greeter"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -35,6 +37,7 @@ cat > "$WORK/weston" <<'STUB'
 #!/bin/sh
 echo "$@" > "$WESTON_ARGS"
 printf '%s\n' "${LIBSEAT_BACKEND:-}" > "$WORK_LIBSEAT"
+printf '%s\n' "${TOREN_GREETER_WALLPAPER:-}" > "$WORK_WALLPAPER"
 case "$1" in
     --config=*) cat "${1#--config=}" > "$WESTON_CONFIG" ;;
 esac
@@ -53,7 +56,7 @@ STUB
 }
 
 run_greeter() {
-    WORK_LIBSEAT="$WORK/libseat" \
+    WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
     WESTON_ARGS="$WORK/args" WESTON_CONFIG="$WORK/weston.ini" \
     ASURA_WESTON="$WORK/weston" ASURA_MODETEST="$WORK/modetest" \
     ASURA_KEYBOARD="${KEYBOARD_CONF:-$WORK/no-keyboard-file}" \
@@ -77,7 +80,8 @@ rc=0; run_greeter >/dev/null || rc=$?
 check "it runs when modetest output cannot be parsed" $rc
 
 # The one that matters most: the tool is missing entirely.
-rc=0; WORK_LIBSEAT="$WORK/libseat" WESTON_ARGS="$WORK/args" WESTON_CONFIG="$WORK/weston.ini" \
+rc=0; WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
+    WESTON_ARGS="$WORK/args" WESTON_CONFIG="$WORK/weston.ini" \
     ASURA_WESTON="$WORK/weston" ASURA_MODETEST="$WORK/does-not-exist" \
     "$GREETER" >/dev/null 2>&1 || rc=$?
 check "it runs when modetest is not installed" $rc
@@ -125,9 +129,9 @@ run_greeter >/dev/null
 rc=0; grep -q '^locker=false$' "$WORK/weston.ini" || rc=$?
 check "the session locker is off" $rc
 
-rc=0; grep -q 'command=.*/usr/bin/quickshell -p /usr/share/toren/greeter$' \
+rc=0; grep -q 'command=.*/usr/bin/quickshell -p /usr/share/toren/greeter/shell.qml$' \
     "$WORK/weston.ini" || rc=$?
-check "the login surface is named" $rc
+check "the Quickshell login surface is named" $rc
 
 # The greeter has no session to lock. A kiosk Weston that thinks it is a desktop
 # is a window manager with no windows.
@@ -153,45 +157,141 @@ run_greeter >/dev/null
 rc=0; ! grep -q '^keymap_' "$WORK/weston.ini" || rc=$?
 check "without a keyboard file weston keeps its default and still starts" $rc
 
-# /etc/environment sets LIBSEAT_BACKEND=seatd globally, which unprivileged sddm
-# cannot open; when elogind is present and /run/seatd.sock isn't writable, it
-# must switch to logind anyway.
+# /etc/environment sets LIBSEAT_BACKEND=seatd globally, and the installer adds
+# _greeter to _seatd so the seatd socket is usually the one to use. This case is
+# the machine where that group membership is missing: when elogind is present
+# the wrapper must switch to logind rather than leave Weston without a seat.
 mkdir -p "$WORK/elogind"
 LIBSEAT_BACKEND=seatd ASURA_SEATD_SOCK="$WORK/no-seatd.sock" ASURA_ELOGIND_DIR="$WORK/elogind" \
     run_greeter >/dev/null
 rc=0; grep -qx 'logind' "$WORK/libseat" || rc=$?
 check "it overrides LIBSEAT_BACKEND=seatd to logind when seatd socket is unwritable" $rc
 
-# --------------------------------------------------------------- the SDDM theme
+# -------------------------------------------------------------- the wallpaper
 echo
-echo "checking the SDDM theme"
-THEME="$REPO_ROOT/session/sddm/themes/toren"
+echo "checking the login wallpaper"
 
-# Without this line SDDM looks for the Qt5 greeter, which 26.04 does not ship,
-# and quietly shows its built-in theme instead.
-rc=0; grep -q '^QtVersion=6$' "$THEME/metadata.desktop" || rc=$?
-check "the theme asks for the Qt6 greeter" $rc
+# The wrapper names the picture in the environment; the surface turns that path
+# into a URL. Without a choice the package's still is used, which is the one
+# thing that must never depend on a user's home being readable.
+run_greeter >/dev/null
+rc=0; grep -qx '/usr/share/toren/backgrounds/eva-berserk.jpg' "$WORK/wallpaper" || rc=$?
+check "the shipped still is the default login wallpaper" $rc
 
-# qmllint cannot see the names SDDM injects (sddm, userModel, sessionModel), so
-# it warns about them; only a real error fails.
-QMLLINT=$(command -v qmllint6 || ( [ -x /usr/lib/qt6/bin/qmllint ] && echo /usr/lib/qt6/bin/qmllint ) || command -v qmllint || echo /usr/lib/qt6/bin/qmllint)
-if [ -x "$QMLLINT" ]; then
-    rc=0; lint=$("$QMLLINT" "$THEME/Main.qml" "$THEME/Chip.qml" 2>&1) || { rc=1; echo "$lint"; }
-    check "the theme's QML parses" $rc
+rc=0
+grep -q 'TOREN_GREETER_WALLPAPER' "$GREETER" &&
+    grep -q '/etc/toren/greeter-wallpaper' "$GREETER" || rc=1
+check "the wrapper reads the administrator's choice" $rc
+
+rc=0
+grep -q 'TOREN_GREETER_WALLPAPER' "$SURFACE/shell.qml" &&
+    grep -q 'wallpaper: root.wallpaper' "$SURFACE/shell.qml" || rc=1
+check "the surface asks for the chosen picture" $rc
+
+rc=0
+grep -q 'property string wallpaper' "$SURFACE/Main.qml" &&
+    grep -q 'source: shown' "$SURFACE/Main.qml" &&
+    grep -q 'Image.Error' "$SURFACE/Main.qml" || rc=1
+check "the surface falls back when the picture cannot be read" $rc
+
+rc=0; [ -f "$REPO_ROOT/public/wallpapers/eva-berserk.jpg" ] || rc=$?
+check "the default picture is in the repository" $rc
+
+# --------------------------------------------------------------- the greetd side
+echo
+echo "checking the greetd configuration"
+CONFIG="$GREETD/config.toml"
+
+rc=0; [ -f "$CONFIG" ] || rc=$?
+check "the greetd configuration is shipped" $rc
+
+rc=0; grep -qx 'vt = 7' "$CONFIG" || rc=$?
+check "greetd owns vt7, leaving tty1..tty4 as recovery consoles" $rc
+
+rc=0
+grep -q '^command = "/usr/share/toren/session/toren-greeter"$' "$CONFIG" &&
+    grep -q '^user = "_greeter"$' "$CONFIG" &&
+    grep -q '^service = "greetd"$' "$CONFIG" || rc=1
+check "the default session is the Toren wrapper, as _greeter, through PAM" $rc
+
+# Void's package creates _greeter, not upstream greetd's "greeter". A config
+# naming the wrong one makes greetd exit before the greeter exists.
+rc=0; ! grep -q '^user = "greeter"' "$CONFIG" || rc=$?
+check "the configuration does not name the upstream greeter account" $rc
+
+if command -v python3 >/dev/null 2>&1; then
+    rc=0; python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$CONFIG" 2>"$WORK/toml" || { rc=1; cat "$WORK/toml"; }
+    check "the configuration is valid TOML" $rc
 else
-    echo "skip  — qmllint is not installed, so the theme's QML was not parsed"
+    echo "skip  — python3 is not installed, so the TOML was not parsed"
 fi
 
-# The theme cannot run without a display manager, so it runs here against
-# stand-ins for what SDDM injects, on Qt's offscreen platform.
+# greetd exits when /etc/greetd/config.toml is missing, so `toren greeter
+# disable` has to restore a working configuration rather than delete one.
+FALLBACK="$GREETD/agreety.toml"
+rc=0; [ -f "$FALLBACK" ] || rc=$?
+check "the text greeter's fallback configuration is shipped" $rc
+
+rc=0
+grep -qx 'command = "agreety --cmd /bin/sh"' "$FALLBACK" &&
+    grep -qx 'user = "_greeter"' "$FALLBACK" &&
+    grep -qx 'vt = 7' "$FALLBACK" || rc=1
+check "the fallback runs agreety as _greeter on the greeter's VT" $rc
+
+if command -v python3 >/dev/null 2>&1; then
+    rc=0; python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$FALLBACK" 2>"$WORK/toml" || { rc=1; cat "$WORK/toml"; }
+    check "the fallback configuration is valid TOML" $rc
+fi
+
+# The greeter runs unprivileged; power and the splash handoff need exactly
+# these commands and nothing else.
+SUDOERS="$GREETD/sudoers"
+rc=0
+grep -q '^_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH$' "$SUDOERS" &&
+    grep -q '/usr/bin/loginctl poweroff' "$SUDOERS" &&
+    grep -q '/usr/bin/plymouth --quit' "$SUDOERS" || rc=1
+check "the sudoers drop-in grants only power and plymouth to _greeter" $rc
+
+if command -v visudo >/dev/null 2>&1; then
+    rc=0; visudo -cf "$SUDOERS" >/dev/null 2>"$WORK/visudo" || { rc=1; cat "$WORK/visudo"; }
+    check "the sudoers drop-in parses" $rc
+else
+    echo "skip  — visudo is not installed, so the sudoers drop-in was not parsed"
+fi
+
+# --------------------------------------------------------------- the surface
+echo
+echo "checking the Quickshell surface"
+
+for f in shell.qml Main.qml Chip.qml; do
+    rc=0; [ -f "$SURFACE/$f" ] || rc=$?
+    check "$f is shipped" $rc
+done
+
+# The bridge is the only reason QML can speak greetd's framed protocol.
+rc=0; grep -q 'greeter", "ipc"' "$SURFACE/shell.qml" || rc=$?
+check "the surface asks toren for the greetd IPC bridge" $rc
+
+# qmllint cannot see Quickshell's types without the module, so the entry point
+# is checked by the shell above and the two plain-QtQuick files are linted.
+QMLLINT=$(command -v qmllint6 || ( [ -x /usr/lib/qt6/bin/qmllint ] && echo /usr/lib/qt6/bin/qmllint ) || command -v qmllint || echo /usr/lib/qt6/bin/qmllint)
+if [ -x "$QMLLINT" ]; then
+    rc=0; lint=$("$QMLLINT" "$SURFACE/Main.qml" "$SURFACE/Chip.qml" 2>&1) || { rc=1; echo "$lint"; }
+    check "the surface's plain QML parses" $rc
+else
+    echo "skip  — qmllint is not installed, so the surface's QML was not parsed"
+fi
+
+# The surface cannot run without greetd, so it runs here against plain
+# properties instead, on Qt's offscreen platform.
 QMLTEST=$(command -v qmltestrunner6 || ( [ -x /usr/lib/qt6/bin/qmltestrunner ] && echo /usr/lib/qt6/bin/qmltestrunner ) || command -v qmltestrunner || echo /usr/lib/qt6/bin/qmltestrunner)
 if [ -x "$QMLTEST" ]; then
     rc=0
-    lint=$(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$QMLTEST" \
-        -input "$REPO_ROOT/session/sddm/theme_test.qml" 2>&1) || { rc=1; echo "$lint"; }
-    check "the theme logs in, reports a failure and orders sessions (mock SDDM)" $rc
+    out=$(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$QMLTEST" \
+        -input "$SURFACE/theme_test.qml" 2>&1) || { rc=1; echo "$out"; }
+    check "the surface logs in, reports a failure and orders sessions" $rc
 else
-    echo "skip  — qmltestrunner is not installed, so the theme was not run"
+    echo "skip  — qmltestrunner is not installed, so the surface was not run"
 fi
 
 echo

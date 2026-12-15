@@ -1,0 +1,18 @@
+# The login screen without Toren's greeter.
+#
+# greetd needs a usable configuration even when Toren's own screen is broken.
+# It ships this file as /usr/share/toren/session/greetd/agreety.toml; installing
+# it over /etc/greetd/config.toml is what `toren greeter disable` prints, and it
+# is the recovery path in docs/greeter.md and docs/trouble.md. greetd exits if
+# its configuration is missing, so removing the file is not a recovery.
+#
+# This is the Void greetd package's own default: agreety, the bundled text
+# greeter, on vt7, as the package's unprivileged _greeter account. It logs in
+# and starts a shell, which is enough to repair or re-enable Toren's screen.
+
+[terminal]
+vt = 7
+
+[default_session]
+command = "agreety --cmd /bin/sh"
+user = "_greeter"

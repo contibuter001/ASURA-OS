@@ -161,7 +161,9 @@ session:
   packages:
     - pam
     - turnstile
-    - sddm
+    # The login manager: greetd owns the VT and authenticates through PAM;
+    # session/toren-greeter puts a kiosk Weston and the Quickshell surface on it.
+    - greetd
     - weston
     - wlogout
     - hypridle

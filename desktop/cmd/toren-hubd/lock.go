@@ -11,12 +11,11 @@ import (
 )
 
 // toren-hubd lock manages installed qylock skins behind Toren Settings. Picking
-// one swaps the in-session lock preference plus the SDDM greeter theme. Toren Store
-// owns upstream browsing and install-only downloads; Hub owns activation.
+// one swaps the in-session lock preference. Toren Store owns upstream browsing
+// and install-only downloads; Hub owns activation.
 //
 //	toren-hubd lock list                  installed skins + active one, as JSON
 //	toren-hubd lock set <slug>            activate an installed skin
-//	toren-hubd lock apply-greeter <slug>  install it as the SDDM greeter
 //
 // a skin = any folder under the themes dir with a Main.qml. slug = its path
 // under that dir (e.g. "clockwork/orbital"), exactly what lock.sh resolves

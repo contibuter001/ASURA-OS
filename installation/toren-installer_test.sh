@@ -150,13 +150,18 @@ if [ -z "$snippet_line" ] || [ -z "$mkconfig_line" ] || [ "$snippet_line" -gt "$
 	exit 1
 fi
 
-# Unencrypted installs enable SDDM's Wayland greeter and quit Plymouth on boot.
-grep -Fq 'etc/sddm.conf.d/10-toren.conf' "$INSTALLER" || {
-	echo "toren-installer_test: missing SDDM greeter drop-in installation" >&2
+# Unencrypted installs enable greetd's Quickshell greeter and quit Plymouth on
+# boot.
+grep -Fq 'etc/greetd/config.toml' "$INSTALLER" || {
+	echo "toren-installer_test: missing greetd configuration installation" >&2
 	exit 1
 }
-grep -Fq 'etc/runit/runsvdir/default/sddm' "$INSTALLER" || {
-	echo "toren-installer_test: missing SDDM runit service enablement" >&2
+grep -Fq 'etc/runit/runsvdir/default/greetd' "$INSTALLER" || {
+	echo "toren-installer_test: missing greetd runit service enablement" >&2
+	exit 1
+}
+grep -Fq 'etc/sudoers.d/zz-toren-greeter' "$INSTALLER" || {
+	echo "toren-installer_test: missing greeter sudoers drop-in installation" >&2
 	exit 1
 }
 grep -Fq 'plymouth --quit' "$INSTALLER" || {
@@ -164,19 +169,15 @@ grep -Fq 'plymouth --quit' "$INSTALLER" || {
 	exit 1
 }
 
-# SDDM handles graphical login for both encrypted (one-shot Autologin with
-# Relogin=false) and unencrypted installs, leaving tty1 free of terminal flashes
-# while rc.shutdown shows Plymouth during reboot/poweroff.
-grep -Fq '20-toren-autologin.conf' "$INSTALLER" || {
-	echo "toren-installer_test: missing SDDM autologin drop-in for encrypted installs" >&2
+# greetd handles graphical login for both encrypted (one-shot
+# [initial_session]) and unencrypted installs, leaving tty1 free of terminal
+# flashes while rc.shutdown shows Plymouth during reboot/poweroff.
+grep -Fq '[initial_session]' "$INSTALLER" || {
+	echo "toren-installer_test: missing greetd initial_session for encrypted installs" >&2
 	exit 1
 }
-grep -Fq 'Session=toren.desktop' "$INSTALLER" || {
-	echo "toren-installer_test: missing toren.desktop SDDM autologin session" >&2
-	exit 1
-}
-grep -Fq 'Relogin=false' "$INSTALLER" || {
-	echo "toren-installer_test: missing Relogin=false so logout opens the greeter" >&2
+grep -Fq 'toren-session' "$INSTALLER" || {
+	echo "toren-installer_test: missing toren-session initial command" >&2
 	exit 1
 }
 grep -Fq 'plymouth --quit --retain-splash' "$INSTALLER" || {

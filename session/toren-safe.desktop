@@ -2,7 +2,7 @@
 #
 # Packaged at /usr/share/toren/session/toren-safe.desktop and materialized to
 # /usr/share/wayland-sessions/toren-safe.desktop.
-# Provides a minimal rescue desktop in login managers (SDDM/GDM) with Hyprland
+# Provides a minimal rescue desktop in graphical login managers (greetd/GDM) with Hyprland
 # and a terminal window, bypassing desktop shells, user configs, and plugins.
 
 [Desktop Entry]

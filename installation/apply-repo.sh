@@ -115,7 +115,24 @@ put session/units /usr/share/toren/units
 put session/units /usr/share/toren/session/units
 put session/units /usr/lib/systemd/user
 put session/grub /usr/share/toren/session/grub
-put session/sddm /usr/share/toren/session/sddm
+put session/greeter /usr/share/toren/greeter
+put session/greetd /usr/share/toren/session/greetd
+# The portable still-wallpaper lock. Safe Mode's Super+L runs `toren-lock`,
+# and the desktop's lock vendors the same Wallpaper.qml.
+put session/toren-lock /usr/share/toren/session/toren-lock
+put_bin session/toren-lock/run /usr/bin/toren-lock
+chmod 0755 "$ROOT/usr/share/toren/session/toren-lock/run"
+# The greeter's power buttons and splash handoff run as _greeter. sudo refuses
+# a file anyone but root can write, so the mode is part of installing it.
+put_as session/greetd/sudoers /etc/sudoers.d/zz-toren-greeter
+if [ -f "$ROOT/etc/sudoers.d/zz-toren-greeter" ]; then
+	chmod 0440 "$ROOT/etc/sudoers.d/zz-toren-greeter"
+fi
+# Where `toren greeter wallpaper` puts the picture _greeter reads before login.
+# Only a live apply creates it; a package stage must not claim /var/lib/toren.
+if [ -z "$ROOT" ]; then
+	install -d -m 0755 /var/lib/toren/greeter
+fi
 for s in toren-hub toren-idle toren-installer-ui toren-pin toren-reload-cover toren-shot toren-wallpaper-ui toren-welcome toren-greeter; do
 	put_bin "session/$s" "/usr/bin/$s"
 	put_bin "session/$s" "/usr/share/toren/session/$s"

@@ -253,6 +253,8 @@ func runAdoptExecute(root string) int {
 	targetFiles := []string{
 		"/etc/sddm.conf",
 		"/etc/pam.d/sddm",
+		"/etc/greetd/config.toml",
+		"/etc/pam.d/greetd",
 		"/etc/environment",
 		"/etc/issue",
 		"/etc/motd",

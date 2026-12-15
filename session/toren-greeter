@@ -1,8 +1,10 @@
 #!/bin/sh
 # The login screen's compositor.
 #
-# SDDM runs this as CompositorCommand when the greeter is in Wayland mode. It
-# brings up a kiosk Weston and hosts Toren's own login surface on it.
+# greetd runs this as its default_session command, as the unprivileged _greeter
+# user. It brings up a kiosk Weston and hosts Toren's own login surface
+# (Quickshell, in $SHELL_DIR) on it. greetd puts its socket in GREETD_SOCK and
+# Weston passes the environment through, so the surface finds the daemon.
 #
 # A shell script, for the same reason the session entry point is one: this runs
 # before anything else exists, on a machine that may be in a bad way, and it has
@@ -19,15 +21,26 @@ set -eu
 # directory and both name /usr/share/toren/session explicitly for that reason.
 PREFIX=/usr/share/toren
 SHELL_DIR="$PREFIX/greeter"
+SHELL_ENTRY="$SHELL_DIR/shell.qml"
 WESTON_BIN=${ASURA_WESTON:-weston}
 MODETEST=${ASURA_MODETEST:-modetest}
 
-# SDDM runs CompositorCommand as the unprivileged sddm user inside an elogind
-# session (not in _seatd), and /etc/environment sets LIBSEAT_BACKEND=seatd
-# globally. Override seatd to logind when the seatd socket is absent or not
-# writable so Weston can open DRM via elogind.
+# greetd opens a PAM session for _greeter before exec'ing this script, and the
+# image's /etc/environment sets LIBSEAT_BACKEND=seatd globally. The installer
+# adds _greeter to _seatd, but a machine that predates that, or a package
+# install that did not, leaves the seatd socket unwritable; fall back to
+# logind, where greetd's PAM session is registered, so Weston can still open
+# DRM.
 SEATD_SOCK=${ASURA_SEATD_SOCK:-/run/seatd.sock}
 ELOGIND_DIR=${ASURA_ELOGIND_DIR:-/run/elogind}
+# runit starts greetd and seatd together, so the socket can be a moment late.
+# Waiting is cheaper than a login screen that cannot open DRM.
+if [ ! -S "$SEATD_SOCK" ] && [ -d /etc/sv/seatd ]; then
+    for _ in 1 2 3 4 5; do
+        [ -S "$SEATD_SOCK" ] && break
+        sleep 0.2
+    done
+fi
 if [ ! -w "$SEATD_SOCK" ] && { [ -z "${LIBSEAT_BACKEND:-}" ] || [ "$LIBSEAT_BACKEND" = "seatd" ]; }; then
     if [ -d "$ELOGIND_DIR" ] || [ -d /run/systemd/seats ] || pgrep -x elogind >/dev/null 2>&1; then
         export LIBSEAT_BACKEND=logind
@@ -42,6 +55,16 @@ if [ -z "${LIBGL_ALWAYS_SOFTWARE:-}" ]; then
        lspci 2>/dev/null | grep -qi "VMware\|VirtualBox\|QEMU"; then
         export LIBGL_ALWAYS_SOFTWARE=1
     fi
+fi
+
+# Dismiss the Plymouth boot splash before Weston claims DRM. The session does
+# the same on an encrypted boot, where greetd starts it directly. The sudoers
+# file installed with the greeter grants _greeter exactly these commands.
+if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+    sudo -n plymouth deactivate 2>/dev/null || true
+    sudo -n plymouth --quit --retain-splash --wait 2>/dev/null || \
+        sudo -n plymouth --quit --wait 2>/dev/null || \
+        sudo -n plymouth --quit 2>/dev/null || true
 fi
 
 CONFIG=$(mktemp -d)
@@ -125,12 +148,30 @@ fi
 
 # The login surface itself.
 #
-# The surface directory is named unconditionally and the shell binary is named
-# only if it exists, because the two failures are different. A missing directory
-# is Toren's, and a missing quickshell is the package's; Weston is started
-# either way, so the greeter comes up as a kiosk with nothing in it — visible,
-# and not a machine that will not boot.
+# The path is written unconditionally: a missing quickshell is the package's
+# problem, and Weston still starts, so the greeter comes up as a visible kiosk
+# with nothing in it rather than as a machine that will not boot.
 QUICKSHELL_BIN=${ASURA_QUICKSHELL:-/usr/bin/quickshell}
-printf '[shell]\ncommand=%s -p %s\n' "$QUICKSHELL_BIN" "$SHELL_DIR" >> "$INI"
+# The surface asks this tool for the accounts, the sessions and the greetd
+# bridge. Name it absolutely: the greeter's PATH is PAM's, not a user's.
+TOREN_BIN=${TOREN_BIN:-/usr/bin/toren}
+export TOREN_BIN
+
+# The still picture behind the form. `toren greeter wallpaper` copies the
+# chosen image to a world-readable path and names it in /etc; the package's
+# picture is the default. A missing or unreadable choice is not fatal: a login
+# screen with the wrong wallpaper still logs in, one that refuses to start does
+# not.
+GREETER_WALLPAPER=$PREFIX/backgrounds/eva-berserk.jpg
+if [ -r /etc/toren/greeter-wallpaper ]; then
+    chosen=
+    IFS= read -r chosen < /etc/toren/greeter-wallpaper || chosen=
+    case "$chosen" in
+        /*) [ -r "$chosen" ] && GREETER_WALLPAPER=$chosen ;;
+    esac
+fi
+export TOREN_GREETER_WALLPAPER=$GREETER_WALLPAPER
+
+printf '[shell]\ncommand=%s -p %s\n' "$QUICKSHELL_BIN" "$SHELL_ENTRY" >> "$INI"
 
 exec "$WESTON_BIN" --config="$INI"

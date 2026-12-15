@@ -109,6 +109,11 @@ Scope {
         function focus(): void {
             lockContext.shouldReFocus();
         }
+        // The lock state as the shell sees it; toren-shell polls this after
+        // activate to confirm the WlSessionLock (or hyprlock) took.
+        function locked(): bool {
+            return GlobalStates.screenLocked;
+        }
     }
 
     GlobalShortcut {

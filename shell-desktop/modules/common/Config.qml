@@ -363,6 +363,13 @@ Singleton {
             property JsonObject lock: JsonObject {
                 property bool useHyprlock: false
                 property bool launchOnStartup: false
+                // The lock surface draws a still picture. "desktop" follows
+                // the current wallpaper (a video uses its recorded still), so
+                // login and desktop can match; "custom" pins a different file.
+                property JsonObject wallpaper: JsonObject {
+                    property string mode: "desktop" // "desktop" | "custom"
+                    property string path: ""
+                }
                 property JsonObject blur: JsonObject {
                     property bool enable: true
                     property real radius: 100

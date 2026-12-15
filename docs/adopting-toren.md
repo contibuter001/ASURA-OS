@@ -1391,7 +1391,7 @@ to avoid pulling GNOME metapackages.
 | `switcheroo-control`                          | Hybrid GPU mux switching                                          | Hybrid laptops stuck on wrong GPU                                                      | `sudo apt install --no-install-recommends switcheroo-control`                  |
 | `rtkit`                                       | Real-time scheduling for PipeWire                                 | Audio crackles under load                                                              | `sudo apt install --no-install-recommends rtkit`                               |
 | `accountsservice`                             | User enumeration for SDDM greeter                                 | Login screen shows empty/uneditable user field                                         | `sudo apt install --no-install-recommends accountsservice`                     |
-| `sddm`                                        | Login manager (Toren Linux default)                               | No graphical login; adoption leaves GDM in place unless `--display-manager sddm`       | `sudo apt install --no-install-recommends sddm`                                |
+| `sddm`                                        | Optional login manager for the APT adoption path                  | No graphical login; adoption leaves GDM in place unless `--display-manager sddm`       | `sudo apt install --no-install-recommends sddm`                                |
 
 ### Toren-provided packages (not in Ubuntu archive)
 

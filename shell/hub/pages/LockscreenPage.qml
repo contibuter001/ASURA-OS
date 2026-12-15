@@ -7,17 +7,20 @@ import qs.Ui
 import qs.Ui.Singletons
 
 // Lockscreen settings page.
-// Backed by hyprlock (PAM authenticator), hypridle (inactivity daemon),
-// and the org.toren.desktop idle timeouts store.
+// The default desktop draws its own lock surface (or hyprlock, if chosen) and
+// authenticates through PAM; hypridle is the inactivity clock. Idle timeouts
+// live in org.toren.desktop. The wallpaper choice is a desktop-shell key, so
+// this page points at the page that owns it instead of writing it twice.
 Item {
     id: pg
 
     property var hub
     readonly property bool fullBleed: true
 
-    // Missing components probe: "hyprlock", "hypridle", or "idle-off"
+    // Missing-components probe: names of absent binaries, or idle-off.
+    // The daemon owns which engine locks, so the button only needs the client.
     property var missing: []
-    readonly property bool canLock: pg.missing.indexOf("hyprlock") < 0
+    readonly property bool canLock: pg.missing.indexOf("toren-shell") < 0
     readonly property bool idleRunning: pg.missing.indexOf("idle-off") < 0 && pg.missing.indexOf("hypridle") < 0
 
     // Stored idle seconds
@@ -53,7 +56,8 @@ Item {
         id: probeProc
         running: true
         command: ["sh", "-c",
-            "for t in hyprlock hypridle; do command -v $t >/dev/null || echo $t; done; "
+            "command -v toren-shell >/dev/null || echo toren-shell; "
+            + "command -v hypridle >/dev/null || echo hypridle; "
             + "pgrep -x hypridle >/dev/null 2>&1 || echo idle-off"]
         stdout: StdioCollector {
             onStreamFinished: pg.missing = text.trim().split("\n").filter(s => s !== "")
@@ -84,6 +88,55 @@ Item {
         id: setProc
     }
 
+    // The login screen runs before any account is authenticated, so its
+    // picture is a system-wide copy rather than a per-user setting. These
+    // commands write /etc and /var/lib and therefore go through pkexec; the
+    // report underneath is the same command reading what is installed.
+    property string greeterStatus: I18n.tr("Reading the login wallpaper…")
+
+    Process {
+        id: greeterStatusProc
+        running: true
+        command: ["toren", "greeter", "wallpaper", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = text.trim().split("\n").filter(s => s !== "");
+                pg.greeterStatus = lines.length > 0 ? lines.join("  ") : I18n.tr("The shipped picture is used.");
+            }
+        }
+    }
+
+    Process {
+        id: greeterActionProc
+        property bool failed: false
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() !== "") {
+                    greeterActionProc.failed = true;
+                    pg.greeterStatus = text.trim().split("\n")[0];
+                }
+            }
+        }
+        onExited: {
+            if (!failed)
+                greeterStatusProc.running = true;
+            failed = false;
+        }
+    }
+
+    function greeterAction(what) {
+        if (what === "sync") {
+            greeterActionProc.command = ["pkexec", "toren", "greeter", "wallpaper", "sync"];
+        } else if (what === "default") {
+            greeterActionProc.command = ["pkexec", "toren", "greeter", "wallpaper", "default"];
+        } else {
+            greeterActionProc.command = ["sh", "-c",
+                "p=$( (command -v zenity >/dev/null 2>&1 && zenity --file-selection --title='Login wallpaper' --file-filter='Pictures | *.png *.jpg *.jpeg *.webp *.gif *.bmp') || (command -v kdialog >/dev/null 2>&1 && kdialog --getopenfilename \"$HOME\" '*.png *.jpg *.jpeg *.webp *.gif *.bmp') ); "
+                + "[ -n \"$p\" ] && exec pkexec toren greeter wallpaper set \"$p\""];
+        }
+        greeterActionProc.running = true;
+    }
+
     Flickable {
         anchors.fill: parent
         contentWidth: width
@@ -107,10 +160,91 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: I18n.tr("hyprlock renders the lock surface and checks authentication with PAM. hypridle manages inactivity timeouts and power saving.")
+                text: I18n.tr("The desktop draws its own lock surface and checks the password with PAM; hypridle manages inactivity timeouts and power saving. The wallpaper follows the desktop unless set otherwise.")
                 color: Tokens.inkMuted
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fBody
+            }
+
+            SettingCard {
+                width: parent.width
+                title: I18n.tr("WALLPAPER")
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    label: I18n.tr("Lock screen wallpaper")
+                    desc: I18n.tr("Match the desktop wallpaper or pin a different still. Videos use their still frame, never the moving picture.")
+                    controlWidth: 110
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("CHOOSE")
+                        onAct: if (pg.hub) pg.hub.navigate("desktop-shell")
+                    }
+                }
+            }
+
+            SettingCard {
+                width: parent.width
+                title: I18n.tr("LOGIN SCREEN")
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    block: true
+                    label: I18n.tr("Login wallpaper")
+                    desc: pg.greeterStatus
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    label: I18n.tr("Match the desktop")
+                    desc: I18n.tr("Copies your current wallpaper, with a still frame in place of a video, to the login screen. Applies to every account.")
+                    controlWidth: 150
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("MATCH DESKTOP")
+                        onAct: pg.greeterAction("sync")
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    label: I18n.tr("A different picture")
+                    desc: I18n.tr("Pin a still of your own. Large pictures are copied once, so the login screen never reads your home directory.")
+                    controlWidth: 110
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("CHOOSE")
+                        onAct: pg.greeterAction("choose")
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    label: I18n.tr("The shipped picture")
+                    desc: I18n.tr("Goes back to the wallpaper Toren ships with.")
+                    controlWidth: 110
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("RESET")
+                        onAct: pg.greeterAction("default")
+                    }
+                }
             }
 
             SettingCard {
@@ -123,7 +257,7 @@ Item {
                     label: I18n.tr("Lock screen now")
                     desc: pg.canLock
                         ? I18n.tr("Locks the current session immediately.")
-                        : I18n.tr("hyprlock is not installed.")
+                        : I18n.tr("toren-shell is not installed.")
                     controlWidth: 110
 
                     Btn {

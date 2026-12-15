@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // parseBarEdge is the whole grammar of `bar <edge|all> <toggle|reveal|hide>`; a
@@ -128,6 +129,7 @@ func TestDispatchControlErrors(t *testing.T) {
 // exit-0-either-way contract, never fails. hyprlock holds the lock exactly as
 // long as it lives, so its process is the whole state.
 func TestLockStatus(t *testing.T) {
+	stubLockShell(t, func(string) (string, error) { return "", fmt.Errorf("no shell") })
 	old := lockProcessRunning
 	defer func() { lockProcessRunning = old }()
 	d := &daemon{}
@@ -139,9 +141,35 @@ func TestLockStatus(t *testing.T) {
 	}
 }
 
+// lock status also sees the desktop shell's own lock: with no hyprlock process,
+// the shell answering locked=true is what makes the session locked.
+func TestLockStatusSeesShellLock(t *testing.T) {
+	old := lockProcessRunning
+	defer func() { lockProcessRunning = old }()
+	lockProcessRunning = func() bool { return false }
+
+	d := &daemon{}
+	for locked, want := range map[bool]string{false: "unlocked", true: "locked"} {
+		answer := "false"
+		if locked {
+			answer = "true"
+		}
+		stubLockShell(t, func(verb string) (string, error) {
+			if verb != "locked" {
+				t.Errorf("lock status called %q, want only locked", verb)
+			}
+			return answer, nil
+		})
+		if got := d.dispatch("lock status"); got != want {
+			t.Fatalf("dispatch(lock status) with shell locked=%v = %q, want %q", locked, got, want)
+		}
+	}
+}
+
 // A lock with hyprlock already up starts nothing; one without starts it exactly
 // once, and a missing hyprlock is an error naming it.
 func TestLockStartsHyprlockOnce(t *testing.T) {
+	stubLockShell(t, func(string) (string, error) { return "", fmt.Errorf("no shell") })
 	oldRun, oldStart, oldSettle := lockProcessRunning, lockStarter, lockSettle
 	defer func() { lockProcessRunning, lockStarter, lockSettle = oldRun, oldStart, oldSettle }()
 	lockSettle = 0
@@ -162,6 +190,135 @@ func TestLockStartsHyprlockOnce(t *testing.T) {
 	lockStarter = func() error { return fmt.Errorf("hyprlock is not installed") }
 	if got := d.dispatch("lock"); got != "err lock: hyprlock is not installed" {
 		t.Fatalf("dispatch(lock) without hyprlock = %q", got)
+	}
+}
+
+// stubLockShell replaces the desktop shell's lock IPC for one test. Every lock
+// test stubs it: unstubbed, a live Quickshell on the developer's session would
+// answer, and the test would lock the real screen. It also stubs Toren Lock
+// out (not installed, never running) so the chain reaches the shell/hyprlock
+// attempts deterministically on a machine that has toren-lock installed;
+// tests for Toren Lock itself override these stubs.
+func stubLockShell(t *testing.T, call func(verb string) (string, error)) {
+	t.Helper()
+	old := lockShellCall
+	lockShellCall = call
+	oldRun, oldStart := torenLockRunning, torenLockStarter
+	torenLockRunning = func() bool { return false }
+	torenLockStarter = func() error { return fmt.Errorf("toren-lock is not installed") }
+	t.Cleanup(func() {
+		lockShellCall = old
+		torenLockRunning, torenLockStarter = oldRun, oldStart
+	})
+}
+
+// Toren Lock is the default locker: when it starts and takes the lock, neither
+// the desktop shell nor hyprlock is asked.
+func TestLockUsesTorenLockFirst(t *testing.T) {
+	stubLockShell(t, func(verb string) (string, error) {
+		t.Errorf("shell lock IPC called with %q, want no call when toren-lock locks", verb)
+		return "", fmt.Errorf("must not be called")
+	})
+	running, starts := false, 0
+	oldRun, oldStart, oldSettle := torenLockRunning, torenLockStarter, lockSettle
+	defer func() { torenLockRunning, torenLockStarter, lockSettle = oldRun, oldStart, oldSettle }()
+	lockSettle = 0
+	torenLockRunning = func() bool { return running }
+	torenLockStarter = func() error { starts++; running = true; return nil }
+	oldHyprRun, oldHyprStart := lockProcessRunning, lockStarter
+	defer func() { lockProcessRunning, lockStarter = oldHyprRun, oldHyprStart }()
+	lockProcessRunning = func() bool { return false }
+	lockStarter = func() error { t.Error("hyprlock started, want toren-lock only"); return nil }
+
+	d := &daemon{}
+	if got := d.dispatch("lock"); got != "ok" {
+		t.Fatalf("dispatch(lock) = %q, want ok", got)
+	}
+	if starts != 1 {
+		t.Fatalf("toren-lock started %d times, want 1", starts)
+	}
+	if got := d.dispatch("lock status"); got != "locked" {
+		t.Fatalf("lock status with toren-lock running = %q, want locked", got)
+	}
+}
+
+// When the desktop shell takes the lock, hyprlock is never spawned: activate
+// asks for it and locked confirms it, so the shell's WlSessionLock is the lock.
+func TestLockUsesDesktopShellFirst(t *testing.T) {
+	var verbs []string
+	stubLockShell(t, func(verb string) (string, error) {
+		verbs = append(verbs, verb)
+		if verb == "locked" {
+			return "true", nil
+		}
+		return "", nil
+	})
+	oldRun, oldStart := lockProcessRunning, lockStarter
+	defer func() { lockProcessRunning, lockStarter = oldRun, oldStart }()
+	lockProcessRunning = func() bool { return false }
+	starts := 0
+	lockStarter = func() error { starts++; return nil }
+
+	d := &daemon{}
+	if got := d.dispatch("lock"); got != "ok" {
+		t.Fatalf("dispatch(lock) = %q, want ok", got)
+	}
+	if starts != 0 {
+		t.Fatalf("hyprlock started %d times, want 0 when the shell locks", starts)
+	}
+	if want := []string{"activate", "locked"}; !reflect.DeepEqual(verbs, want) {
+		t.Fatalf("shell lock calls = %v, want %v", verbs, want)
+	}
+}
+
+// When the shell's lock IPC fails (no desktop shell running), the hyprlock path
+// still locks, and the shell's activate is what failed, not a silent no-op.
+func TestLockFallsBackToHyprlockWhenShellIPCErrors(t *testing.T) {
+	stubLockShell(t, func(verb string) (string, error) {
+		return "", fmt.Errorf("quickshell ipc: no instance")
+	})
+	oldRun, oldStart, oldSettle := lockProcessRunning, lockStarter, lockSettle
+	defer func() { lockProcessRunning, lockStarter, lockSettle = oldRun, oldStart, oldSettle }()
+	lockSettle = 0
+	running, starts := false, 0
+	lockProcessRunning = func() bool { return running }
+	lockStarter = func() error { starts++; running = true; return nil }
+
+	d := &daemon{}
+	if got := d.dispatch("lock"); got != "ok" {
+		t.Fatalf("dispatch(lock) = %q, want ok", got)
+	}
+	if starts != 1 {
+		t.Fatalf("hyprlock started %d times, want 1 after IPC failure", starts)
+	}
+}
+
+// A shell that accepts activate but never reports locked before the deadline
+// (hyprlock spawn failed, say) also falls through to the hyprlock path.
+func TestLockFallsBackWhenShellNeverReportsLocked(t *testing.T) {
+	stubLockShell(t, func(verb string) (string, error) {
+		if verb == "locked" {
+			return "false", nil
+		}
+		return "", nil
+	})
+	oldRun, oldStart, oldSettle, oldPoll, oldTimeout, oldWait := lockProcessRunning, lockStarter, lockSettle, lockPoll, lockShellTimeout, lockWait
+	defer func() {
+		lockProcessRunning, lockStarter, lockSettle, lockPoll, lockShellTimeout, lockWait = oldRun, oldStart, oldSettle, oldPoll, oldTimeout, oldWait
+	}()
+	lockSettle = 0
+	lockPoll = 5 * time.Millisecond
+	lockShellTimeout = 50 * time.Millisecond
+	lockWait = 80 * time.Millisecond
+	running, starts := false, 0
+	lockProcessRunning = func() bool { return running }
+	lockStarter = func() error { starts++; running = true; return nil }
+
+	if err := ensureSessionLocked(time.Now().Add(80 * time.Millisecond)); err != nil {
+		t.Fatalf("ensureSessionLocked = %v, want the hyprlock fallback to succeed", err)
+	}
+	if starts != 1 {
+		t.Fatalf("hyprlock started %d times, want 1 after the shell never locked", starts)
 	}
 }
 

@@ -1,0 +1,34 @@
+#!/bin/sh
+# The portable Toren lock screen.
+#
+# Runs Quickshell on the surface in this directory. It is used where the Toren
+# shell is not drawing a lock of its own, such as Safe Mode, and it can be
+# started by hand from any Wayland session:
+#
+#     toren-lock
+#
+# The picture follows the desktop wallpaper (a still frame when the desktop is
+# a video), or the file named by TOREN_LOCK_WALLPAPER. The surface unlocks with
+# PAM, exactly as the desktop's lock does.
+set -eu
+
+SELF=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+# A checkout runs the surface next to this script; an installed copy runs the
+# one in the package's session directory. `toren-lock` may live in /usr/bin,
+# where the QML is not a sibling, so both are named.
+SHELL_ENTRY=${TOREN_LOCK_ENTRY:-}
+if [ -z "$SHELL_ENTRY" ]; then
+    if [ -f "$SELF/shell.qml" ]; then
+        SHELL_ENTRY=$SELF/shell.qml
+    else
+        SHELL_ENTRY=/usr/share/toren/session/toren-lock/shell.qml
+    fi
+fi
+
+if [ ! -r "$SHELL_ENTRY" ]; then
+    echo "toren-lock: cannot find the lock surface at $SHELL_ENTRY" >&2
+    exit 1
+fi
+
+exec "${QUICKSHELL_BIN:-/usr/bin/quickshell}" -p "$SHELL_ENTRY"

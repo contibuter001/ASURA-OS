@@ -1,0 +1,13 @@
+# Toren's login screen: power actions and the boot-splash handoff.
+#
+# The greeter runs as greetd's unprivileged _greeter account. It has no session
+# of its own to ask logind to end, and plymouthd runs as root, so these exact
+# commands are the only passwordless privileges the login screen needs. Every
+# other sudo call still asks for a password, and the account cannot run a shell
+# or anything else as root. Both spellings of a command are granted because
+# sudo resolves a bare name through secure_path, where /usr/sbin precedes
+# /usr/bin. The file name sorts after "wheel" because sudo applies the last
+# matching sudoers entry.
+Cmnd_Alias TOREN_GREETER_POWER = /usr/bin/loginctl suspend, /usr/bin/loginctl reboot, /usr/bin/loginctl poweroff, /usr/sbin/loginctl suspend, /usr/sbin/loginctl reboot, /usr/sbin/loginctl poweroff
+Cmnd_Alias TOREN_GREETER_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/plymouth --quit --retain-splash, /usr/sbin/plymouth --quit --retain-splash, /usr/bin/plymouth --quit --retain-splash --wait, /usr/sbin/plymouth --quit --retain-splash --wait
+_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH

@@ -18,7 +18,7 @@ import (
 //
 // That gives this checker its shape. A registration whose target is missing is
 // the failure worth catching, and it is a failure that never announces itself:
-// systemd starts nothing and says nothing, SDDM greets the user and offers no
+// systemd starts nothing and says nothing, greetd greets the user and offers no
 // session, and the desktop the user expected is simply absent.
 type Registration struct {
 	// Name is what the checker calls it.

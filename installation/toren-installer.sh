@@ -1628,9 +1628,9 @@ touch "$TARGET_DIR/home/$USERNAME_INPUT/.hushlogin" 2>/dev/null || true
 touch "$TARGET_DIR/etc/skel/.hushlogin" 2>/dev/null || true
 rm -rf "$TARGET_DIR/tmp"/* "$TARGET_DIR/var/tmp"/*
 
-# Leave tty1 as a clean fallback console without autologin: SDDM owns both
-# encrypted (one-shot Autologin) and unencrypted Wayland sessions on vt7, so
-# login and logout never drop onto or flash a tty1 terminal shell.
+# Leave tty1 as a clean fallback console without autologin: greetd owns both
+# encrypted (one-shot [initial_session]) and unencrypted Wayland sessions on
+# vt7, so login and logout never drop onto or flash a tty1 terminal shell.
 mkdir -p "$TARGET_DIR/etc/sv/agetty-tty1"
 cat >"$TARGET_DIR/etc/sv/agetty-tty1/conf" <<'AGETTY'
 GETTY_ARGS="--noclear"
@@ -1740,38 +1740,48 @@ fi
 # Ensure wpa_supplicant does not run as a standalone service (managed by NetworkManager)
 rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/service/wpa_supplicant"
 
-# Configure SDDM in Wayland mode with Toren's greeter for both encrypted and
-# unencrypted installs. On encrypted installs, LUKS unlock already authenticated
-# the user, so SDDM autologins once per boot (Relogin=false) directly into
-# Hyprland without touching tty1, and any subsequent logout lands cleanly on the
-# Toren greeter.
-if [ -f "$TARGET_DIR/usr/share/toren/session/sddm/toren.conf" ] && \
-   [ -x "$TARGET_DIR/usr/bin/sddm-greeter-qt6" ] && \
+# Configure greetd with Toren's greeter for both encrypted and unencrypted
+# installs. greetd owns vt7 and runs session/toren-greeter, a kiosk Weston with
+# the Quickshell login surface on it, authenticating through the greetd PAM
+# service.
+#
+# On encrypted installs LUKS unlock already authenticated the user, so the
+# [initial_session] starts Toren once per boot without another password. greetd
+# records that it ran in /run, so a logout lands on the greeter instead of
+# looping back into the desktop.
+if [ -f "$TARGET_DIR/usr/share/toren/session/greetd/config.toml" ] && \
+   [ -x "$TARGET_DIR/usr/bin/greetd" ] && \
+   [ -x "$TARGET_DIR/usr/bin/quickshell" ] && \
    [ -x "$TARGET_DIR/usr/bin/weston" ] && \
-   [ -d "$TARGET_DIR/etc/sv/sddm" ]; then
-	mkdir -p "$TARGET_DIR/etc/sddm.conf.d"
-	install -m 0644 "$TARGET_DIR/usr/share/toren/session/sddm/toren.conf" "$TARGET_DIR/etc/sddm.conf.d/10-toren.conf"
+   [ -d "$TARGET_DIR/etc/sv/greetd" ]; then
+	mkdir -p "$TARGET_DIR/etc/greetd"
+	install -m 0644 "$TARGET_DIR/usr/share/toren/session/greetd/config.toml" "$TARGET_DIR/etc/greetd/config.toml"
+	# The image uses seatd, and the greeter's Weston needs the seat socket just
+	# as a user's compositor does. Void's greetd package puts _greeter in video
+	# only, so add the seat group here; the wrapper still falls back to logind.
+	if grep -q '^_greeter:' "$TARGET_DIR/etc/passwd"; then
+		chroot "$TARGET_DIR" usermod -aG _seatd _greeter 2>/dev/null || true
+	fi
 	if [ "$ENCRYPT_DISK" -eq 1 ]; then
-		cat >"$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf" <<SDDMAUTOLOGIN
-[Autologin]
-User=$USERNAME_INPUT
-Session=toren.desktop
-Relogin=false
-SDDMAUTOLOGIN
-		chmod 0644 "$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf"
-	else
-		rm -f "$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf"
+		cat >>"$TARGET_DIR/etc/greetd/config.toml" <<GREETDAUTOLOGIN
+
+[initial_session]
+command = "/usr/share/toren/session/toren-session"
+user = "$USERNAME_INPUT"
+GREETDAUTOLOGIN
 	fi
-	if ! grep -q 'plymouth --quit' "$TARGET_DIR/etc/sv/sddm/conf" 2>/dev/null; then
-		cat >>"$TARGET_DIR/etc/sv/sddm/conf" <<'SDDMCONF'
-if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-	plymouth deactivate 2>/dev/null || true
-	plymouth --quit --retain-splash --wait 2>/dev/null || plymouth --quit --wait 2>/dev/null || plymouth --quit 2>/dev/null || pkill -9 -x plymouthd 2>/dev/null || true
-fi
-SDDMCONF
-	fi
-	rm -f "$TARGET_DIR/etc/sv/sddm/down"
-	ln -sf /etc/sv/sddm "$TARGET_DIR/etc/runit/runsvdir/default/sddm"
+	# Power buttons and the boot-splash handoff for the unprivileged _greeter.
+	install -m 0440 "$TARGET_DIR/usr/share/toren/session/greetd/sudoers" "$TARGET_DIR/etc/sudoers.d/zz-toren-greeter"
+	# `toren greeter wallpaper` copies the chosen picture here so _greeter can
+	# read it before any account is authenticated. The package's still is the
+	# default; an empty directory is enough.
+	install -d -m 0755 "$TARGET_DIR/var/lib/toren/greeter"
+	rm -f "$TARGET_DIR/etc/sv/greetd/down"
+	ln -sf /etc/sv/greetd "$TARGET_DIR/etc/runit/runsvdir/default/greetd"
+	# A machine installed over an older image may still carry SDDM's wiring.
+	rm -f "$TARGET_DIR/etc/runit/runsvdir/default/sddm" \
+		"$TARGET_DIR/etc/sddm.conf.d/10-toren.conf" \
+		"$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf"
 fi
 
 # Package mirror probing is handled on the installed system by toren-maintenance
@@ -2021,7 +2031,7 @@ fi
 
 V_SERVICES="FAIL"
 if [ -L "$TARGET_DIR/etc/runit/runsvdir/default/dbus" ] && [ -L "$TARGET_DIR/etc/runit/runsvdir/default/seatd" ]; then
-	if [ ! -f "$TARGET_DIR/etc/sddm.conf.d/10-toren.conf" ] || [ -L "$TARGET_DIR/etc/runit/runsvdir/default/sddm" ]; then
+	if [ ! -f "$TARGET_DIR/etc/greetd/config.toml" ] || [ -L "$TARGET_DIR/etc/runit/runsvdir/default/greetd" ]; then
 		V_SERVICES="PASS"
 	fi
 fi
