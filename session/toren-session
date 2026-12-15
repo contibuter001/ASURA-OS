@@ -29,7 +29,7 @@ fi
 # Dismiss Plymouth boot splash synchronously so DRM master and VT are released before Hyprland starts
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
     sudo -n plymouth deactivate 2>/dev/null || plymouth deactivate 2>/dev/null || true
-    sudo -n plymouth --quit --wait 2>/dev/null || plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || true
+    sudo -n plymouth --quit --retain-splash --wait 2>/dev/null || plymouth --quit --retain-splash --wait 2>/dev/null || sudo -n plymouth --quit --wait 2>/dev/null || plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || true
     _pw=0
     while plymouth --ping 2>/dev/null && [ "$_pw" -lt 20 ]; do
         sleep 0.1

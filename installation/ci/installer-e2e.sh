@@ -144,14 +144,13 @@ if [ "$MODE" = luks ]; then
 	sudo grep -qE ' /boot +ext4' "$TARGET_MNT/etc/fstab" || { echo "::error::fstab has no /boot"; exit 1; }
 	log "LUKS install: crypttab, fstab and GRUB agree ($LUKS_UUID)"
 	GRUB_CFG="$TARGET_MNT/boot/grub/grub.cfg"
-	# Verify session startup & Plymouth handling on the installed rootfs
-[ -x "$TARGET_MNT/etc/profile.d/toren-autologin.sh" ] || { echo "::error::missing /etc/profile.d/toren-autologin.sh" >&2; exit 1; }
-grep -q 'toren-autologin.sh' "$TARGET_MNT/etc/zsh/zprofile" || { echo "::error::zprofile does not source toren-autologin.sh" >&2; exit 1; }
-if [ "$MODE" = luks ]; then
-	grep -q 'GETTY_ARGS="--autologin' "$TARGET_MNT/etc/sv/agetty-tty1/conf" || { echo "::error::missing tty1 autologin for luks install" >&2; exit 1; }
-else
-	grep -q 'plymouth' "$TARGET_MNT/etc/rc.local" || { echo "::error::missing plymouth quit in rc.local for plain install" >&2; exit 1; }
-fi
+	# Verify SDDM session & Plymouth handling on the installed rootfs
+	[ -L "$TARGET_MNT/etc/runit/runsvdir/default/sddm" ] || { echo "::error::missing sddm service link" >&2; exit 1; }
+	[ -f "$TARGET_MNT/etc/sddm.conf.d/10-toren.conf" ] || { echo "::error::missing 10-toren.conf" >&2; exit 1; }
+	grep -q 'plymouth' "$TARGET_MNT/etc/rc.shutdown" || { echo "::error::missing plymouth splash in rc.shutdown" >&2; exit 1; }
+	[ -f "$TARGET_MNT/etc/sddm.conf.d/20-toren-autologin.conf" ] || { echo "::error::missing SDDM autologin drop-in for luks install" >&2; exit 1; }
+	grep -q 'Session=toren.desktop' "$TARGET_MNT/etc/sddm.conf.d/20-toren-autologin.conf" || { echo "::error::missing Session=toren.desktop in SDDM autologin" >&2; exit 1; }
+	grep -q 'Relogin=false' "$TARGET_MNT/etc/sddm.conf.d/20-toren-autologin.conf" || { echo "::error::missing Relogin=false in SDDM autologin" >&2; exit 1; }
 
 sudo sed -i -E '/^\s*linux\s/{s/ (quiet|splash|loglevel=[0-9]+|rd\.plymouth=1|plymouth\.enable=1|plymouth\.ignore-serial-consoles|console=tty0|console=ttyS0[^ ]*)//g; s/$/ console=ttyS0,115200/}' "$GRUB_CFG"
 	sudo umount "$TARGET_MNT/boot"
@@ -168,14 +167,11 @@ ROOT_PART="${LOOP}p1"
 sudo mount -o subvol=@ "$ROOT_PART" "$TARGET_MNT"
 GRUB_CFG="$TARGET_MNT/boot/grub/grub.cfg"
 sudo test -s "$GRUB_CFG" || { echo "::error::no grub.cfg on the installed disk"; exit 1; }
-# Verify session startup & Plymouth handling on the installed rootfs
-[ -x "$TARGET_MNT/etc/profile.d/toren-autologin.sh" ] || { echo "::error::missing /etc/profile.d/toren-autologin.sh" >&2; exit 1; }
-grep -q 'toren-autologin.sh' "$TARGET_MNT/etc/zsh/zprofile" || { echo "::error::zprofile does not source toren-autologin.sh" >&2; exit 1; }
-if [ "$MODE" = luks ]; then
-	grep -q 'GETTY_ARGS="--autologin' "$TARGET_MNT/etc/sv/agetty-tty1/conf" || { echo "::error::missing tty1 autologin for luks install" >&2; exit 1; }
-else
-	grep -q 'plymouth' "$TARGET_MNT/etc/rc.local" || { echo "::error::missing plymouth quit in rc.local for plain install" >&2; exit 1; }
-fi
+# Verify SDDM session & Plymouth handling on the installed rootfs
+[ -L "$TARGET_MNT/etc/runit/runsvdir/default/sddm" ] || { echo "::error::missing sddm service link" >&2; exit 1; }
+[ -f "$TARGET_MNT/etc/sddm.conf.d/10-toren.conf" ] || { echo "::error::missing 10-toren.conf" >&2; exit 1; }
+grep -q 'plymouth' "$TARGET_MNT/etc/rc.shutdown" || { echo "::error::missing plymouth splash in rc.shutdown" >&2; exit 1; }
+[ ! -f "$TARGET_MNT/etc/sddm.conf.d/20-toren-autologin.conf" ] || { echo "::error::unexpected SDDM autologin on plain install" >&2; exit 1; }
 
 sudo sed -i -E '/^\s*linux\s/{s/ (quiet|splash|loglevel=[0-9]+|rd\.plymouth=1|plymouth\.enable=1|plymouth\.ignore-serial-consoles|console=tty0|console=ttyS0[^ ]*)//g; s/$/ console=ttyS0,115200/}' "$GRUB_CFG"
 sudo umount "$TARGET_MNT"

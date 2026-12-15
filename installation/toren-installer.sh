@@ -1549,75 +1549,42 @@ fi
 # Clean up any shadow/passwd backup files that might contain the live hash
 rm -f "$TARGET_DIR/etc/shadow-" "$TARGET_DIR/etc/passwd-" "$TARGET_DIR/etc/group-" "$TARGET_DIR/etc/gshadow-"
 
-# Purge live-only configurations, live sudoers, polkit rules, and autologin from installed system
+# Purge live-only configurations, live sudoers, polkit rules, and live tty1 autologin from installed system
 rm -f "$TARGET_DIR/etc/sudoers.d/99-toren-live" "$TARGET_DIR/etc/sudoers.d/99-void-live" "$TARGET_DIR/etc/sudoers.d/"*live*
 rm -f "$TARGET_DIR/etc/polkit-1/rules.d/toren-live.rules"
 rm -f "$TARGET_DIR/etc/default/live.conf"
-rm -f "$TARGET_DIR/home/$USERNAME_INPUT/.hushlogin" 2>/dev/null || true
-rm -f "$TARGET_DIR/etc/skel/.hushlogin" 2>/dev/null || true
+rm -f "$TARGET_DIR/etc/profile.d/toren-autologin.sh"
+if [ -f "$TARGET_DIR/etc/zsh/zprofile" ]; then
+	sed -i '/toren-autologin\.sh/d' "$TARGET_DIR/etc/zsh/zprofile"
+fi
+touch "$TARGET_DIR/home/$USERNAME_INPUT/.hushlogin" 2>/dev/null || true
+touch "$TARGET_DIR/etc/skel/.hushlogin" 2>/dev/null || true
 rm -rf "$TARGET_DIR/tmp"/* "$TARGET_DIR/var/tmp"/*
 
-# Start the installed user's Wayland session on tty1 login (and autologin on
-# tty1 only when encrypted boot already authenticated the user at LUKS unlock).
-mkdir -p "$TARGET_DIR/etc/profile.d" "$TARGET_DIR/etc/sv/agetty-tty1"
-cat >"$TARGET_DIR/etc/profile.d/toren-autologin.sh" <<'PROFILE'
-if [ "$(tty 2>/dev/null)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
-	if /usr/share/toren/session/toren-session; then
-		if [ ! -f /etc/toren-live ] && [ -x /usr/bin/sddm ] && [ -d /etc/runit/runsvdir/default/sddm ]; then
-			if command -v toren-user-services >/dev/null 2>&1; then
-				toren-user-services stop >/dev/null 2>&1 || true
-			fi
-			if sudo -n sv start sddm >/dev/null 2>&1 || sudo -n sv up sddm >/dev/null 2>&1; then
-				exit 0
-			fi
-		fi
-	else
-		if command -v plymouth >/dev/null 2>&1; then
-			sudo -n plymouth deactivate 2>/dev/null || true
-			sudo -n plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || sudo -n pkill -9 -x plymouthd 2>/dev/null || true
-		fi
-		echo "Toren desktop session exited. See ~/.local/state/toren/session.log"
-		echo "Run 'toren-session' to retry."
-	fi
-fi
-PROFILE
-chmod 0755 "$TARGET_DIR/etc/profile.d/toren-autologin.sh"
-if [ -f "$TARGET_DIR/etc/zsh/zprofile" ] && ! grep -q 'toren-autologin.sh' "$TARGET_DIR/etc/zsh/zprofile"; then
-	printf '%s\n' "[ -r /etc/profile.d/toren-autologin.sh ] && emulate sh -c '. /etc/profile.d/toren-autologin.sh'" >> "$TARGET_DIR/etc/zsh/zprofile"
-fi
-if [ "$ENCRYPT_DISK" -eq 1 ]; then
-	cat >"$TARGET_DIR/etc/sv/agetty-tty1/conf" <<AGETTY
-if [ "\${tty:-}" = "tty1" ] && [ ! -e /run/toren-tty1-autologin.done ]; then
-	: >/run/toren-tty1-autologin.done 2>/dev/null || true
-	GETTY_ARGS="--autologin $USERNAME_INPUT --noclear"
-else
-	GETTY_ARGS="--noclear"
-fi
-BAUD_RATE=38400
-TERM_NAME=linux
-AGETTY
-else
-	cat >"$TARGET_DIR/etc/sv/agetty-tty1/conf" <<'AGETTY'
+# Leave tty1 as a clean fallback console without autologin: SDDM owns both
+# encrypted (one-shot Autologin) and unencrypted Wayland sessions on vt7, so
+# login and logout never drop onto or flash a tty1 terminal shell.
+mkdir -p "$TARGET_DIR/etc/sv/agetty-tty1"
+cat >"$TARGET_DIR/etc/sv/agetty-tty1/conf" <<'AGETTY'
 GETTY_ARGS="--noclear"
 BAUD_RATE=38400
 TERM_NAME=linux
 AGETTY
-	# Without LUKS autologin, quit Plymouth in rc.local and restore tty1 cursor/screen
-	# so it never leaves a black screen over SDDM or the fallback login prompt.
-	if [ ! -f "$TARGET_DIR/etc/rc.local" ] || ! grep -q 'plymouth' "$TARGET_DIR/etc/rc.local"; then
-		[ -f "$TARGET_DIR/etc/rc.local" ] || printf '#!/bin/sh\n' >"$TARGET_DIR/etc/rc.local"
-		cat >>"$TARGET_DIR/etc/rc.local" <<'RCLOCAL'
-if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
-	plymouth deactivate 2>/dev/null || true
-	plymouth --quit --wait 2>/dev/null || plymouth --quit 2>/dev/null || pkill -9 -x plymouthd 2>/dev/null || true
-fi
-if [ -w /dev/tty1 ]; then
-	setterm -cursor on >/dev/tty1 2>/dev/null || true
-	printf '\033[H\033[2J' >/dev/tty1 2>/dev/null || true
-fi
-RCLOCAL
-		chmod 0755 "$TARGET_DIR/etc/rc.local"
+
+# Start Plymouth's shutdown splash before runit stage 3 tears down services so
+# reboot and poweroff never expose scrolling terminal output.
+if [ ! -f "$TARGET_DIR/etc/rc.shutdown" ] || ! grep -q 'plymouth' "$TARGET_DIR/etc/rc.shutdown"; then
+	[ -f "$TARGET_DIR/etc/rc.shutdown" ] || printf '#!/bin/sh\n' >"$TARGET_DIR/etc/rc.shutdown"
+	cat >>"$TARGET_DIR/etc/rc.shutdown" <<'RCSHUTDOWN'
+if command -v plymouthd >/dev/null 2>&1 && command -v plymouth >/dev/null 2>&1; then
+	chvt 1 2>/dev/null || true
+	if ! plymouth --ping 2>/dev/null; then
+		plymouthd --mode=shutdown 2>/dev/null || true
 	fi
+	plymouth --show-splash 2>/dev/null || true
+fi
+RCSHUTDOWN
+	chmod 0755 "$TARGET_DIR/etc/rc.shutdown"
 fi
 
 # Replace live MOTD, issue, and issue.net with installed system banners
@@ -1687,9 +1654,8 @@ cat >"$TARGET_DIR/etc/sudoers.d/zz-toren-session" <<'SUDOERS'
 # granted because sudo resolves a bare name through secure_path, where
 # /usr/sbin precedes /usr/bin. The file name sorts after "wheel" because
 # sudo applies the last matching sudoers entry.
-Cmnd_Alias TOREN_SESSION_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/killall -9 plymouthd, /usr/sbin/killall -9 plymouthd, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
-Cmnd_Alias TOREN_SESSION_SDDM = /usr/bin/sv start sddm, /usr/sbin/sv start sddm, /usr/bin/sv up sddm, /usr/sbin/sv up sddm, /usr/bin/sv once sddm, /usr/sbin/sv once sddm, /usr/bin/sv status sddm, /usr/sbin/sv status sddm
-%wheel ALL=(root) NOPASSWD: TOREN_SESSION_PLYMOUTH, TOREN_SESSION_SDDM
+Cmnd_Alias TOREN_SESSION_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/plymouth --quit --retain-splash, /usr/sbin/plymouth --quit --retain-splash, /usr/bin/plymouth --quit --retain-splash --wait, /usr/sbin/plymouth --quit --retain-splash --wait, /usr/bin/killall -9 plymouthd, /usr/sbin/killall -9 plymouthd, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
+%wheel ALL=(root) NOPASSWD: TOREN_SESSION_PLYMOUTH
 SUDOERS
 chmod 0440 "$TARGET_DIR/etc/sudoers.d/zz-toren-session"
 
@@ -1707,30 +1673,38 @@ fi
 # Ensure wpa_supplicant does not run as a standalone service (managed by NetworkManager)
 rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/service/wpa_supplicant"
 
-# Configure SDDM in Wayland mode with Toren's greeter; enable it by default
-# for unencrypted installs (encrypted installs auto-login after LUKS unlock).
+# Configure SDDM in Wayland mode with Toren's greeter for both encrypted and
+# unencrypted installs. On encrypted installs, LUKS unlock already authenticated
+# the user, so SDDM autologins once per boot (Relogin=false) directly into
+# Hyprland without touching tty1, and any subsequent logout lands cleanly on the
+# Toren greeter.
 if [ -f "$TARGET_DIR/usr/share/toren/session/sddm/toren.conf" ] && \
    [ -x "$TARGET_DIR/usr/bin/sddm-greeter-qt6" ] && \
    [ -x "$TARGET_DIR/usr/bin/weston" ] && \
    [ -d "$TARGET_DIR/etc/sv/sddm" ]; then
 	mkdir -p "$TARGET_DIR/etc/sddm.conf.d"
 	install -m 0644 "$TARGET_DIR/usr/share/toren/session/sddm/toren.conf" "$TARGET_DIR/etc/sddm.conf.d/10-toren.conf"
+	if [ "$ENCRYPT_DISK" -eq 1 ]; then
+		cat >"$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf" <<SDDMAUTOLOGIN
+[Autologin]
+User=$USERNAME_INPUT
+Session=toren.desktop
+Relogin=false
+SDDMAUTOLOGIN
+		chmod 0644 "$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf"
+	else
+		rm -f "$TARGET_DIR/etc/sddm.conf.d/20-toren-autologin.conf"
+	fi
 	if ! grep -q 'plymouth --quit' "$TARGET_DIR/etc/sv/sddm/conf" 2>/dev/null; then
 		cat >>"$TARGET_DIR/etc/sv/sddm/conf" <<'SDDMCONF'
 if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
 	plymouth deactivate 2>/dev/null || true
-	plymouth --quit --wait 2>/dev/null || plymouth --quit 2>/dev/null || pkill -9 -x plymouthd 2>/dev/null || true
+	plymouth --quit --retain-splash --wait 2>/dev/null || plymouth --quit --wait 2>/dev/null || plymouth --quit 2>/dev/null || pkill -9 -x plymouthd 2>/dev/null || true
 fi
 SDDMCONF
 	fi
+	rm -f "$TARGET_DIR/etc/sv/sddm/down"
 	ln -sf /etc/sv/sddm "$TARGET_DIR/etc/runit/runsvdir/default/sddm"
-	if [ "$ENCRYPT_DISK" -eq 1 ]; then
-		# Keep cold boot single-password (LUKS + tty1 autologin), then allow logout
-		# to transition cleanly onto SDDM's Wayland greeter instead of tty1 shell.
-		: >"$TARGET_DIR/etc/sv/sddm/down"
-	else
-		rm -f "$TARGET_DIR/etc/sv/sddm/down"
-	fi
 fi
 
 # Package mirror probing is handled on the installed system by toren-maintenance
@@ -1980,7 +1954,7 @@ fi
 
 V_SERVICES="FAIL"
 if [ -L "$TARGET_DIR/etc/runit/runsvdir/default/dbus" ] && [ -L "$TARGET_DIR/etc/runit/runsvdir/default/seatd" ]; then
-	if [ "$ENCRYPT_DISK" -ne 0 ] || [ ! -f "$TARGET_DIR/etc/sddm.conf.d/10-toren.conf" ] || [ -L "$TARGET_DIR/etc/runit/runsvdir/default/sddm" ]; then
+	if [ ! -f "$TARGET_DIR/etc/sddm.conf.d/10-toren.conf" ] || [ -L "$TARGET_DIR/etc/runit/runsvdir/default/sddm" ]; then
 		V_SERVICES="PASS"
 	fi
 fi

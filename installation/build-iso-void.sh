@@ -1422,6 +1422,19 @@ if [ -f "$ROOTFS/etc/rc.local" ]; then
 		echo 'for b in /sys/class/power_supply/BAT*/charge_control_end_threshold; do [ -f "$b" ] && echo 80 > "$b" 2>/dev/null || true; done' >> "$ROOTFS/etc/rc.local"
 	fi
 fi
+if [ ! -f "$ROOTFS/etc/rc.shutdown" ] || ! grep -q 'plymouth' "$ROOTFS/etc/rc.shutdown"; then
+	[ -f "$ROOTFS/etc/rc.shutdown" ] || printf '#!/bin/sh\n' >"$ROOTFS/etc/rc.shutdown"
+	cat >>"$ROOTFS/etc/rc.shutdown" <<'RCSHUTDOWN'
+if command -v plymouthd >/dev/null 2>&1 && command -v plymouth >/dev/null 2>&1; then
+	chvt 1 2>/dev/null || true
+	if ! plymouth --ping 2>/dev/null; then
+		plymouthd --mode=shutdown 2>/dev/null || true
+	fi
+	plymouth --show-splash 2>/dev/null || true
+fi
+RCSHUTDOWN
+	chmod 0755 "$ROOTFS/etc/rc.shutdown"
+fi
 
 # Set Toren Linux hostname and network identity
 printf 'toren-linux\n' > "$ROOTFS/etc/hostname"
@@ -1523,7 +1536,7 @@ if [ -z "$WAYLAND_DISPLAY" ] && [ -z "$DISPLAY" ] && [ "$(tty 2>/dev/null)" = "/
 	if ! /usr/share/toren/session/toren-session; then
 		if command -v plymouth >/dev/null 2>&1; then
 			sudo -n plymouth deactivate 2>/dev/null || true
-			sudo -n plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || sudo -n killall -9 plymouthd 2>/dev/null || true
+			sudo -n plymouth --quit --retain-splash --wait 2>/dev/null || sudo -n plymouth --quit --wait 2>/dev/null || sudo -n plymouth --quit 2>/dev/null || plymouth --quit 2>/dev/null || sudo -n killall -9 plymouthd 2>/dev/null || true
 		fi
 		setterm -cursor on 2>/dev/null || true
 		echo
