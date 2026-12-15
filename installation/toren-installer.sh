@@ -103,6 +103,8 @@ CFG_LOCK_ROOT=""
 CFG_TIMEZONE=""
 CFG_LOCALE=""
 CFG_KEYMAP=""
+CFG_TIME_FORMAT=""
+CFG_DATE_FORMAT=""
 
 get_answer_val() {
 	k="$1"
@@ -132,6 +134,8 @@ if [ -n "$CONFIG_ARG" ]; then
 	CFG_LOCK_ROOT=$(get_answer_val "lock_root" "$CONFIG_ARG")
 	CFG_TIMEZONE=$(get_answer_val "timezone" "$CONFIG_ARG")
 	CFG_LOCALE=$(get_answer_val "locale" "$CONFIG_ARG")
+	CFG_TIME_FORMAT=$(get_answer_val "time_format" "$CONFIG_ARG")
+	CFG_DATE_FORMAT=$(get_answer_val "date_format" "$CONFIG_ARG")
 	SHRINK_PART=$(get_answer_val "shrink_partition" "$CONFIG_ARG")
 	SHRINK_TO_MB=$(get_answer_val "shrink_to_mb" "$CONFIG_ARG")
 	CFG_KEYMAP=$(get_answer_val "keyboard" "$CONFIG_ARG")
@@ -1536,6 +1540,66 @@ if [ -n "${CFG_LOCALE:-}" ]; then
 			sed -i "s/^#[[:space:]]*\(${loc_line}\.UTF-8 UTF-8\)/\1/" "$TARGET_DIR/etc/default/libc-locales" 2>/dev/null || true
 			chroot "$TARGET_DIR" xbps-reconfigure -f glibc-locales >/dev/null 2>&1 || true
 		fi
+	fi
+fi
+if [ -n "${CFG_TIME_FORMAT:-}" ] || [ -n "${CFG_DATE_FORMAT:-}" ]; then
+	user_home="$TARGET_DIR/home/$USERNAME_INPUT"
+	if [ -d "$user_home" ]; then
+		case "${CFG_TIME_FORMAT:-24h}" in
+			12h) qt_time_fmt="h:mm ap"; clock_24h="false" ;;
+			*)   qt_time_fmt="hh:mm";   clock_24h="true" ;;
+		esac
+		case "${CFG_DATE_FORMAT:-dmy}" in
+			mdy) qt_short_date="MM/dd"; qt_date="ddd, MM/dd";       qt_year_date="MM/dd/yyyy" ;;
+			ymd) qt_short_date="MM-dd"; qt_date="ddd, yyyy-MM-dd";  qt_year_date="yyyy-MM-dd" ;;
+			*)   qt_short_date="dd/MM"; qt_date="ddd, dd/MM";       qt_year_date="dd/MM/yyyy" ;;
+		esac
+		mkdir -p "$user_home/.config/toren/desktop"
+		cfg_json="$user_home/.config/toren/desktop/config.json"
+		if [ ! -s "$cfg_json" ]; then
+			printf '{\n  "time": {\n    "format": "%s",\n    "shortDateFormat": "%s",\n    "dateFormat": "%s",\n    "dateWithYearFormat": "%s"\n  }\n}\n' \
+				"$qt_time_fmt" "$qt_short_date" "$qt_date" "$qt_year_date" >"$cfg_json"
+		elif command -v python3 >/dev/null 2>&1; then
+			python3 - "$cfg_json" "$qt_time_fmt" "$qt_short_date" "$qt_date" "$qt_year_date" <<'PYEOF' 2>/dev/null || true
+import json, sys
+path, tf, sf, df, yf = sys.argv[1:6]
+with open(path, "r", encoding="utf-8") as f:
+    doc = json.load(f)
+if not isinstance(doc, dict):
+    doc = {}
+t = doc.get("time")
+if not isinstance(t, dict):
+    t = {}
+t["format"] = tf
+t["shortDateFormat"] = sf
+t["dateFormat"] = df
+t["dateWithYearFormat"] = yf
+doc["time"] = t
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(doc, f, indent=2)
+    f.write("\n")
+PYEOF
+		fi
+		if [ -n "${CFG_TIME_FORMAT:-}" ]; then
+			widgets_json="$user_home/.config/toren/widgets.json"
+			if [ ! -s "$widgets_json" ]; then
+				printf '{\n  "clock24h": %s\n}\n' "$clock_24h" >"$widgets_json"
+			elif command -v python3 >/dev/null 2>&1; then
+				python3 - "$widgets_json" "$clock_24h" <<'PYEOF' 2>/dev/null || true
+import json, sys
+path, c24 = sys.argv[1], sys.argv[2] == "true"
+with open(path, "r", encoding="utf-8") as f:
+    doc = json.load(f)
+if not isinstance(doc, dict):
+    doc = {}
+doc["clock24h"] = c24
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(doc, f, indent=2)
+    f.write("\n")
+PYEOF
+			fi
+		fi
+		chroot "$TARGET_DIR" chown -R "$USERNAME_INPUT:$USERNAME_INPUT" "/home/$USERNAME_INPUT/.config" 2>/dev/null || true
 	fi
 fi
 

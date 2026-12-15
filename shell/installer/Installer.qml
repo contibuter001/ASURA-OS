@@ -15,12 +15,15 @@ Rectangle {
 
     // ── wizard state ────────────────────────────────────────────────────────
     readonly property var steps: [
-        { "key": "region",  "title": I18n.tr("Welcome & Region"), "desc": I18n.tr("Choose your language, keyboard layout, and timezone.") },
-        { "key": "storage", "title": I18n.tr("Disk & Storage"),   "desc": I18n.tr("Select the target drive, filesystem, and optional encryption.") },
-        { "key": "account", "title": I18n.tr("Your Account"),     "desc": I18n.tr("Create your user account and name this computer.") },
-        { "key": "review",  "title": I18n.tr("Review & Install"), "desc": I18n.tr("Confirm your choices before writing to disk.") },
-        { "key": "install", "title": I18n.tr("Installing"),       "desc": I18n.tr("Installing Toren Linux onto your drive.") }
+        { "key": "region",   "title": I18n.tr("Welcome & Region"),  "desc": I18n.tr("Connect to a network and choose your language and keyboard layout.") },
+        { "key": "timezone", "title": I18n.tr("Timezone & Format"), "desc": I18n.tr("Select your timezone on the map and set your time and date formats.") },
+        { "key": "storage",  "title": I18n.tr("Disk & Storage"),    "desc": I18n.tr("Select the target drive, filesystem, and optional encryption.") },
+        { "key": "account",  "title": I18n.tr("Your Account"),      "desc": I18n.tr("Create your user account and name this computer.") },
+        { "key": "review",   "title": I18n.tr("Review & Install"),  "desc": I18n.tr("Confirm your choices before writing to disk.") },
+        { "key": "install",  "title": I18n.tr("Installing"),        "desc": I18n.tr("Installing Toren Linux onto your drive.") }
     ]
+    readonly property int reviewStep: 4
+    readonly property int installStep: 5
     property int step: 0
 
     // Region
@@ -72,6 +75,31 @@ Rectangle {
     property bool timezoneTouched: false
     function setTimezone(z) { root.timezone = z; root.timezoneTouched = true; }
     function detectTimezone() { tzDetectProc.running = false; tzDetectProc.running = true; }
+
+    // Time & date format (written to ~/.config/toren/desktop/config.json on install)
+    readonly property var timeFormats: [
+        { "code": "24h", "label": I18n.tr("24-hour (14:30)"),   "qt": "hh:mm" },
+        { "code": "12h", "label": I18n.tr("12-hour (2:30 PM)"), "qt": "h:mm ap" }
+    ]
+    readonly property var dateFormats: [
+        { "code": "dmy", "label": "DD/MM/YYYY", "qt": "ddd, dd/MM/yyyy" },
+        { "code": "mdy", "label": "MM/DD/YYYY", "qt": "ddd, MM/dd/yyyy" },
+        { "code": "ymd", "label": "YYYY-MM-DD", "qt": "ddd, yyyy-MM-dd" }
+    ]
+    property string timeFormat: "24h"
+    property string dateFormat: "dmy"
+    function formatLabel(list, code) {
+        for (var i = 0; i < list.length; i++)
+            if (list[i].code === code) return list[i].label;
+        return code;
+    }
+    function formatPreview() {
+        var now = new Date();
+        var tFmt = timeFormat === "12h" ? "h:mm ap" : "hh:mm";
+        var dFmt = dateFormat === "mdy" ? "ddd, MM/dd/yyyy"
+                 : (dateFormat === "ymd" ? "ddd, yyyy-MM-dd" : "ddd, dd/MM/yyyy");
+        return Qt.formatDate(now, dFmt) + "  \u00b7  " + Qt.formatTime(now, tFmt);
+    }
 
     // Network: an install works offline, but updates, the mirror choice and the
     // time zone guess need a connection, so the first page offers Wi-Fi.
@@ -197,10 +225,11 @@ Rectangle {
         return true;
     }
     readonly property bool canAdvance: {
-        if (step === 0) return timezone.trim().length > 0;
-        if (step === 1) return storageValid;
-        if (step === 2) return accountValid;
-        if (step === 3) return storageValid && accountValid;
+        if (step === 0) return true;
+        if (step === 1) return timezone.trim().length > 0;
+        if (step === 2) return storageValid;
+        if (step === 3) return accountValid;
+        if (step === 4) return storageValid && accountValid;
         return false;
     }
 
@@ -296,7 +325,7 @@ Rectangle {
     }
 
     function startInstall() {
-        step = 4;
+        step = root.installStep;
         installing = true;
         installDone = false;
         installOk = false;
@@ -318,6 +347,8 @@ Rectangle {
             "timezone: " + timezone.trim(),
             "locale: " + locale,
             "keyboard: " + keymap,
+            "time_format: " + timeFormat,
+            "date_format: " + dateFormat,
             (installMode === "alongside" && shrinkPart !== "" && shrinkInfo)
                 ? ("shrink_partition: " + shrinkPart) : "",
             (installMode === "alongside" && shrinkPart !== "" && shrinkInfo)
@@ -375,7 +406,7 @@ Rectangle {
     Timer {
         interval: 5000
         repeat: true
-        running: root.step === 0 && !root.installing
+        running: root.step <= 1 && !root.installing
         onTriggered: root.refreshNetwork()
     }
     Process {
@@ -563,7 +594,7 @@ Rectangle {
                             required property var modelData
                             required property int index
                             readonly property bool active: root.step === index
-                            readonly property bool done: root.step > index || (index === 4 && root.installOk)
+                            readonly property bool done: root.step > index || (index === root.installStep && root.installOk)
                             width: parent.width
                             height: 42
                             radius: Tokens.radius
@@ -763,6 +794,39 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    // ── STEP 1: TIMEZONE & FORMAT ──────────────────────────
+                    Column {
+                        width: parent.width
+                        spacing: Tokens.s4
+                        visible: root.step === 1
+
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s2
+                            Text { text: I18n.tr("WORLD MAP"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Rectangle {
+                                width: parent.width
+                                height: Math.min(360, Math.max(270, Math.round((parent.width - Tokens.s4 * 2) / 2) + 86))
+                                radius: Tokens.radius
+                                color: Tokens.tint5
+                                border.width: Tokens.border
+                                border.color: Tokens.line
+
+                                HubUi.TimezoneMapView {
+                                    id: tzMapInline
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.s4
+                                    active: root.step === 1
+                                    currentZone: root.timezone
+                                    autoApply: true
+                                    showSearch: true
+                                    showFooter: true
+                                    onApplied: (z) => root.setTimezone(z)
+                                }
+                            }
+                        }
 
                         Column {
                             width: parent.width
@@ -776,10 +840,6 @@ Rectangle {
                                     color: Tokens.ink; font.family: Tokens.mono; font.pixelSize: Tokens.fBody
                                 }
                                 ActionBtn {
-                                    text: I18n.tr("Choose on map")
-                                    onClicked: tzMap.open()
-                                }
-                                ActionBtn {
                                     visible: root.online
                                     text: I18n.tr("Detect again")
                                     onClicked: { root.timezoneTouched = false; root.detectTimezone(); }
@@ -789,8 +849,8 @@ Rectangle {
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                                 text: (root.detectedTimezone !== "" && root.timezone === root.detectedTimezone)
-                                    ? I18n.tr("Detected from your internet connection. Change it if it is wrong.")
-                                    : (root.online ? "" : I18n.tr("Connect to the internet to detect your time zone, or choose it on the map."))
+                                    ? I18n.tr("Detected from your internet connection. Click the map or edit below to change it.")
+                                    : (root.online ? "" : I18n.tr("Click a location on the map, search a city above, or enter an IANA timezone below."))
                                 visible: text !== ""
                                 color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
                             }
@@ -801,13 +861,55 @@ Rectangle {
                                 onTextEdited: root.setTimezone(text)
                             }
                         }
+
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s2
+                            Text { text: I18n.tr("TIME FORMAT"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Flow {
+                                width: parent.width
+                                spacing: Tokens.s2
+                                Repeater {
+                                    model: root.timeFormats
+                                    delegate: ChoiceChip {
+                                        required property var modelData
+                                        text: modelData.label
+                                        selected: root.timeFormat === modelData.code
+                                        onClicked: root.timeFormat = modelData.code
+                                    }
+                                }
+                            }
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s2
+                            Text { text: I18n.tr("DATE FORMAT"); color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fMicro; font.letterSpacing: Tokens.trackLabel }
+                            Flow {
+                                width: parent.width
+                                spacing: Tokens.s2
+                                Repeater {
+                                    model: root.dateFormats
+                                    delegate: ChoiceChip {
+                                        required property var modelData
+                                        text: modelData.label
+                                        selected: root.dateFormat === modelData.code
+                                        onClicked: root.dateFormat = modelData.code
+                                    }
+                                }
+                            }
+                            Text {
+                                text: I18n.tr("Sample format: %1").arg(root.formatPreview())
+                                color: Tokens.inkMuted; font.family: Tokens.mono; font.pixelSize: Tokens.fSmall
+                            }
+                        }
                     }
 
-                    // ── STEP 1: DISK & STORAGE ─────────────────────────────
+                    // ── STEP 2: DISK & STORAGE ─────────────────────────────
                     Column {
                         width: parent.width
                         spacing: Tokens.s4
-                        visible: root.step === 1
+                        visible: root.step === 2
 
                         Row {
                             width: parent.width
@@ -1130,11 +1232,11 @@ Rectangle {
                         }
                     }
 
-                    // ── STEP 2: ACCOUNT ────────────────────────────────────
+                    // ── STEP 3: ACCOUNT ────────────────────────────────────
                     Column {
                         width: parent.width
                         spacing: Tokens.s4
-                        visible: root.step === 2
+                        visible: root.step === 3
 
                         Column {
                             width: parent.width
@@ -1186,11 +1288,11 @@ Rectangle {
                         }
                     }
 
-                    // ── STEP 3: REVIEW ─────────────────────────────────────
+                    // ── STEP 4: REVIEW ─────────────────────────────────────
                     Column {
                         width: parent.width
                         spacing: Tokens.s4
-                        visible: root.step === 3
+                        visible: root.step === 4
 
                         Rectangle {
                             width: parent.width
@@ -1208,6 +1310,7 @@ Rectangle {
 
                                 SummaryRow { label: I18n.tr("Locale / Keyboard"); value: root.locale + "  \u00b7  " + root.keymap }
                                 SummaryRow { label: I18n.tr("Timezone"); value: root.timezone }
+                                SummaryRow { label: I18n.tr("Time & Date Format"); value: root.formatLabel(root.timeFormats, root.timeFormat) + "  \u00b7  " + root.formatLabel(root.dateFormats, root.dateFormat) }
                                 SummaryRow { label: I18n.tr("Target Drive"); value: root.selectedDisk }
                                 SummaryRow { label: I18n.tr("Mode"); value: root.installMode === "wipe" ? I18n.tr("Erase disk & clean install") : I18n.tr("Install alongside existing OS") }
                                 SummaryRow {
@@ -1247,11 +1350,11 @@ Rectangle {
                         }
                     }
 
-                    // ── STEP 4: INSTALLING ─────────────────────────────────
+                    // ── STEP 5: INSTALLING ─────────────────────────────────
                     Column {
                         width: parent.width
                         spacing: Tokens.s4
-                        visible: root.step === 4
+                        visible: root.step === 5
 
                         Item {
                             width: parent.width
@@ -1342,7 +1445,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: Tokens.s6
-                    visible: root.step < 4
+                    visible: root.step < root.installStep
                     text: I18n.tr("Try Toren Linux")
                     onClicked: Qt.quit()
                 }
@@ -1354,36 +1457,36 @@ Rectangle {
                     spacing: Tokens.s3
 
                     ActionBtn {
-                        visible: root.step > 0 && root.step < 4
+                        visible: root.step > 0 && root.step < root.installStep
                         text: I18n.tr("Back")
                         onClicked: root.step -= 1
                     }
                     ActionBtn {
-                        visible: root.step < 3
+                        visible: root.step < root.reviewStep
                         primary: true
                         enabled: root.canAdvance
                         text: I18n.tr("Continue")
                         onClicked: root.step += 1
                     }
                     ActionBtn {
-                        visible: root.step === 3
+                        visible: root.step === root.reviewStep
                         primary: true
                         enabled: root.canAdvance
                         text: I18n.tr("Install Now")
                         onClicked: root.startInstall()
                     }
                     ActionBtn {
-                        visible: root.step === 4 && root.installDone && !root.installOk
+                        visible: root.step === root.installStep && root.installDone && !root.installOk
                         text: I18n.tr("Back to Review")
-                        onClicked: root.step = 3
+                        onClicked: root.step = root.reviewStep
                     }
                     ActionBtn {
-                        visible: root.step === 4 && root.installDone && root.installOk
+                        visible: root.step === root.installStep && root.installDone && root.installOk
                         text: I18n.tr("Continue Testing")
                         onClicked: Qt.quit()
                     }
                     ActionBtn {
-                        visible: root.step === 4 && root.installDone && root.installOk
+                        visible: root.step === root.installStep && root.installDone && root.installOk
                         primary: true
                         text: I18n.tr("Reboot Now")
                         onClicked: {
@@ -1397,16 +1500,6 @@ Rectangle {
     }
 
     // ── local reusable controls ─────────────────────────────────────────────
-    // The time zone map (the Hub's), the fallback when detection is off or wrong.
-    HubUi.TimezoneMap {
-        id: tzMap
-        anchors.fill: parent
-        z: 100
-        currentZone: root.timezone
-        onApplied: (z) => { root.setTimezone(z); tzMap.close(); }
-        onCanceled: tzMap.close()
-    }
-
     component ChoiceChip: Rectangle {
         id: chip
         property string text: ""
