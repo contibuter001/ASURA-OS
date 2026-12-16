@@ -55,43 +55,6 @@ var rows = [
     },
     {
         "tab": "Bar & dock",
-        "group": "WEATHER",
-        "key": "bar.weather.enable",
-        "ctl": "sw",
-        "label": "Weather in the bar",
-        "desc": "Shows the temperature and conditions next to the clock",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "WEATHER",
-        "key": "bar.weather.enableGPS",
-        "ctl": "sw",
-        "label": "Find my location",
-        "desc": "Uses the network location; turn off to name a city below",
-        "def": true
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "WEATHER",
-        "key": "bar.weather.city",
-        "ctl": "text",
-        "label": "City",
-        "desc": "Used when finding the location is off",
-        "def": "",
-        "eg": "Berlin"
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "WEATHER",
-        "key": "bar.weather.useUSCS",
-        "ctl": "sw",
-        "label": "Fahrenheit",
-        "desc": "US units instead of Celsius",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
         "group": "DOCK",
         "key": "dock.enable",
         "ctl": "sw",
@@ -164,18 +127,6 @@ var rows = [
     },
     {
         "tab": "Bar & dock",
-        "group": "WEATHER",
-        "key": "bar.weather.fetchInterval",
-        "ctl": "step",
-        "label": "Weather refresh",
-        "desc": "How often the weather is fetched",
-        "def": 10,
-        "unit": "min",
-        "from": 5,
-        "to": 120
-    },
-    {
-        "tab": "Bar & dock",
         "group": "POSITION",
         "key": "bar.vertical",
         "ctl": "sw",
@@ -220,81 +171,6 @@ var rows = [
         "def": 10,
         "from": 1,
         "to": 20
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showScreenSnip",
-        "ctl": "sw",
-        "label": "Screenshot",
-        "desc": "A button that takes a screenshot",
-        "def": true
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showScreenRecord",
-        "ctl": "sw",
-        "label": "Screen recording",
-        "desc": "A button that starts and stops a recording",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showColorPicker",
-        "ctl": "sw",
-        "label": "Colour picker",
-        "desc": "A button that picks a colour from the screen",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showMicToggle",
-        "ctl": "sw",
-        "label": "Microphone",
-        "desc": "A button that mutes the microphone",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showKeyboardToggle",
-        "ctl": "sw",
-        "label": "On-screen keyboard",
-        "desc": "A button that opens the on-screen keyboard",
-        "def": true
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showDarkModeToggle",
-        "ctl": "sw",
-        "label": "Dark mode",
-        "desc": "A button that switches light and dark mode",
-        "def": true
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "BAR BUTTONS",
-        "key": "bar.utilButtons.showPerformanceProfileToggle",
-        "ctl": "sw",
-        "label": "Power profile",
-        "desc": "A button that cycles the power profile",
-        "def": false
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "DOCK",
-        "key": "dock.height",
-        "ctl": "step",
-        "label": "Dock size",
-        "desc": "The dock's height",
-        "def": 60,
-        "unit": "px",
-        "from": 40,
-        "to": 100
     },
     {
         "tab": "Bar & dock",
@@ -393,29 +269,6 @@ var rows = [
         "def": true
     },
     {
-        "tab": "Bar & dock",
-        "group": "DOCK",
-        "key": "dock.pinnedApps",
-        "ctl": "multi",
-        "label": "Pinned apps",
-        "desc": "Apps pinned in the dock, by desktop id",
-        "def": [
-            "com.mitchellh.ghostty",
-            "thunar",
-            "chromium",
-            "toren-store"
-        ]
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "DOCK",
-        "key": "dock.ignoredAppRegexes",
-        "ctl": "multi",
-        "label": "Ignored apps",
-        "desc": "Regular expressions for apps the dock never shows",
-        "def": []
-    },
-    {
         "tab": "Look",
         "group": "COLOURS",
         "key": "appearance.palette.type",
@@ -509,36 +362,6 @@ var rows = [
         "unit": "K",
         "from": 2500,
         "to": 6500
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.main",
-        "ctl": "text",
-        "label": "Interface font",
-        "desc": "The font of the bar, menus and panels",
-        "def": "Google Sans Flex",
-        "eg": "Google Sans Flex"
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.title",
-        "ctl": "text",
-        "label": "Title font",
-        "desc": "Headings in panels and popups",
-        "def": "Google Sans Flex",
-        "eg": "Google Sans Flex"
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.monospace",
-        "ctl": "text",
-        "label": "Monospace font",
-        "desc": "Code, numbers and the terminal-style parts",
-        "def": "JetBrains Mono NF",
-        "eg": "JetBrains Mono NF"
     },
     {
         "tab": "Look",
@@ -843,46 +666,6 @@ var rows = [
     },
     {
         "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.expressive",
-        "ctl": "text",
-        "label": "Display font",
-        "desc": "Large display text in panels and popups",
-        "def": "Space Grotesk",
-        "eg": "Space Grotesk"
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.numbers",
-        "ctl": "text",
-        "label": "Number font",
-        "desc": "Clocks, counters and readouts",
-        "def": "Google Sans Flex",
-        "eg": "Google Sans Flex"
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.reading",
-        "ctl": "text",
-        "label": "Reading font",
-        "desc": "Body text meant to be read at length",
-        "def": "Readex Pro",
-        "eg": "Readex Pro"
-    },
-    {
-        "tab": "Look",
-        "group": "FONTS",
-        "key": "appearance.fonts.iconNerd",
-        "ctl": "text",
-        "label": "Symbol font",
-        "desc": "Nerd Font glyphs in the bar and menus",
-        "def": "JetBrains Mono NF",
-        "eg": "JetBrains Mono NF"
-    },
-    {
-        "tab": "Look",
         "group": "BACKGROUND",
         "key": "appearance.extraBackgroundTint",
         "ctl": "sw",
@@ -999,120 +782,10 @@ var rows = [
     {
         "tab": "Lock screen",
         "group": "LOCK SCREEN",
-        "key": "lock.centerClock",
-        "ctl": "sw",
-        "label": "Clock in the centre",
-        "desc": "Puts the lock screen clock in the middle of the screen",
-        "def": true
-    },
-    {
-        "tab": "Lock screen",
-        "group": "WALLPAPER",
-        "key": "lock.wallpaper.mode",
-        "ctl": "seg",
-        "label": "Lock screen wallpaper",
-        "desc": "Match the desktop wallpaper, or pin a picture used only while locked. A video desktop uses its still frame, never the video",
-        "def": "desktop",
-        "opts": ["Desktop", "Custom"],
-        "map": {
-            "Desktop": "desktop",
-            "Custom": "custom"
-        }
-    },
-    {
-        "tab": "Lock screen",
-        "group": "WALLPAPER",
-        "key": "lock.wallpaper.path",
-        "ctl": "text",
-        "label": "Custom lock wallpaper",
-        "desc": "Absolute path to a PNG, JPEG, WebP, GIF or BMP; used when the lock screen wallpaper is Custom",
-        "def": "",
-        "eg": "/usr/share/toren/backgrounds/eva-berserk.jpg"
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
-        "key": "lock.blur.enable",
-        "ctl": "sw",
-        "label": "Blur the wallpaper",
-        "desc": "Blurs the wallpaper behind the lock screen",
-        "def": true
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
-        "key": "lock.showLockedText",
-        "ctl": "sw",
-        "label": "\"Locked\" label",
-        "desc": "Shows a Locked label above the password field",
-        "def": true
-    },
-    {
-        "tab": "Lock screen",
-        "group": "SECURITY",
-        "key": "lock.security.requirePasswordToPower",
-        "ctl": "sw",
-        "label": "Password to shut down",
-        "desc": "Asks for the password before shutting down or restarting from the lock screen",
-        "def": false
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
         "key": "lock.launchOnStartup",
         "ctl": "sw",
         "label": "Lock at login",
         "desc": "Starts the session locked",
-        "def": false
-    },
-    {
-        "tab": "Lock screen",
-        "group": "SECURITY",
-        "key": "lock.security.unlockKeyring",
-        "ctl": "sw",
-        "label": "Unlock the keyring",
-        "desc": "Unlocking the screen also unlocks saved passwords",
-        "def": true
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
-        "key": "lock.blur.radius",
-        "ctl": "step",
-        "label": "Blur strength",
-        "desc": "How blurred the wallpaper is behind the lock screen",
-        "def": 100,
-        "unit": "px",
-        "from": 0,
-        "to": 200
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
-        "key": "lock.blur.extraZoom",
-        "ctl": "slid",
-        "label": "Zoom while locked",
-        "desc": "How far the blurred wallpaper is enlarged",
-        "def": 1.1,
-        "lo": 1,
-        "hi": 1.5
-    },
-    {
-        "tab": "Lock screen",
-        "group": "LOCK SCREEN",
-        "key": "lock.materialShapeChars",
-        "ctl": "sw",
-        "label": "Material password shapes",
-        "desc": "Draws the password characters as material shapes",
-        "def": true
-    },
-    {
-        "tab": "Lock screen",
-        "group": "SECURITY",
-        "key": "lock.useHyprlock",
-        "ctl": "sw",
-        "label": "Use hyprlock",
-        "desc": "Locks through hyprlock instead of the desktop's own lock",
         "def": false
     },
     {
@@ -1296,15 +969,6 @@ var rows = [
     },
     {
         "tab": "Tools",
-        "group": "SIDEBARS",
-        "key": "sidebar.translator.enable",
-        "ctl": "sw",
-        "label": "Translator",
-        "desc": "A translator tab in the left sidebar",
-        "def": false
-    },
-    {
-        "tab": "Tools",
         "group": "SEARCH",
         "key": "search.prefix.action",
         "ctl": "text",
@@ -1344,19 +1008,6 @@ var rows = [
         "def": [
             "quora.com",
             "facebook.com"
-        ]
-    },
-    {
-        "tab": "Tools",
-        "group": "SEARCH",
-        "key": "launcher.pinnedApps",
-        "ctl": "multi",
-        "label": "Pinned search results",
-        "desc": "Apps and actions pinned at the top of search",
-        "def": [
-            "org.kde.dolphin",
-            "kitty",
-            "cmake-gui"
         ]
     },
     {
@@ -1425,15 +1076,6 @@ var rows = [
         "unit": "px",
         "from": 1,
         "to": 20
-    },
-    {
-        "tab": "Tools",
-        "group": "SCREENSHOTS",
-        "key": "regionSelector.annotation.useSatty",
-        "ctl": "sw",
-        "label": "Annotate with Satty",
-        "desc": "Offers Satty to mark up screenshots",
-        "def": false
     },
     {
         "tab": "Tools",
@@ -1709,51 +1351,6 @@ var rows = [
     },
     {
         "tab": "System",
-        "group": "UPDATES",
-        "key": "updates.enableCheck",
-        "ctl": "sw",
-        "label": "Check for updates",
-        "desc": "Looks for new packages in the background",
-        "def": true
-    },
-    {
-        "tab": "System",
-        "group": "UPDATES",
-        "key": "updates.checkInterval",
-        "ctl": "step",
-        "label": "Check interval",
-        "desc": "How often updates are checked for",
-        "def": 120,
-        "unit": "min",
-        "from": 5,
-        "to": 1440
-    },
-    {
-        "tab": "System",
-        "group": "UPDATES",
-        "key": "updates.adviseUpdateThreshold",
-        "ctl": "step",
-        "label": "Advise update at",
-        "desc": "Suggests an update above this many waiting packages",
-        "def": 75,
-        "unit": "",
-        "from": 1,
-        "to": 500
-    },
-    {
-        "tab": "System",
-        "group": "UPDATES",
-        "key": "updates.stronglyAdviseUpdateThreshold",
-        "ctl": "step",
-        "label": "Strongly advise update at",
-        "desc": "Pushes an update above this many waiting packages",
-        "def": 200,
-        "unit": "",
-        "from": 1,
-        "to": 1000
-    },
-    {
-        "tab": "System",
         "group": "SOUND",
         "key": "sounds.theme",
         "ctl": "text",
@@ -1769,7 +1366,7 @@ var rows = [
         "ctl": "text",
         "label": "Terminal",
         "desc": "The terminal shortcuts and shell actions open",
-        "def": "kitty -1",
+        "def": "toren-app terminal",
         "eg": "kitty -1"
     },
     {

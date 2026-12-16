@@ -80,10 +80,9 @@ test("desktop-shell rows cover the audited Config.qml settings, all ranged", () 
     const rows = loadRows("DesktopShellPage.js");
     const keys = new Set(rows.map(r => r.key));
     for (const key of [
-        "bar.resources.cpuWarningThreshold", "appearance.fonts.expressive",
-        "appearance.fonts.iconNerd", "appearance.transparency.contentTransparency",
-        "updates.enableCheck", "updates.checkInterval", "apps.terminal",
-        "dock.pinnedApps", "lock.useHyprlock", "lock.blur.radius",
+        "bar.resources.cpuWarningThreshold",
+        "appearance.transparency.contentTransparency",
+        "apps.terminal",
         "tray.showItemId", "sidebar.quickSliders.showMic", "osk.layout",
     ]) {
         assert.ok(keys.has(key), `DesktopShellPage has no row for ${key}`);

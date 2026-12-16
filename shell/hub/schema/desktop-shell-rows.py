@@ -57,10 +57,6 @@ row("Bar & dock", "POSITION", "bar.autoHide.enable", "sw", "Hide the bar", "The 
 row("Bar & dock", "SHAPE", "bar.cornerStyle", "seg", "Bar silhouette & corners", "Hug: the bar meets the screen corners. Float: a raised strip. Rect: a flat rectangle",
     opts=["Hug", "Float", "Rect"], map={"Hug": 0, "Float": 1, "Rect": 2})
 row("Bar & dock", "SHAPE", "bar.floatStyleShadow", "sw", "Shadow", "A shadow under the bar when its shape is Float")
-row("Bar & dock", "WEATHER", "bar.weather.enable", "sw", "Weather in the bar", "Shows the temperature and conditions next to the clock")
-row("Bar & dock", "WEATHER", "bar.weather.enableGPS", "sw", "Find my location", "Uses the network location; turn off to name a city below")
-row("Bar & dock", "WEATHER", "bar.weather.city", "text", "City", "Used when finding the location is off", eg="Berlin")
-row("Bar & dock", "WEATHER", "bar.weather.useUSCS", "sw", "Fahrenheit", "US units instead of Celsius")
 
 row("Bar & dock", "DOCK", "dock.enable", "sw", "Dock", "The app dock at the bottom of the screen")
 row("Bar & dock", "DOCK", "dock.pinnedOnStartup", "sw", "Always show", "Keeps the dock on screen instead of hiding it while a window is focused")
@@ -84,10 +80,6 @@ row("Clock", "TIME", "time.secondPrecision", "sw", "Seconds", "Shows seconds in 
 row("System", "NOTIFICATIONS", "notifications.timeout", "step", "Notification time", "How long a notification stays on screen", unit="ms", **{"from": 1000, "to": 30000})
 row("System", "NOTIFICATIONS", "osd.timeout", "step", "Volume and brightness popup", "How long the volume or brightness popup stays", unit="ms", **{"from": 500, "to": 5000})
 
-row("Lock screen", "LOCK SCREEN", "lock.centerClock", "sw", "Clock in the centre", "Puts the lock screen clock in the middle of the screen")
-row("Lock screen", "LOCK SCREEN", "lock.blur.enable", "sw", "Blur the wallpaper", "Blurs the wallpaper behind the lock screen")
-row("Lock screen", "LOCK SCREEN", "lock.showLockedText", "sw", "\"Locked\" label", "Shows a Locked label above the password field")
-row("Lock screen", "SECURITY", "lock.security.requirePasswordToPower", "sw", "Password to shut down", "Asks for the password before shutting down or restarting from the lock screen")
 
 row("System", "WARNINGS", "battery.low", "step", "Low battery warning", "Warns when the battery falls to this level", unit="%", **{"from": 5, "to": 50})
 row("System", "WARNINGS", "battery.critical", "step", "Critical battery warning", "Warns again at this level", unit="%", **{"from": 1, "to": 20})
@@ -107,11 +99,7 @@ row("Bar & dock", "SHAPE", "bar.borderless", "sw", "Plain items", "Draws the bar
 row("Bar & dock", "INDICATORS", "bar.indicators.notifications.showUnreadCount", "sw", "Unread count", "Shows how many notifications are waiting")
 row("Bar & dock", "INDICATORS", "bar.tooltips.clickToShow", "sw", "Tooltips on click", "Shows the bar's tooltips on click instead of on hover")
 row("Bar & dock", "TRAY", "tray.monochromeIcons", "sw", "Monochrome tray icons", "Tints the tray's app icons to the colour scheme")
-row("Bar & dock", "WEATHER", "bar.weather.fetchInterval", "step", "Weather refresh", "How often the weather is fetched", unit="min", **{"from": 5, "to": 120})
 
-row("Look", "FONTS", "appearance.fonts.main", "text", "Interface font", "The font of the bar, menus and panels", eg="Google Sans Flex")
-row("Look", "FONTS", "appearance.fonts.title", "text", "Title font", "Headings in panels and popups", eg="Google Sans Flex")
-row("Look", "FONTS", "appearance.fonts.monospace", "text", "Monospace font", "Code, numbers and the terminal-style parts", eg="JetBrains Mono NF")
 row("Look", "WALLPAPER", "toren.wallpaperPicker", "action", "Wallpaper", "Pick the wallpaper; the colours follow it",
     store="action", actionLabel="Choose", run=["toren-wallpaper", "wallpaper", "ui"])
 row("Look", "WALLPAPER COLOURS", "appearance.wallpaperTheming.enableAppsAndShell", "sw", "Desktop and GTK apps", "Take their colours from the wallpaper")
@@ -139,7 +127,6 @@ row("Tools", "SEARCH PREFIXES", "search.prefix.shellCommand", "text", "Command",
 row("Tools", "SEARCH PREFIXES", "search.prefix.webSearch", "text", "Web", "Type this first to search the web", eg="?")
 
 row("Lock screen", "LOCK SCREEN", "lock.launchOnStartup", "sw", "Lock at login", "Starts the session locked")
-row("Lock screen", "SECURITY", "lock.security.unlockKeyring", "sw", "Unlock the keyring", "Unlocking the screen also unlocks saved passwords")
 
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.enable", "sw", "One screen only", "Shows notifications on the screen named below")
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.name", "text", "Screen", "The screen's name, as Displays lists it", eg="eDP-1")
@@ -158,14 +145,6 @@ row("Bar & dock", "SHAPE", "bar.showBackground", "sw", "Bar background", "Off le
 row("Bar & dock", "POSITION", "bar.autoHide.pushWindows", "sw", "Make room for the hidden bar", "Windows move aside when the hidden bar comes back")
 row("Bar & dock", "POSITION", "bar.autoHide.showWhenPressingSuper.enable", "sw", "Show while holding Super", "The hidden bar comes back while the Super key is held")
 row("Bar & dock", "WORKSPACES", "bar.workspaces.shown", "step", "Workspaces shown", "How many workspaces the bar lists", **{"from": 1, "to": 20})
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showScreenSnip", "sw", "Screenshot", "A button that takes a screenshot")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showScreenRecord", "sw", "Screen recording", "A button that starts and stops a recording")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showColorPicker", "sw", "Colour picker", "A button that picks a colour from the screen")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showMicToggle", "sw", "Microphone", "A button that mutes the microphone")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showKeyboardToggle", "sw", "On-screen keyboard", "A button that opens the on-screen keyboard")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showDarkModeToggle", "sw", "Dark mode", "A button that switches light and dark mode")
-row("Bar & dock", "BAR BUTTONS", "bar.utilButtons.showPerformanceProfileToggle", "sw", "Power profile", "A button that cycles the power profile")
-row("Bar & dock", "DOCK", "dock.height", "step", "Dock size", "The dock's height", unit="px", **{"from": 40, "to": 100})
 row("Bar & dock", "TRAY", "tray.filterPassive", "sw", "Hide idle tray icons", "Hides tray icons of apps that say they have nothing to show")
 
 row("Look", "DESKTOP CLOCK", "widgets.clockEnabled", "sw", "Clock on the desktop", "The clock drawn on the wallpaper", store="widgets", **{"def": True})
@@ -194,7 +173,6 @@ row("Tools", "SIDEBARS", "sidebar.cornerOpen.clickless", "sw", "Open on hover", 
 row("Tools", "SIDEBARS", "sidebar.quickToggles.style", "seg", "Quick settings layout", "Tiles of different sizes, or a row of round buttons",
     opts=["Tiles", "Classic"], map={"Tiles": "android", "Classic": "classic"})
 row("Tools", "SIDEBARS", "sidebar.quickSliders.enable", "sw", "Quick sliders", "Volume and brightness sliders in the right sidebar")
-row("Tools", "SIDEBARS", "sidebar.translator.enable", "sw", "Translator", "A translator tab in the left sidebar")
 
 row("System", "SCREEN", "light.antiFlashbang.enable", "sw", "Dim bright screens", "Darkens very bright windows a little so a white page does not dazzle at night")
 row("System", "INPUT", "interactions.scrolling.fasterTouchpadScroll", "sw", "Faster touchpad scrolling", "Scrolls further per swipe in the desktop's panels")
@@ -211,14 +189,7 @@ row("Bar & dock", "RESOURCES", "bar.resources.swapWarningThreshold", "step", "Sw
 row("Bar & dock", "INDICATORS", "bar.workspaces.monochromeIcons", "sw", "Monochrome workspace icons", "Draws workspace icons in one colour")
 row("Bar & dock", "TRAY", "tray.showItemId", "sw", "Show tray item ids", "Adds each tray item's id to its tooltip")
 row("Bar & dock", "TRAY", "tray.invertPinnedItems", "sw", "Invert pinned tray items", "Makes the pinned list a blocklist instead of a whitelist")
-row("Bar & dock", "DOCK", "dock.pinnedApps", "multi", "Pinned apps", "Apps pinned in the dock, by desktop id",
-    **{"def": ["com.mitchellh.ghostty", "thunar", "chromium", "toren-store"]})
-row("Bar & dock", "DOCK", "dock.ignoredAppRegexes", "multi", "Ignored apps", "Regular expressions for apps the dock never shows")
 
-row("Look", "FONTS", "appearance.fonts.expressive", "text", "Display font", "Large display text in panels and popups", eg="Space Grotesk")
-row("Look", "FONTS", "appearance.fonts.numbers", "text", "Number font", "Clocks, counters and readouts", eg="Google Sans Flex")
-row("Look", "FONTS", "appearance.fonts.reading", "text", "Reading font", "Body text meant to be read at length", eg="Readex Pro")
-row("Look", "FONTS", "appearance.fonts.iconNerd", "text", "Symbol font", "Nerd Font glyphs in the bar and menus", eg="JetBrains Mono NF")
 row("Look", "BACKGROUND", "appearance.extraBackgroundTint", "sw", "Tinted layers", "Tints the desktop's background layers toward the accent colour")
 row("Look", "BACKGROUND", "background.hideWhenFullscreen", "sw", "Hide widgets over fullscreen apps", "Hides the wallpaper widgets while a fullscreen app is up")
 row("Look", "TRANSPARENCY", "appearance.transparency.backgroundTransparency", "slid", "Wallpaper transparency", "How see-through the wallpaper layer is", **{"lo": 0, "hi": 1})
@@ -229,23 +200,17 @@ row("Clock", "TIME", "time.shortDateFormat", "text", "Short date format", "How t
 row("Clock", "TIME", "time.dateWithYearFormat", "text", "Long date format", "How the bar shows the date with its year (Qt date format)", eg="dd/MM/yyyy")
 row("Clock", "DATE", "calendar.locale", "text", "Calendar language", "The calendar's language and first weekday, as a locale", eg="en-GB")
 
-row("Lock screen", "LOCK SCREEN", "lock.blur.radius", "step", "Blur strength", "How blurred the wallpaper is behind the lock screen", unit="px", **{"from": 0, "to": 200})
-row("Lock screen", "LOCK SCREEN", "lock.blur.extraZoom", "slid", "Zoom while locked", "How far the blurred wallpaper is enlarged", **{"lo": 1, "hi": 1.5})
-row("Lock screen", "LOCK SCREEN", "lock.materialShapeChars", "sw", "Material password shapes", "Draws the password characters as material shapes")
-row("Lock screen", "SECURITY", "lock.useHyprlock", "sw", "Use hyprlock", "Locks through hyprlock instead of the desktop's own lock")
 
 row("Tools", "SEARCH", "search.prefix.action", "text", "Actions", "Type this first to search desktop actions", eg="/")
 row("Tools", "SEARCH", "search.prefix.showDefaultActionsWithoutPrefix", "sw", "Actions without a prefix", "Lists desktop actions in plain search too")
 row("Tools", "SEARCH", "search.nonAppResultDelay", "step", "Result delay", "How long search waits before showing non-app results", unit="ms", **{"from": 0, "to": 500})
 row("Tools", "SEARCH", "search.excludedSites", "multi", "Excluded sites", "Sites web search never opens")
-row("Tools", "SEARCH", "launcher.pinnedApps", "multi", "Pinned search results", "Apps and actions pinned at the top of search")
 row("Tools", "SCREENSHOTS", "regionSelector.targetRegions.showLabel", "sw", "Label regions", "Names the region being selected")
 row("Tools", "SCREENSHOTS", "regionSelector.targetRegions.opacity", "slid", "Region shade", "How dark the area outside the selection is", **{"lo": 0, "hi": 1})
 row("Tools", "SCREENSHOTS", "regionSelector.targetRegions.contentRegionOpacity", "slid", "Content shade", "How dark content regions are drawn", **{"lo": 0, "hi": 1})
 row("Tools", "SCREENSHOTS", "regionSelector.targetRegions.selectionPadding", "step", "Selection padding", "Gap kept around a whole-window selection", unit="px", **{"from": 0, "to": 20})
 row("Tools", "SCREENSHOTS", "regionSelector.circle.padding", "step", "Circle padding", "Gap around a circular selection", unit="px", **{"from": 0, "to": 40})
 row("Tools", "SCREENSHOTS", "regionSelector.circle.strokeWidth", "step", "Circle outline", "Thickness of a circular selection's outline", unit="px", **{"from": 1, "to": 20})
-row("Tools", "SCREENSHOTS", "regionSelector.annotation.useSatty", "sw", "Annotate with Satty", "Offers Satty to mark up screenshots")
 row("Tools", "SIDEBARS", "sidebar.cornerOpen.bottom", "sw", "Bottom corners open sidebars too", "The bottom corners open the sidebars like the top ones")
 row("Tools", "SIDEBARS", "sidebar.cornerOpen.cornerRegionWidth", "step", "Corner width", "How wide a screen corner's clickable area is", unit="px", **{"from": 50, "to": 500})
 row("Tools", "SIDEBARS", "sidebar.cornerOpen.cornerRegionHeight", "step", "Corner height", "How tall a screen corner's clickable area is", unit="px", **{"from": 1, "to": 20})
@@ -256,10 +221,6 @@ row("Tools", "SIDEBARS", "sidebar.quickSliders.showMic", "sw", "Microphone slide
 row("Tools", "SIDEBARS", "sidebar.quickSliders.showVolume", "sw", "Volume slider", "Shows the volume slider in quick settings")
 row("Tools", "SIDEBARS", "sidebar.quickSliders.showBrightness", "sw", "Brightness slider", "Shows the brightness slider in quick settings")
 
-row("System", "UPDATES", "updates.enableCheck", "sw", "Check for updates", "Looks for new packages in the background")
-row("System", "UPDATES", "updates.checkInterval", "step", "Check interval", "How often updates are checked for", unit="min", **{"from": 5, "to": 1440})
-row("System", "UPDATES", "updates.adviseUpdateThreshold", "step", "Advise update at", "Suggests an update above this many waiting packages", unit="", **{"from": 1, "to": 500})
-row("System", "UPDATES", "updates.stronglyAdviseUpdateThreshold", "step", "Strongly advise update at", "Pushes an update above this many waiting packages", unit="", **{"from": 1, "to": 1000})
 row("System", "SOUND", "sounds.theme", "text", "Sound theme", "The freedesktop sound theme the desktop plays", eg="freedesktop")
 row("System", "APPS", "apps.terminal", "text", "Terminal", "The terminal shortcuts and shell actions open", eg="kitty -1")
 row("System", "INPUT", "osk.layout", "text", "On-screen keyboard layout", "The keyboard layout the on-screen keyboard starts with", eg="qwerty_full")

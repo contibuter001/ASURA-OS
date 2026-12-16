@@ -15,7 +15,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: statusRow.top
-        anchors.bottomMargin: 5
+        anchors.bottomMargin: 8
 
         clip: true
         layer.enabled: true
@@ -23,7 +23,7 @@ Item {
             maskSource: Rectangle {
                 width: listview.width
                 height: listview.height
-                radius: 0
+                radius: 10
             }
         }
 
@@ -76,15 +76,20 @@ Item {
                 Notifications.silent = !Notifications.silent;
             }
         }
-        NotificationStatusButton {
-            enabled: false
+        StyledText { // the count is a label, not a button
             Layout.fillWidth: true
-            colBackground: "transparent"
-            buttonText: Translation.tr("%1 notifications").arg(Notifications.list.length)
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+            text: Notifications.list.length === 0 ? ""
+                : Notifications.list.length === 1 ? Translation.tr("1 notification")
+                : Translation.tr("%1 notifications").arg(Notifications.list.length)
         }
         NotificationStatusButton {
             Layout.fillWidth: false
+            visible: Notifications.list.length > 0
             buttonIcon: "delete_sweep"
+            buttonText: Translation.tr("Clear all")
             onClicked: () => {
                 Notifications.discardAllNotifications()
             }

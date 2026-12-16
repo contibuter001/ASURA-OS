@@ -56,6 +56,41 @@ Singleton {
         }
     }
 
+    // Settings -> Desktop -> Look -> Colour scheme writes appearance.palette.type,
+    // but switchwall.sh, which turns the wallpaper into colours, reads it only
+    // when it runs, and nothing ran it: a new scheme waited for the next
+    // wallpaper change. Re-apply the current wallpaper when the scheme really
+    // changes. The value the config file loads with is remembered first, so
+    // starting the desktop does not regenerate the colours; the short wait lets
+    // a few quick clicks through the options run the script once.
+    property string appliedPaletteType: ""
+    Component.onCompleted: if (Config.ready) root.appliedPaletteType = Config.options.appearance.palette.type
+    Connections {
+        target: Config
+        function onReadyChanged() {
+            if (Config.ready)
+                root.appliedPaletteType = Config.options.appearance.palette.type;
+        }
+    }
+    Connections {
+        target: Config.options.appearance.palette
+        function onTypeChanged() {
+            if (Config.ready && root.appliedPaletteType !== "")
+                paletteTypeApply.restart();
+        }
+    }
+    Timer {
+        id: paletteTypeApply
+        interval: 400
+        onTriggered: {
+            const type = Config.options.appearance.palette.type;
+            if (type === root.appliedPaletteType)
+                return;
+            root.appliedPaletteType = type;
+            Wallpapers.apply(Config.options.background.wallpaperPath, Appearance.m3colors.darkmode);
+        }
+    }
+
     Timer {
         id: delayedFileRead
         interval: Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100
