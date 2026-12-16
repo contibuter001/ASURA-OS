@@ -237,7 +237,7 @@ Item {
           "desc": I18n.tr("Frees ~250 MB a minute after closing.") },
         { "tab": "", "group": I18n.tr("MEMORY"), "key": "unloadOverviewWhenIdle", "ctl": "sw", "src": "performance", "shell": "toren",
           "label": I18n.tr("Unload the overview"),
-          "desc": I18n.tr("Frees ~250 MB a minute after Super+Tab closes.") }
+          "desc": I18n.tr("Frees ~250 MB a minute after the overview closes.") }
     ]
 
     // Some effect switches are read by the compositor at config parse time, so

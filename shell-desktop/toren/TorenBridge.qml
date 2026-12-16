@@ -113,14 +113,10 @@ Item {
             }
         }
 
-        // Super+Tab: every workspace with its open windows; click one to go to it.
+        // Super+Tab: the Alt+Tab window grid, left up until a window is
+        // picked (click or Enter) or it is closed (Escape or Super+Tab).
         function toggleOverview(): void {
-            if (GlobalStates.overviewOpen && GlobalStates.overviewWindowsMode) {
-                GlobalStates.overviewOpen = false;
-                return;
-            }
-            GlobalStates.overviewWindowsMode = true;
-            GlobalStates.overviewOpen = true;
+            windowSwitcher.toggleOverview();
         }
 
         // ASURA's desktops are blocks of workspaces: a
@@ -129,7 +125,7 @@ Item {
             HyprDispatch.run(delta >= 0 ? "workspace r+1" : "workspace r-1");
         }
 
-        // Alt+Tab. Ubuntu-style horizontal icon switcher.
+        // Alt+Tab: the window grid; each step focuses, letting go of Alt hides it.
         function advanceSwitcher(): void {
             windowSwitcher.advance();
         }

@@ -17,6 +17,13 @@ PanelWindow {
     color: "transparent"
     visible: false
 
+    // Super+Tab opens the same grid but leaves it up: arrows or Tab move,
+    // Enter or a click goes to the window, Escape or Super+Tab closes it.
+    // Alt+Tab focuses on each step and hides once Alt is let go.
+    property bool sticky: false
+    WlrLayershell.keyboardFocus: switcher.visible && switcher.sticky
+        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
     property int selected: 1
     property var windows: []
     property string token: ""
@@ -43,8 +50,10 @@ PanelWindow {
                 }
                 const last = switcher.windows.length - 1;
                 switcher.selected = switcher.selected < 0 ? last : Math.min(switcher.selected, last);
-                dwell.restart();
                 switcher.token = "";
+                if (switcher.sticky)
+                    return;
+                dwell.restart();
                 switcher.focusSelected();
             }
         }
@@ -59,7 +68,7 @@ PanelWindow {
     Timer {
         id: dwell
         interval: 650
-        onTriggered: switcher.visible = false
+        onTriggered: switcher.dismiss()
     }
 
     function iconFor(className: string): string {
@@ -75,6 +84,15 @@ PanelWindow {
     function reverse(): void { press(-1); }
 
     function press(direction: int): void {
+        if (switcher.sticky) {
+            // Alt+Tab while Super+Tab's grid is up: carry on as Alt+Tab
+            switcher.sticky = false;
+            if (switcher.windows.length > 0)
+                switcher.selected = (switcher.selected + direction + switcher.windows.length) % switcher.windows.length;
+            switcher.focusSelected();
+            dwell.restart();
+            return;
+        }
         dwell.restart();
         if (!switcher.visible) {
             switcher.windows = [];
@@ -91,12 +109,70 @@ PanelWindow {
     }
 
     function close(): void {
-        if (switcher.visible) dwell.restart();
+        if (switcher.visible && !switcher.sticky) dwell.restart();
     }
 
     function dismiss(): void {
         dwell.stop();
         switcher.visible = false;
+        switcher.sticky = false;
+    }
+
+    // Super+Tab: open the grid and leave it up, on the current window.
+    function toggleOverview(): void {
+        if (switcher.visible) {
+            switcher.dismiss();
+            return;
+        }
+        dwell.stop();
+        switcher.sticky = true;
+        switcher.windows = [];
+        switcher.selected = 0;
+        switcher.token = "";
+        switcher.token = String(Date.now());
+        switcher.visible = true;
+        keys.forceActiveFocus();
+    }
+
+    function step(direction: int): void {
+        if (switcher.windows.length > 0)
+            switcher.selected = (switcher.selected + direction + switcher.windows.length) % switcher.windows.length;
+    }
+    function choose(): void {
+        switcher.focusSelected();
+        switcher.dismiss();
+    }
+
+    Item {
+        id: keys
+        focus: true
+        Keys.onPressed: event => {
+            if (!switcher.sticky)
+                return;
+            switch (event.key) {
+            case Qt.Key_Right:
+            case Qt.Key_Down:
+            case Qt.Key_Tab:
+                switcher.step(1);
+                break;
+            case Qt.Key_Left:
+            case Qt.Key_Up:
+            case Qt.Key_Backtab:
+                switcher.step(-1);
+                break;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                switcher.choose();
+                break;
+            case Qt.Key_Escape:
+                switcher.dismiss();
+                break;
+            default:
+                return;
+            }
+            event.accepted = true;
+        }
     }
 
     // ── Alt+Tab as a grid of live windows that fits the screen ──────────
@@ -274,10 +350,11 @@ PanelWindow {
                 width: cell.width
                 height: cell.rect.height
                 cursorShape: Qt.PointingHandCursor
+                hoverEnabled: switcher.sticky
+                onEntered: if (switcher.sticky) switcher.selected = cell.index
                 onClicked: {
                     switcher.selected = cell.index;
-                    switcher.focusSelected();
-                    switcher.dismiss();
+                    switcher.choose();
                 }
             }
         }

@@ -14,7 +14,7 @@ Column {
             { "combo": "Super + ,",      "desc": I18n.tr("Toren Settings - every knob, in one place") },
             { "combo": "Super + Space",  "desc": I18n.tr("App launcher & command palette") },
             { "combo": "Super + Return", "desc": I18n.tr("A terminal") },
-            { "combo": "Super + Tab",    "desc": I18n.tr("Overview - every workspace at a glance") },
+            { "combo": "Super + Tab",    "desc": I18n.tr("Every open window at a glance") },
             { "combo": "Super + Escape", "desc": I18n.tr("Power & quick settings") },
             { "combo": "Super + S",      "desc": I18n.tr("Feature sidebar - screen time & downloads") },
             { "combo": "Super + W",      "desc": I18n.tr("Wallpaper & theme menu") }
