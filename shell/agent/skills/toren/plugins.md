@@ -1,8 +1,9 @@
 # Shell Plugins Guide
 
-> **Toren's own shell only.** This guide applies when
-> `gsettings get org.toren.shell desktop-shell` is `'toren'`. The default
-> desktop is: see [`desktop.md`](desktop.md).
+> **No plugin host yet.** The tools below (`toren plugin new|audit|install`,
+> the Store's Plugins category) build, check and install plugins, but the
+> desktop does not load them yet. Say so before building one, and offer an
+> app or a setting from [`desktop.md`](desktop.md) when that does the job.
 
 A shell plugin is a native widget extension running inside Quickshell. You author the logic and views;
 Toren provides the design system tokens, placement framework, and settings persistence so every plugin

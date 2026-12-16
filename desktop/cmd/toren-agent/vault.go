@@ -76,7 +76,7 @@ non-zero when a check fails. A desktop that will not load is triaged from
 ## The default desktop
 - settings: ~/.config/toren/desktop/config.json
 - compositor: session/hyprland (Hyprland)
-- shell: desktop-shell (the toren shell)
+- shell: /usr/share/toren/shell-desktop (the one desktop shell)
 - overlay: /usr/share/toren/shell-desktop/
 
 ## When the desktop will not load

@@ -50,16 +50,9 @@ or Flatpak for an `org.example.Name` id) after saying what you will install.
 
 ## A shell plugin (bar or desktop widget)
 
-Plugins run only in Toren's own shell. Check first:
-
-```sh
-gsettings get org.toren.shell desktop-shell   # plugins need 'toren'
-```
-
-On the default desktop (`'desktop'`) there is no plugin host. Say so, and
-offer an app instead, or a setting from the toren skill's `desktop.md`.
-
-On Toren's own shell:
+The desktop has no plugin host yet: a plugin can be built, audited and
+installed, but nothing loads it. Say so first, and offer an app instead, or a
+setting from the toren skill's `desktop.md`. If the user still wants one:
 
 ```sh
 toren plugin new <id> --bar            # or --desktop / --popout
@@ -89,7 +82,7 @@ wallpaper and a light or dark choice:
 - A custom look starts from an image: `toren-wallpaper wallpaper set PATH`
   sets it, and the palette follows. `toren theme list IMAGEDIR` previews what
   each image in a folder would produce.
-- Themes and bar styles from the catalogue install with `toren-store` (the
+- Themes from the catalogue install with `toren-store` (the
   toren skill's `store.md`).
 
 Do not edit the shipped `themes.json` or the palette files the desktop writes;

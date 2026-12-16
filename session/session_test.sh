@@ -515,7 +515,7 @@ cp "$SVC_WORK/bin/xdg-desktop-portal-hyprland" "$SVC_WORK/libexec/xdg-desktop-po
 
 env -i PATH="$SVC_WORK/bin:/usr/bin:/bin" HOME="$SVC_WORK" \
     XDG_RUNTIME_DIR="$SVC_WORK/rt" XDG_STATE_HOME="$SVC_WORK/state" \
-    TOREN_DESKTOP_SHELL=desktop TOREN_SHELL_DIR="$SVC_WORK/shell" \
+    TOREN_SHELL_DIR="$SVC_WORK/shell" \
     sh "$REPO_ROOT/system/runit/user-services/quickshell/run" >"$SVC_WORK/qs.out" 2>&1 &
 QS_PID=$!
 env -i PATH="$SVC_WORK/bin:/usr/bin:/bin" HOME="$SVC_WORK" \

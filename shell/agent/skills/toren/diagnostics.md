@@ -4,7 +4,6 @@
 
 ```bash
 toren doctor --json     # every check as {"ok", "sections": [{"section", "ok", "lines"}]}
-gsettings get org.toren.shell desktop-shell   # 'desktop' (default) or 'toren'
 toren version -v        # which Toren commit is applied
 ```
 
@@ -56,8 +55,7 @@ quickshell -p /usr/share/toren/shell/hub.qml   # start it by hand: its errors pr
   service's environment; compare `cat /proc/$(pgrep -f 'toren-shell daemon')/environ | tr '\0' '\n'`
   with the terminal's.
 
-The rest of this playbook (sections 1-3) covers runit services, logs, and
-Toren's own shell.
+The rest of this playbook (sections 1-3) covers runit services and logs.
 
 ---
 

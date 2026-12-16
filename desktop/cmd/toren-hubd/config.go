@@ -35,8 +35,11 @@ func configPath() string {
 }
 
 func normalizeSection(section string) string {
-	if section == "bar" || section == "frame" {
-		return "bar-studio"
+	// The older shell's pages are gone; a section saved while one was open
+	// reopens on the Desktop page instead.
+	switch section {
+	case "bar", "frame", "bar-studio", "desktop", "widgets", "launcher", "profile", "recording":
+		return "desktop-shell"
 	}
 	return section
 }

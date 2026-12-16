@@ -20,7 +20,6 @@ func TestRefresh(t *testing.T) {
 	rt := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig1")
-	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
 
 	src := t.TempDir()
 	write := func(p, s string, mode os.FileMode) {
@@ -77,16 +76,6 @@ func TestRefresh(t *testing.T) {
 	if !strings.Contains(string(b), "source = "+look) {
 		t.Errorf("shell.conf does not source the desktop look: %q", b)
 	}
-
-	// ASURA's own shell: the look file is empty of sources.
-	t.Setenv("ASURA_DESKTOP_SHELL", "toren")
-	if err := writeShellLook(runnertest.New().Run); err != nil {
-		t.Fatal(err)
-	}
-	b, _ = os.ReadFile(filepath.Join(home, ".config", "toren", "hyprland", "shell.conf"))
-	if strings.Contains(string(b), "source") {
-		t.Errorf("ASURA's shell got the desktop look: %q", b)
-	}
 }
 
 func TestSyncUserServicesNeedsAServiceDir(t *testing.T) {
@@ -111,7 +100,6 @@ func TestRefreshWithoutADesktopSession(t *testing.T) {
 	rt := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "")
-	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
 	svc := filepath.Join(home, ".config", "service")
 	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
 		t.Fatal(err)
@@ -140,7 +128,6 @@ func TestRefreshSaysWhenTheShellIsNotRunning(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig1")
-	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
 	svc := filepath.Join(home, ".config", "service")
 	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
 		t.Fatal(err)
@@ -169,7 +156,6 @@ func TestRefreshFailsWhenALiveShellCannotBeRestarted(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig1")
-	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
 	svc := filepath.Join(home, ".config", "service")
 	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
 		t.Fatal(err)

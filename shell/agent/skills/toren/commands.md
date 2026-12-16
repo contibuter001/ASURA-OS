@@ -47,7 +47,7 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | Command | What it does |
 | --- | --- |
 | `toren pkg [-flatpak\|-mise] install\|remove\|search\|update NAME...` / `toren pkg catalog` | Package routing across XBPS, Flatpak, mise, and the Toren catalogue; an application id (`org.mozilla.firefox`) or curated alias routes automatically. |
-| `toren-store` | The app store (apps, themes, bar styles, plugins): [`store.md`](store.md). |
+| `toren-store` | The app store (apps, themes, plugins): [`store.md`](store.md). |
 | `toren bundle list\|show NAME\|install NAME...` | Install a curated set (gaming, dev, editors, apps, creative, office); a snapshot is taken first. |
 | `toren enable NAME` / `toren disable NAME` / `toren enable --list` | Optional services: bluetooth, docker, fingerprint, libvirt, printing, ssh, tailscale. Enabling installs, starts and adds the user to the group. |
 | `toren hold PKG...` / `toren unhold PKG...` | Keep packages back from updates (no arguments lists held ones). |

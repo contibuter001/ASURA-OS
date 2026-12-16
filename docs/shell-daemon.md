@@ -21,11 +21,7 @@ nothing else is supervising `~/.config/service`, starts and restarts both. The d
 start or supervise Quickshell. The quickshell run script
 ([`system/runit/user-services/quickshell/run`](../system/runit/user-services/quickshell/run))
 starts `quickshell -p /usr/share/toren/shell-desktop` unless `TOREN_SHELL_DIR` or
-`ASURA_SHELL_DIR` names another directory. It switches that default to
-`/usr/share/toren/shell` only when `TOREN_DESKTOP_SHELL`, `ASURA_DESKTOP_SHELL`, or
-`org.toren.shell desktop-shell` is not `desktop` and `/usr/share/toren/shell/shell.qml`
-exists. That entry is not in this tree (`shell/shell.qml` was removed), so a `toren`
-setting still starts the desktop shell. The daemon's IPC path is separate:
+`ASURA_SHELL_DIR` names another directory. There is no other desktop shell to choose. The daemon's IPC path is separate:
 `quickshell ipc -p <dir> call ...`, where `<dir>` is `ASURA_SHELL_DIR` or
 `/usr/share/toren/shell` (`shellRoot` in `desktop/cmd/toren-shell/actions.go`). It does
 not read `TOREN_SHELL_DIR`.
@@ -39,11 +35,9 @@ The `torend` run script
 ([`system/runit/user-services/torend/run`](../system/runit/user-services/torend/run)) resolves
 `WAYLAND_DISPLAY` and `HYPRLAND_INSTANCE_SIGNATURE` from `$XDG_RUNTIME_DIR` when they are
 unset, because the daemon starts hyprlock and talks to the compositor, then execs the daemon
-either way. It registers its PolicyKit agent only when `ASURA_POLKIT_AGENT=1`. The run script
-sets that when `ASURA_DESKTOP_SHELL`, or `gsettings get org.toren.shell desktop-shell`,
-is `toren`, and leaves it at `0` otherwise. It does not read `TOREN_DESKTOP_SHELL`.
-The desktop shell's agent (`shell-desktop/modules/ii/polkit`) keeps the session's
-polkit slot when the value is not `toren`.
+either way. It registers its PolicyKit agent only when `ASURA_POLKIT_AGENT=1`; the run script
+always sets `0`, so the desktop shell's agent (`shell-desktop/modules/ii/polkit`) keeps the
+session's polkit slot.
 
 The compositor is reached through `desktop/internal/wm`, in-process: `hyprctl` and Hyprland's event
 socket. `toren wm` uses the same package.

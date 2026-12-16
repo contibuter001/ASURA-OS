@@ -6,18 +6,13 @@ import Quickshell.Io
 import qs.Ui
 import qs.Ui.Singletons
 import "Singletons"
-import "schema/DesktopPage.js" as DesktopSchema
 import "schema/DesktopShellPage.js" as DesktopShellSchema
-import "schema/BarStudioPage.js" as BarStudioSchema
 import "schema/WindowSettings.js" as WindowSettingsSchema
 import "schema/InputPage.js" as InputSchema
 import "schema/KeybindsPage.js" as KeybindsSchema
 import "schema/DisplaysPage.js" as DisplaysSchema
 import "schema/GpuPage.js" as GpuSchema
-import "schema/RecordingPage.js" as RecordingSchema
-import "schema/LauncherPage.js" as LauncherSchema
 import "schema/FastfetchPage.js" as FastfetchSchema
-import "schema/WidgetsPage.js" as WidgetsSchema
 import "schema/LockscreenPage.js" as LockscreenSchema
 import "schema/AddonsPage.js" as AddonsSchema
 import "schema/WindowRulesPage.js" as WindowRulesSchema
@@ -65,6 +60,9 @@ Rectangle {
         if (s === "cursor") return "input";
         if (s === "autostart" || s === "environment") return "session";
         if (s === "agent") return "addons";
+        // the older shell's pages are gone: their deep links open the Desktop page
+        if (["bar", "frame", "bar-studio", "desktop", "widgets", "launcher", "profile", "recording"].indexOf(s) >= 0)
+            return "desktop-shell";
         return s;
     }
     // An explicit jump (the nav IPC, i.e. the Store's "open in settings") must
@@ -85,26 +83,9 @@ Rectangle {
     // The page the Hub opens on when none was asked for: the running
     // desktop's own settings.
     function homeSection() {
-        return hub.desktopShell === "toren" ? "bar-studio" : "desktop-shell";
+        return "desktop-shell";
     }
     property string query: ""
-    // Which desktop runs: "desktop" (the default) or "toren" (legacy).
-    // TOREN_DESKTOP_SHELL overrides it, for tests.
-    property string desktopShell: Quickshell.env("TOREN_DESKTOP_SHELL") || "desktop"
-    Process {
-        command: ["gsettings", "get", "org.toren.shell", "desktop-shell"]
-        running: !Quickshell.env("TOREN_DESKTOP_SHELL")
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = this.text.trim().replace(/'/g, "");
-                if (v === "toren" || v === "desktop") hub.desktopShell = v;
-                // a section opened before this answer that the shell cannot
-                // back moves to one it can
-                if ((!hub.navigated && !hub.restored) || !hub.sectionAvailable(hub.section))
-                    hub.section = hub.homeSection();
-            }
-        }
-    }
 
     // Advanced mode is permanently enabled across the Hub: every schema page,
     // power-user section, and deep tuning knob is always accessible by default.
@@ -126,13 +107,9 @@ Rectangle {
     // saved sections all name pages by these labels.
     readonly property var groups: [
         { name: "DESKTOP", items: [
-            { key: "desktop-shell", name: "Desktop", needs: { shell: "desktop" } },
-            { key: "bar-studio", name: "Bar Studio", needs: { shell: "toren" } },
-            { key: "desktop", name: "Toren Desktop", needs: { shell: "toren" } },
-            { key: "toren", name: "Toren" },
-            { key: "widgets", name: "Widgets", needs: { shell: "toren" } },
-            { key: "launcher", name: "App Launcher", needs: { shell: "toren" } } ] },
-        { name: "OVERVIEW", items: [ { key: "profile", name: "Profile", needs: { shell: "toren" } }, { key: "global", name: "General" }, { key: "updates", name: "Updates", rail: false } ] },
+            { key: "desktop-shell", name: "Desktop" },
+            { key: "toren", name: "Toren" } ] },
+        { name: "OVERVIEW", items: [ { key: "global", name: "General" }, { key: "updates", name: "Updates", rail: false } ] },
         { name: "DEVICES", items: [
             { key: "displays", name: "Displays", needs: { cap: "monitorConfig" } }, { key: "connections", name: "Connections" },
             { key: "input", name: "Input" }, { key: "gpu", name: "Graphics & Power" } ] },
@@ -144,9 +121,9 @@ Rectangle {
             { key: "keybinds", name: "Keybinds" } ] },
         { name: "SYSTEM", items: [
             { key: "performance", name: "Performance" }, { key: "session", name: "Session" },
-            { key: "recording", name: "Recording", needs: { shell: "toren" } }, { key: "fastfetch", name: "Fastfetch" } ] },
+            { key: "fastfetch", name: "Fastfetch" } ] },
         { name: "EXTEND", items: [
-            { key: "addons", name: "Add-ons", needs: { shell: "toren" } }, { key: "ai", name: "AI & agents" } ] },
+            { key: "addons", name: "Add-ons" }, { key: "ai", name: "AI & agents" } ] },
         { name: "", items: [ { key: "about", name: "About" } ] }
     ]
 
@@ -156,20 +133,14 @@ Rectangle {
     // (transparency->opacity, startup->autostart, screensaver->lockscreen).
     readonly property var sectionKeywords: ({
         "global": "language locale region formats format date time number currency text size font scale location city weather timezone international i18n l10n",
-        "profile": "dashboard status overview telemetry hostname cpu gpu memory uptime specs",
         "displays": "monitor screen resolution refresh scale rotation arrange mirror hidpi dual second external multiple",
         "connections": "wifi wi-fi wireless bluetooth network hotspot tether internet ethernet pair pairing device",
         "input": "keyboard mouse touchpad pointer trackpad sensitivity scroll layout dvorak remap capslock repeat gesture",
         "keybinds": "shortcuts hotkeys binds keys browser terminal editor files launch super",
         "gpu": "graphics nvidia amd vram passthrough vfio rendering hybrid performance cpu governor epp frequency thermal battery charge ceiling aspm profile",
-        "recording": "screen record capture video screencast screenshot fps codec framerate",
         "windowmanager": "compositor window manager wm wayland switch change swap session provider window windows rounding corners softness gaps border borders thickness colour tiling layout opacity transparency transparent dim blur shadow float snap resize animation spread offset",
-        "bar-studio": "bar frame rails zones widgets menus surfaces style catalogue layout framebars sidebar dock dockapps pinned pin magnify autohide auto-hide media chip peek labels edge taskbar",
-        "desktop": "desktop brand logo mark name widget board wallpaper",
         "desktop-shell": "desktop bar dock panel taskbar weather colours colors scheme palette transparency clock time 12-hour 24-hour seconds notifications popup osd lock screen battery warning suspend night light warmth blue sound volume overview workspaces rounded corners",
-        "launcher": "launcher spotlight command palette greeting weather home",
         "fastfetch": "fetch neofetch terminal system info logo ascii emblem readout",
-        "widgets": "desktop widget clock calendar weather face overlay wallpaper",
         "lockscreen": "lock screensaver signin greeter skin theme login",
         "addons": "installed plugin addon extension manage enable remove update widget bundle extras store marketplace browse",
         "windowrules": "window rule float pin size place opacity class title override",
@@ -178,7 +149,7 @@ Rectangle {
         "performance": "performance battery power saving save lowpower potato lag cpu gpu ram memory idle freeze reduce motion fps",
         "updates": "update upgrade version channel commit behind check origin",
         "about": "about toren os linux version hardware specs distribution system license thanks contributor",
-        "toren": "toren shell choice switch desktop idle dim blank lock timeout screensaver which shell runs gsettings session locking",
+        "toren": "toren idle dim blank lock timeout screensaver gsettings session locking",
         "ai": "ai agent agents coding claude codex opencode gemini cursor zed windsurf pi skills prowl search api key keys token machine map llm"
     })
 
@@ -189,21 +160,18 @@ Rectangle {
     // section -> its schema rows, the one source for both global search and the
     // compositor-driving classification, so the two cannot drift apart.
     readonly property var sectionRows: ({
-        "bar-studio": BarStudioSchema.rows, "desktop": DesktopSchema.rows, "desktop-shell": DesktopShellSchema.rows, "windowmanager": WindowSettingsSchema.rows,
+        "desktop-shell": DesktopShellSchema.rows, "windowmanager": WindowSettingsSchema.rows,
         "input": InputSchema.rows, "keybinds": KeybindsSchema.rows,
         "displays": DisplaysSchema.rows, "gpu": GpuSchema.rows,
-        "recording": RecordingSchema.rows,
-        "launcher": LauncherSchema.rows, "fastfetch": FastfetchSchema.rows,
-        "widgets": WidgetsSchema.rows, "lockscreen": LockscreenSchema.rows,
+        "fastfetch": FastfetchSchema.rows,
+        "lockscreen": LockscreenSchema.rows,
         "addons": AddonsSchema.rows,
         "windowrules": WindowRulesSchema.rows, "appoverrides": AppOverridesSchema.rows,
         "session": SessionSchema.rows,
         "performance": PerformanceSchema.rows,
-        // Global's rows on the default desktop are the filtered set its page
-        // shows (GlobalPage desktopOnlyRows), so search never jumps to a row
-        // the page hides; on the Toren shell every row is shown and indexed.
-        "global": hub.desktopShell === "toren" ? GlobalSchema.rows
-            : GlobalSchema.rows.filter(function (r) { return GlobalSchema.desktopOnlyRows.indexOf(r.key) >= 0; }),
+        // Global's rows are the set its page shows (GlobalPage desktopOnlyRows),
+        // so search never jumps to a row the page hides.
+        "global": GlobalSchema.rows.filter(function (r) { return GlobalSchema.desktopOnlyRows.indexOf(r.key) >= 0; }),
         "updates": UpdatesSchema.rows
     })
     readonly property var searchIndex: {
@@ -414,7 +382,7 @@ Rectangle {
     // `framed` pages keep the rail + bottom action bar; `ledger` pages also get
     // the right write-ledger column. Everything else is full-bleed.
     readonly property var framedSet: ({
-        "bar-studio": true, "desktop": true, "input": true, "global": true, "windowmanager": true,
+        "input": true, "global": true, "windowmanager": true,
         "windowrules": true, "appoverrides": true,
         "session": true, "ai": true
     })
@@ -458,9 +426,6 @@ Rectangle {
     function needsMet(item) {
         var n = item ? item.needs : undefined;
         if (!n) return true;
-        // Pages that configure Toren's own shell mean nothing while the
-        // desktop shell runs (org.toren.shell desktop-shell).
-        if (n.shell !== undefined && hub.desktopShell !== n.shell) return false;
         if (n.cap !== undefined && !Settings.supports(n.cap)) return false;
         if (n.provider === true && Settings.provider === "") return false;
         if (n.rows === true && !hub.hasModeledRow(item.key)) return false;
@@ -497,12 +462,11 @@ Rectangle {
         return (prov && prov.length) ? base.concat(prov) : base;
     }
     function pageFile(s) {
-        var map = { "desktop-shell": "DesktopShellPage", "profile": "ProfilePage", "bar-studio": "BarStudioPage", "desktop": "DesktopPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "recording": "RecordingPage", "performance": "PerformancePage", "launcher": "LauncherPage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "widgets": "WidgetsPage", "about": "AboutPage", "ai": "AiPage" };
+        var map = { "desktop-shell": "DesktopShellPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "performance": "PerformancePage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "about": "AboutPage", "ai": "AiPage" };
         map.global = "GlobalPage";
         map.windowmanager = "WindowManagerPage";
         // The Toren page is the export-driven GSettings page; it lives at the
-        // Hub root, not in pages/, and needs no shell gate (its settings are
-        // the shell choice itself and the idle timeouts, both shells' concern).
+        // Hub root, not in pages/ (its settings are the idle timeouts).
         if (s === "toren") return Qt.resolvedUrl("TorenPage.qml");
         return map[s] ? Qt.resolvedUrl("pages/" + map[s] + ".qml") : "";
     }
@@ -568,10 +532,12 @@ Rectangle {
     // key -> source file, derived from the schema so it cannot drift.
     readonly property var srcOf: {
         var m = {};
-        var rows = DesktopSchema.rows.concat(BarStudioSchema.rows);
+        var rows = [];
+        for (var sec in hub.sectionRows)
+            rows = rows.concat(hub.sectionRows[sec] || []);
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i];
-            if (r.src && r.src !== "none") m[r.key] = r.src;
+            if (r.src === "shell" || r.src === "brand" || r.src === "viz") m[r.key] = r.src;
         }
         m.frameBars = "shell";
         return m;
@@ -602,10 +568,6 @@ Rectangle {
         } else {
             out.push({ role: "yours", label: "Your shell config", path: ce + "/shell.json",
                 note: "Every shell setting, with your values, in one full file you edit in place. The GUI writes it and the shell retunes live when you save a hand-edit." });
-            if (s === "desktop") {
-                out.push({ role: "yours", label: "Brand mark", path: ce + "/brand.json",
-                    note: "The brand mark and hero, a full file you edit in place." });
-            }
             out.push({ role: "base", label: "Shipped defaults", noOpen: true,
                 note: "Ship in the shell package and refresh each update; your config above overrides them." });
         }
@@ -1109,13 +1071,12 @@ Rectangle {
         return null;
     }
     readonly property var sectionIcon: ({
-        "desktop-shell": "desktop_windows", "bar-studio": "toolbar", "desktop": "wallpaper",
-        "widgets": "widgets", "launcher": "apps", "profile": "person", "global": "tune",
+        "desktop-shell": "desktop_windows", "global": "tune",
         "updates": "system_update", "displays": "monitor", "connections": "wifi",
         "input": "mouse", "gpu": "memory", "lockscreen": "lock",
         "windowmanager": "select_window", "keybinds": "keyboard",
         "appoverrides": "app_registration", "windowrules": "rule",
-        "performance": "speed", "session": "power_settings_new", "recording": "videocam",
+        "performance": "speed", "session": "power_settings_new",
         "fastfetch": "terminal", "toren": "settings", "addons": "extension", "about": "info", "ai": "smart_toy"
     })
     readonly property var groupIcon: ({

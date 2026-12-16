@@ -74,8 +74,8 @@ func TestConfigUnknownKey(t *testing.T) {
 	}
 }
 
-func TestLegacyBarAndFrameSectionsMigrateToBarStudio(t *testing.T) {
-	for _, legacy := range []string{"bar", "frame"} {
+func TestRemovedSectionsMigrateToTheDesktopPage(t *testing.T) {
+	for _, legacy := range []string{"bar", "frame", "bar-studio", "profile"} {
 		t.Run(legacy, func(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("XDG_CONFIG_HOME", dir)
@@ -86,15 +86,15 @@ func TestLegacyBarAndFrameSectionsMigrateToBarStudio(t *testing.T) {
 			if err := os.WriteFile(path, []byte("[ui]\nsection = \""+legacy+"\"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if got := loadConfig().UI.Section; got != "bar-studio" {
-				t.Fatalf("loaded legacy %q section = %q, want bar-studio", legacy, got)
+			if got := loadConfig().UI.Section; got != "desktop-shell" {
+				t.Fatalf("loaded legacy %q section = %q, want desktop-shell", legacy, got)
 			}
 			bytes, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !contains(string(bytes), "section = \"bar-studio\"") {
-				t.Fatalf("legacy section was not persisted as bar-studio:\n%s", bytes)
+			if !contains(string(bytes), "section = \"desktop-shell\"") {
+				t.Fatalf("legacy section was not persisted as desktop-shell:\n%s", bytes)
 			}
 		})
 	}

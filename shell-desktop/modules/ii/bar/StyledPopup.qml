@@ -4,6 +4,7 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 
 LazyLoader {
@@ -19,10 +20,22 @@ LazyLoader {
     property bool bridgeHovered: false
     readonly property bool popupHovered: backgroundHovered || bridgeHovered
     property bool hoverGrace: false
+    // A pop-up held open (forceOpen, e.g. pinned by a click) closes on a click
+    // anywhere outside it and its bar: the owner clears forceOpen on this.
+    signal dismissed()
 
     readonly property bool targetHovered: !!(hoverTarget && hoverTarget.containsMouse)
     onTargetHoveredChanged: updateHoverGrace()
     onPopupHoveredChanged: updateHoverGrace()
+    // Released (unpinned or dismissed) with the pointer elsewhere: close now.
+    // The pointer left while it was held, so no grace timer was started, and
+    // the hover grace from before the click would otherwise keep it open.
+    onForceOpenChanged: {
+        if (!forceOpen && !targetHovered && !popupHovered) {
+            hoverGraceTimer.stop();
+            hoverGrace = false;
+        }
+    }
 
     function updateHoverGrace() {
         if (targetHovered || popupHovered) {
@@ -126,6 +139,14 @@ LazyLoader {
 
         StyledRectangularShadow {
             target: popupBackground
+        }
+
+        // While held open, a click outside the pop-up and the bar dismisses
+        // it; without this a pinned pop-up only closed from its own bar item.
+        HyprlandFocusGrab {
+            active: root.forceOpen && popupWindow.visible
+            windows: [popupWindow, root.hoverTarget?.QsWindow?.window].filter(w => !!w)
+            onCleared: root.dismissed()
         }
 
         // The shadow margin between the bar and the box. Invisible; it is part

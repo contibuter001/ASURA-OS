@@ -2,8 +2,7 @@
 
 **Super+Space** opens the desktop's overview with its search box focused: one box for
 apps, the calculator, the clipboard, emoji, shell commands, web search and quick actions.
-Under the default desktop (`org.toren.shell desktop-shell` = `desktop`) the launcher _is_
-the overview's search; there is no separate launcher window.
+The launcher _is_ the overview's search; there is no separate launcher window.
 
 | Part             | Where                                                                             |
 | ---------------- | --------------------------------------------------------------------------------- |
@@ -38,7 +37,5 @@ The web search opens `search.engineBaseUrl` with the query appended. **Forgiving
 
 Toren's own shell (removed in `acca0f6`) had a separate launcher window in
 `shell/modules/launcher/`, styled from `~/.config/toren/launcher.json`, with providers
-that included file search (`find`), packages and radio. None of that runs under the
-default desktop. The Hub's **App Launcher** page still edits `launcher.json`, and
-`shell/hub/Hub.qml` lists it only when `org.toren.shell desktop-shell` is `toren`.
-There is no `shell/shell.qml` and no `shell/modules/launcher/` for that choice to start.
+that included file search (`find`), packages and radio. None of that runs on the
+desktop, and the Hub's **App Launcher** page that edited `launcher.json` has been removed.

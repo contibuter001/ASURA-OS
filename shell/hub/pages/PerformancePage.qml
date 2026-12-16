@@ -221,23 +221,6 @@ Item {
         { "tab": "", "group": I18n.tr("EFFECTS"), "key": "lowPowerMode", "ctl": "sw", "src": "performance", "caps": "liveConfigEval",
           "label": I18n.tr("Low power mode"),
           "desc": I18n.tr("Turns blur and shadows off until you turn this off again; the Window Manager page keeps your settings.") },
-
-        { "tab": "", "group": I18n.tr("MOTION"), "key": "liveWallpaper60", "ctl": "sw", "src": "performance", "shell": "toren",
-          "label": I18n.tr("60fps live wallpaper"),
-          "desc": I18n.tr("Smoother video wallpaper, at a decode cost.") },
-        { "tab": "", "group": I18n.tr("MOTION"), "key": "pauseLiveWallpaperWhenFullscreen", "ctl": "sw", "src": "performance", "shell": "toren",
-          "label": I18n.tr("Pause video wallpaper"),
-          "desc": I18n.tr("Stops the video behind a fullscreen window.") },
-
-        { "tab": "", "group": I18n.tr("MEMORY"), "key": "unloadWidgetsWhenCovered", "ctl": "sw", "src": "performance", "shell": "toren",
-          "label": I18n.tr("Hide covered widgets"),
-          "desc": I18n.tr("Parks widgets while every monitor is covered.") },
-        { "tab": "", "group": I18n.tr("MEMORY"), "key": "unloadLauncherWhenIdle", "ctl": "sw", "src": "performance", "shell": "toren",
-          "label": I18n.tr("Unload the launcher"),
-          "desc": I18n.tr("Frees ~250 MB a minute after closing.") },
-        { "tab": "", "group": I18n.tr("MEMORY"), "key": "unloadOverviewWhenIdle", "ctl": "sw", "src": "performance", "shell": "toren",
-          "label": I18n.tr("Unload the overview"),
-          "desc": I18n.tr("Frees ~250 MB a minute after the overview closes.") }
     ]
 
     // Some effect switches are read by the compositor at config parse time, so
@@ -245,11 +228,8 @@ Item {
     // gate drops them on a compositor without it, the way SchemaPage filters a
     // row, instead of drawing a switch nothing on this desktop reads.
     // Blur, shadows and motion are set on the Window Manager page; this page
-    // only turns them down (low power, the power profile). Rows only Toren's
-    // own shell reads (live wallpaper, unloading its surfaces) show only
-    // while that shell runs.
+    // only turns them down (low power, the power profile).
     readonly property var visibleSchema: pg.schema.filter(function (r) {
-        if (r.shell !== undefined && (!pg.hub || pg.hub.desktopShell !== r.shell)) return false;
         return Settings.supports(r.caps);
     })
 
