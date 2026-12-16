@@ -60,6 +60,8 @@ Rectangle {
         if (s === "cursor") return "input";
         if (s === "autostart" || s === "environment") return "session";
         if (s === "agent") return "addons";
+        // the Toren page held only the idle timeouts, which Lockscreen edits
+        if (s === "toren") return "lockscreen";
         // the older shell's pages are gone: their deep links open the Desktop page
         if (["bar", "frame", "bar-studio", "desktop", "widgets", "launcher", "profile", "recording"].indexOf(s) >= 0)
             return "desktop-shell";
@@ -101,14 +103,11 @@ Rectangle {
     // grouped by task, so a control is never shown that nothing would write.
     // Compositor-owned pages (window manager, its rules, overrides and binds)
     // sit together under COMPOSITOR, so a compositor's settings live in one
-    // place, not sprinkled through the list. The two desktop pages carry
-    // distinct names — "Desktop" is the default desktop's page, "Toren
-    // Desktop" the Toren shell's — because search results, deep links and
+    // place, not sprinkled through the list. Search results, deep links and
     // saved sections all name pages by these labels.
     readonly property var groups: [
         { name: "DESKTOP", items: [
-            { key: "desktop-shell", name: "Desktop" },
-            { key: "toren", name: "Toren" } ] },
+            { key: "desktop-shell", name: "Desktop" } ] },
         { name: "OVERVIEW", items: [ { key: "global", name: "General" }, { key: "updates", name: "Updates", rail: false } ] },
         { name: "DEVICES", items: [
             { key: "displays", name: "Displays", needs: { cap: "monitorConfig" } }, { key: "connections", name: "Connections" },
@@ -141,7 +140,7 @@ Rectangle {
         "windowmanager": "compositor window manager wm wayland switch change swap session provider window windows rounding corners softness gaps border borders thickness colour tiling layout opacity transparency transparent dim blur shadow float snap resize animation spread offset",
         "desktop-shell": "desktop bar dock panel taskbar weather colours colors scheme palette transparency clock time 12-hour 24-hour seconds notifications popup osd lock screen battery warning suspend night light warmth blue sound volume overview workspaces rounded corners",
         "fastfetch": "fetch neofetch terminal system info logo ascii emblem readout",
-        "lockscreen": "lock screensaver signin greeter skin theme login",
+        "lockscreen": "lock screensaver signin greeter skin theme login idle dim blank timeout suspend locking",
         "addons": "installed plugin addon extension manage enable remove update widget bundle extras store marketplace browse",
         "windowrules": "window rule float pin size place opacity class title override",
         "appoverrides": "app override per-app opacity blur corner class inherit opaque transparent",
@@ -149,7 +148,6 @@ Rectangle {
         "performance": "performance battery power saving save lowpower potato lag cpu gpu ram memory idle freeze reduce motion fps",
         "updates": "update upgrade version channel commit behind check origin",
         "about": "about toren os linux version hardware specs distribution system license thanks contributor",
-        "toren": "toren idle dim blank lock timeout screensaver gsettings session locking",
         "ai": "ai agent agents coding claude codex opencode gemini cursor zed windsurf pi skills prowl search api key keys token machine map llm"
     })
 
@@ -465,9 +463,6 @@ Rectangle {
         var map = { "desktop-shell": "DesktopShellPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "performance": "PerformancePage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "about": "AboutPage", "ai": "AiPage" };
         map.global = "GlobalPage";
         map.windowmanager = "WindowManagerPage";
-        // The Toren page is the export-driven GSettings page; it lives at the
-        // Hub root, not in pages/ (its settings are the idle timeouts).
-        if (s === "toren") return Qt.resolvedUrl("TorenPage.qml");
         return map[s] ? Qt.resolvedUrl("pages/" + map[s] + ".qml") : "";
     }
     function openPick(r) { picker.openFor(r); }
@@ -552,9 +547,6 @@ Rectangle {
     function settingsFiles() {
         var s = hub.section;
         if (hub.pageFile(s) === "") return [];
-        // The Toren page edits GSettings through `toren config`, not a file
-        // this window may name; the FILES chip would point at the wrong store.
-        if (s === "toren") return [];
         var ce = hub.cfgDir;
         var home = Quickshell.env("HOME") || "";
         var out = [];
@@ -1077,7 +1069,7 @@ Rectangle {
         "windowmanager": "select_window", "keybinds": "keyboard",
         "appoverrides": "app_registration", "windowrules": "rule",
         "performance": "speed", "session": "power_settings_new",
-        "fastfetch": "terminal", "toren": "settings", "addons": "extension", "about": "info", "ai": "smart_toy"
+        "fastfetch": "terminal", "addons": "extension", "about": "info", "ai": "smart_toy"
     })
     readonly property var groupIcon: ({
         "DESKTOP": "desktop_windows", "OVERVIEW": "home", "DEVICES": "devices",

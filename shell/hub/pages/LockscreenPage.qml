@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import QtQuick.Dialogs
 import qs.Ui
 import qs.Ui.Singletons
 
@@ -148,11 +149,66 @@ Item {
         } else if (what === "default") {
             greeterActionProc.command = ["pkexec", "toren", "greeter", "wallpaper", "default"];
         } else {
-            greeterActionProc.command = ["sh", "-c",
-                "p=$( (command -v zenity >/dev/null 2>&1 && zenity --file-selection --title='Login wallpaper' --file-filter='Pictures | *.png *.jpg *.jpeg *.webp *.gif *.bmp') || (command -v kdialog >/dev/null 2>&1 && kdialog --getopenfilename \"$HOME\" '*.png *.jpg *.jpeg *.webp *.gif *.bmp') ); "
-                + "[ -n \"$p\" ] && exec pkexec toren greeter wallpaper set \"$p\""];
+            picker.target = "login";
+            picker.open();
+            return;
         }
         greeterActionProc.running = true;
+    }
+
+    // The lock screen's own picture: lock.wallpaper in the desktop's config
+    // (the file the Desktop page writes, read by the lock at every lock).
+    readonly property string desktopCfgPath: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren/desktop/config.json"
+    property string lockMode: "desktop"
+    property string lockPath: ""
+    function readLockWallpaper() {
+        try {
+            var d = JSON.parse(desktopCfg.text() || "{}") || {};
+            var w = (d.lock && d.lock.wallpaper) ? d.lock.wallpaper : {};
+            pg.lockMode = w.mode === "custom" ? "custom" : "desktop";
+            pg.lockPath = typeof w.path === "string" ? w.path : "";
+        } catch (e) {}
+    }
+    function setLockWallpaper(mode, path) {
+        var d = {};
+        try { d = JSON.parse(desktopCfg.text() || "{}") || {}; } catch (e) { d = {}; }
+        if (typeof d !== "object" || Array.isArray(d)) d = {};
+        if (!d.lock || typeof d.lock !== "object") d.lock = {};
+        if (!d.lock.wallpaper || typeof d.lock.wallpaper !== "object") d.lock.wallpaper = {};
+        d.lock.wallpaper.mode = mode;
+        if (path !== undefined) d.lock.wallpaper.path = path;
+        Quickshell.execDetached(["mkdir", "-p", pg.desktopCfgPath.replace(/\/[^/]*$/, "")]);
+        desktopCfg.setText(JSON.stringify(d, null, 2) + "\n");
+        pg.lockMode = mode;
+        if (path !== undefined) pg.lockPath = path;
+    }
+    FileView {
+        id: desktopCfg
+        path: pg.desktopCfgPath
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: pg.readLockWallpaper()
+    }
+
+    // One picture picker for both Choose buttons; `target` says which one asked.
+    FileDialog {
+        id: picker
+        property string target: "lock"
+        title: picker.target === "lock" ? I18n.tr("Lock screen wallpaper") : I18n.tr("Login wallpaper")
+        nameFilters: [I18n.tr("Pictures") + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
+        currentFolder: "file://" + (Quickshell.env("HOME") || "/") + "/Pictures"
+        onAccepted: {
+            var p = decodeURIComponent(String(picker.selectedFile).replace(/^file:\/\//, ""));
+            if (p === "") return;
+            if (picker.target === "lock") {
+                pg.setLockWallpaper("custom", p);
+            } else {
+                greeterActionProc.command = ["pkexec", "toren", "greeter", "wallpaper", "set", p];
+                greeterActionProc.running = true;
+            }
+        }
     }
 
     Flickable {
@@ -192,14 +248,24 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     label: I18n.tr("Lock screen wallpaper")
-                    desc: I18n.tr("Match the desktop wallpaper or pin a different still. Videos use their still frame, never the moving picture.")
-                    controlWidth: 110
+                    desc: pg.lockMode === "custom" && pg.lockPath !== ""
+                        ? I18n.tr("Pinned: %1").arg(pg.lockPath.split("/").pop())
+                        : I18n.tr("Follows the desktop wallpaper. Videos use their still frame, never the moving picture.")
+                    controlWidth: 240
 
-                    Btn {
+                    Row {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: I18n.tr("CHOOSE")
-                        onAct: if (pg.hub) pg.hub.navigate("desktop-shell")
+                        spacing: Tokens.s2
+                        Btn {
+                            text: I18n.tr("MATCH DESKTOP")
+                            armed: pg.lockMode === "custom"
+                            onAct: pg.setLockWallpaper("desktop")
+                        }
+                        Btn {
+                            text: I18n.tr("CHOOSE")
+                            onAct: { picker.target = "lock"; picker.open(); }
+                        }
                     }
                 }
             }

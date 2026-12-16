@@ -25,6 +25,25 @@ func TestPowerSubcommand(t *testing.T) {
 		t.Fatalf("toren power profile returned code %d, want %d", code, exitOK)
 	}
 
+	// a set goes to toren-sysd; a fake one answers ok
+	sock := filepath.Join(t.TempDir(), "sysd.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	origSock := sysdSocketPath
+	sysdSocketPath = sock
+	defer func() { sysdSocketPath = origSock }()
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = bufio.NewReader(conn).ReadString('\n')
+		_, _ = conn.Write([]byte(`{"status":"ok"}` + "\n"))
+	}()
 	if code := torenPower([]string{"profile", "balanced"}); code != exitOK {
 		t.Fatalf("toren power profile balanced returned code %d, want %d", code, exitOK)
 	}

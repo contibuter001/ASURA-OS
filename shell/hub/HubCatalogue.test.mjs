@@ -29,15 +29,10 @@ test("rail names are unique and keys are unique", () => {
 test("every rail section has a page file that exists", () => {
     const pageFileBody = hub.match(/function pageFile\(s\) \{([\s\S]*?)\n    \}/)[1];
     for (const { key } of items) {
-        let file = null;
-        if (key === "toren") {
-            file = new URL("TorenPage.qml", hubDir);
-        } else {
-            const m = pageFileBody.match(new RegExp(`"${key}":\\s*"([A-Za-z]+)"`))
-                || pageFileBody.match(new RegExp(`map\\.${key}\\s*=\\s*"([A-Za-z]+)"`));
-            assert.ok(m, `${key} has no pageFile entry`);
-            file = new URL(`pages/${m[1]}.qml`, hubDir);
-        }
+        const m = pageFileBody.match(new RegExp(`"${key}":\\s*"([A-Za-z]+)"`))
+            || pageFileBody.match(new RegExp(`map\\.${key}\\s*=\\s*"([A-Za-z]+)"`));
+        assert.ok(m, `${key} has no pageFile entry`);
+        const file = new URL(`pages/${m[1]}.qml`, hubDir);
         assert.ok(fs.existsSync(file), `${key} -> ${file.pathname} does not exist`);
     }
 });
@@ -111,21 +106,6 @@ test("the settings window is sharp-edged, other surfaces keep their defaults", (
         const src = fs.readFileSync(new URL(`../Ui/${name}`, hubDir), "utf8");
         assert.equal((src.match(pill) || []).length, allowed,
             `${name} has an unexpected number of pill corners in the card look`);
-    }
-});
-
-test("the Toren page editors only reference tokens that exist", () => {
-    // Editor and Controls once read a Theme token API (inkPrimary, space1,
-    // radiusPill, ...) that no singleton in the tree defines any more, so the
-    // routed Toren page would have loaded with binding errors throughout.
-    // They draw with Tokens now, like every other Hub page.
-    const files = ["Editor.qml",
-        ...fs.readdirSync(new URL("Controls/", hubDir)).filter(f => f.endsWith(".qml"))
-            .map(f => `Controls/${f}`)];
-    for (const rel of files) {
-        const src = fs.readFileSync(new URL(rel, hubDir), "utf8");
-        assert.ok(!/Theme\.\w+/.test(src), `${rel} still reads the dead Theme API`);
-        assert.ok(src.includes("import qs.Ui.Singletons"), `${rel} does not import Tokens`);
     }
 });
 
