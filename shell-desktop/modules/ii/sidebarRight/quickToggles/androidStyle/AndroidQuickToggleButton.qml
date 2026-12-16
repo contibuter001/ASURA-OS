@@ -56,18 +56,25 @@ GroupButton {
 
     enabled: available || editMode
     padding: 4
-    horizontalPadding: 8
+    horizontalPadding: 12
     verticalPadding: 4
 
-    // Hyprland style: flat square tiles; an active toggle gets an accent tint
-    // and an accent border, like a focused window.
+    // Toren monochrome tiles (README, Design system): an active toggle is a
+    // tile of solid ink with paper-coloured text, an inactive one a quiet tile
+    // with a hairline edge. Colour never says "on"; contrast does. The ink and
+    // paper are the scheme's own on-surface and surface, so light and dark
+    // swap them and nothing here changes.
+    readonly property real tileRadius: 10 // the design scale's 10px step
+    readonly property color colInk: Appearance.colors.colOnLayer2
+    readonly property color colPaper: Appearance.m3colors.m3surface
     colBackground: Appearance.colors.colLayer2
-    colBackgroundToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-    colBackgroundToggledHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
-    colBackgroundToggledActive: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.66)
-    buttonRadius: 0
-    buttonRadiusPressed: 0
-    property color colText: (root.toggled && enabled) ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
+    colBackgroundHover: Appearance.colors.colLayer2Hover
+    colBackgroundToggled: root.colInk
+    colBackgroundToggledHover: ColorUtils.mix(root.colInk, root.colPaper, 0.9)
+    colBackgroundToggledActive: ColorUtils.mix(root.colInk, root.colPaper, 0.8)
+    buttonRadius: root.tileRadius
+    buttonRadiusPressed: root.tileRadius
+    property color colText: (root.toggled && enabled) ? root.colPaper : ColorUtils.transparentize(root.colInk, enabled ? 0 : 0.6)
     property color colIcon: colText
 
     onClicked: {
@@ -94,17 +101,17 @@ GroupButton {
             anchors.fill: parent
             anchors.leftMargin: root.horizontalPadding
             anchors.rightMargin: root.horizontalPadding
-            spacing: 6
+            spacing: 10
 
-            // Icon with clickable circle for toggling
+            // Icon with clickable chip for toggling
             MouseArea {
                 id: iconMouseArea
                 visible: root.expandedSize
                 hoverEnabled: true
                 acceptedButtons: !!root.altAction ? Qt.LeftButton : Qt.NoButton
                 Layout.alignment: Qt.AlignVCenter
-                implicitHeight: 30
-                implicitWidth: 30
+                implicitHeight: 32
+                implicitWidth: 32
                 cursorShape: !!root.altAction ? Qt.PointingHandCursor : Qt.ArrowCursor
 
                 onClicked: root.mainAction()
@@ -112,10 +119,10 @@ GroupButton {
                 Rectangle {
                     id: iconBackground
                     anchors.fill: parent
-                    radius: 0
-                    color: root.toggled
-                        ? ColorUtils.transparentize(Appearance.colors.colPrimary, iconMouseArea.containsMouse ? 0.7 : 0.8)
-                        : ColorUtils.transparentize(Appearance.colors.colOnLayer2, iconMouseArea.containsMouse ? 0.85 : 0.92)
+                    radius: 8
+                    // a chip of the tile's own text colour, faint: paper on
+                    // an ink tile, ink on a quiet one
+                    color: ColorUtils.transparentize(root.colText, iconMouseArea.containsMouse ? 0.78 : 0.86)
 
                     Behavior on color {
                         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -142,7 +149,7 @@ GroupButton {
                         left: parent.left
                         right: parent.right
                     }
-                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: 600
                     color: root.colText
                     elide: Text.ElideRight
@@ -160,7 +167,7 @@ GroupButton {
                         weight: 400
                     }
                     color: root.colText
-                    opacity: 0.8
+                    opacity: 0.72
                     elide: Text.ElideRight
                     text: root.statusText
                 }
@@ -179,12 +186,12 @@ GroupButton {
         }
     }
 
-    Rectangle { // Accent border on an active toggle; inactive tiles stay flat
+    Rectangle { // Hairline edge on an inactive tile; an active one is solid ink
         anchors.fill: parent
         color: "transparent"
-        radius: 0
+        radius: root.tileRadius
         border.width: 1
-        border.color: root.toggled && root.enabled ? Appearance.colors.colPrimary : "transparent"
+        border.color: root.toggled && root.enabled ? "transparent" : Appearance.colors.colOutlineVariant
         Behavior on border.color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
