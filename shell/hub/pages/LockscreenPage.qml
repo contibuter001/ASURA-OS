@@ -27,6 +27,8 @@ Item {
     property int lockSeconds: 300
     property int dimSeconds: 0
     property int blankSeconds: 0
+    property int saverSeconds: 300
+    property int suspendSeconds: 0
 
     readonly property var lockOptions: ["Never", "1m", "2m", "5m", "10m", "15m", "30m"]
     readonly property var lockValues: [0, 60, 120, 300, 600, 900, 1800]
@@ -36,6 +38,12 @@ Item {
 
     readonly property var blankOptions: ["Never", "2m", "5m", "10m", "15m"]
     readonly property var blankValues: [0, 120, 300, 600, 900]
+
+    readonly property var saverOptions: ["Never", "2m", "5m", "10m", "15m"]
+    readonly property var saverValues: [0, 120, 300, 600, 900]
+
+    readonly property var suspendOptions: ["Never", "15m", "30m", "1h", "2h"]
+    readonly property var suspendValues: [0, 900, 1800, 3600, 7200]
 
     function valueToOption(val, vals, opts) {
         var idx = vals.indexOf(val);
@@ -47,8 +55,11 @@ Item {
         return idx >= 0 ? vals[idx] : 0;
     }
 
+    // Saves the timeout, then has toren-idle restart hypridle with it. Nothing
+    // ran `toren-idle apply` before, so a change waited for the next login.
     function setIdleKey(key, seconds) {
-        setProc.command = ["sh", "-c", "gsettings set org.toren.desktop " + key + " " + seconds + " 2>/dev/null || toren config set org.toren.desktop." + key + " " + seconds + " 2>/dev/null || true"];
+        setProc.command = ["sh", "-c", "gsettings set org.toren.desktop " + key + " " + seconds + " 2>/dev/null || toren config set org.toren.desktop." + key + " " + seconds + " 2>/dev/null || true; "
+            + "[ -x /usr/share/toren/session/toren-idle ] && /usr/share/toren/session/toren-idle apply 2>/dev/null || true"];
         setProc.running = true;
     }
 
@@ -71,7 +82,9 @@ Item {
             "printf '%s\\n' "
             + "\"$(gsettings get org.toren.desktop idle-lock-seconds 2>/dev/null || echo 300)\" "
             + "\"$(gsettings get org.toren.desktop idle-dim-seconds 2>/dev/null || echo 0)\" "
-            + "\"$(gsettings get org.toren.desktop idle-blank-seconds 2>/dev/null || echo 0)\""]
+            + "\"$(gsettings get org.toren.desktop idle-blank-seconds 2>/dev/null || echo 0)\" "
+            + "\"$(gsettings get org.toren.desktop idle-screensaver-seconds 2>/dev/null || echo 300)\" "
+            + "\"$(gsettings get org.toren.desktop idle-suspend-seconds 2>/dev/null || echo 0)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 var lines = text.trim().split("\n");
@@ -79,6 +92,11 @@ Item {
                     pg.lockSeconds = parseInt(lines[0]) || 0;
                     pg.dimSeconds = parseInt(lines[1]) || 0;
                     pg.blankSeconds = parseInt(lines[2]) || 0;
+                }
+                // gsettings prints "int32 300"; parseInt reads past the type
+                if (lines.length >= 5) {
+                    pg.saverSeconds = parseInt(lines[3].replace(/^\D+/, "")) || 0;
+                    pg.suspendSeconds = parseInt(lines[4].replace(/^\D+/, "")) || 0;
                 }
             }
         }
@@ -160,7 +178,7 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: I18n.tr("The desktop draws its own lock surface and checks the password with PAM; hypridle manages inactivity timeouts and power saving. The wallpaper follows the desktop unless set otherwise.")
+                text: I18n.tr("Toren Lock draws the lock screen and checks your password with PAM. hypridle watches for inactivity and runs the steps below, and a change applies at once. The lock picture follows the desktop wallpaper unless you pin one.")
                 color: Tokens.inkMuted
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fBody
@@ -324,6 +342,29 @@ Item {
                     anchors.right: parent.right
                     block: true
                     divider: true
+                    label: I18n.tr("Screensaver after")
+                    desc: I18n.tr("Shows the screensaver after this long; any key or move ends it.")
+                    source: "org.toren.desktop.idle-screensaver-seconds"
+
+                    Seg {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        options: pg.saverOptions
+                        current: pg.valueToOption(pg.saverSeconds, pg.saverValues, pg.saverOptions)
+                        onChose: opt => {
+                            var sec = pg.optionToValue(opt, pg.saverOptions, pg.saverValues);
+                            pg.saverSeconds = sec;
+                            pg.setIdleKey("idle-screensaver-seconds", sec);
+                        }
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    block: true
+                    divider: true
                     label: I18n.tr("Turn display off after")
                     desc: I18n.tr("Powers down displays via DPMS standby after prolonged inactivity.")
                     source: "org.toren.desktop.idle-blank-seconds"
@@ -338,6 +379,29 @@ Item {
                             var sec = pg.optionToValue(opt, pg.blankOptions, pg.blankValues);
                             pg.blankSeconds = sec;
                             pg.setIdleKey("idle-blank-seconds", sec);
+                        }
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    block: true
+                    divider: true
+                    label: I18n.tr("Suspend after")
+                    desc: I18n.tr("Puts the computer to sleep after this long; it locks first. Never by default.")
+                    source: "org.toren.desktop.idle-suspend-seconds"
+
+                    Seg {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        options: pg.suspendOptions
+                        current: pg.valueToOption(pg.suspendSeconds, pg.suspendValues, pg.suspendOptions)
+                        onChose: opt => {
+                            var sec = pg.optionToValue(opt, pg.suspendOptions, pg.suspendValues);
+                            pg.suspendSeconds = sec;
+                            pg.setIdleKey("idle-suspend-seconds", sec);
                         }
                     }
                 }

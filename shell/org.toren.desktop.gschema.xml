@@ -54,6 +54,27 @@
       <description>0 means the screen never blanks.</description>
     </key>
 
+    <key name="idle-screensaver-seconds" type="i">
+      <default>300</default>
+      <range min="0" max="3600"/>
+      <summary>Seconds of inactivity before the screensaver starts</summary>
+      <description>
+        0 means never. Five minutes is what hypridle.conf used before this was a
+        setting, so a machine that never sets it keeps the same behaviour.
+      </description>
+    </key>
+
+    <key name="idle-suspend-seconds" type="i">
+      <default>0</default>
+      <range min="0" max="86400"/>
+      <summary>Seconds of inactivity before the machine suspends</summary>
+      <description>
+        0 means never, the default: suspending on its own is a choice the user
+        makes, not one Toren makes for a machine that may be downloading,
+        building or serving something while nobody touches it.
+      </description>
+    </key>
+
     <key name="idle-lock-seconds" type="i">
       <default>300</default>
       <range min="0" max="86400"/>

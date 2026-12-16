@@ -8,9 +8,9 @@ var rows = [
         "label": "Lock screen now",
         "key": "lockscreen.now",
         "section": "lockscreen",
-        "desc": "Lock the current session immediately via hyprlock",
+        "desc": "Lock the current session immediately with Toren Lock",
         "kind": "action",
-        "keywords": "lock now screen hyprlock security password"
+        "keywords": "lock now screen toren lock security password"
     },
     {
         "id": "idle.lock",
@@ -41,5 +41,25 @@ var rows = [
         "kind": "choice",
         "src": "org.toren.desktop.idle-blank-seconds",
         "keywords": "display screen off blank dpms standby monitor power"
+    },
+    {
+        "id": "idle.screensaver",
+        "label": "Screensaver after",
+        "key": "idle-screensaver-seconds",
+        "section": "lockscreen",
+        "desc": "Shows the screensaver after this long; any key or move ends it",
+        "kind": "choice",
+        "src": "org.toren.desktop.idle-screensaver-seconds",
+        "keywords": "screensaver idle timeout curtain inactivity"
+    },
+    {
+        "id": "idle.suspend",
+        "label": "Suspend after",
+        "key": "idle-suspend-seconds",
+        "section": "lockscreen",
+        "desc": "Puts the computer to sleep after this long; it locks first",
+        "kind": "choice",
+        "src": "org.toren.desktop.idle-suspend-seconds",
+        "keywords": "suspend sleep idle timeout battery power"
     }
 ];

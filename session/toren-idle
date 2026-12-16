@@ -26,7 +26,7 @@ secs() {
 }
 # The defaults are the schema's.
 timeouts() {
-    echo "$(secs idle-dim-seconds 0) $(secs idle-blank-seconds 0) $(secs idle-lock-seconds 300)"
+    echo "$(secs idle-dim-seconds 0) $(secs idle-blank-seconds 0) $(secs idle-lock-seconds 300) $(secs idle-screensaver-seconds 300) $(secs idle-suspend-seconds 0)"
 }
 
 case ${1:-start} in
@@ -37,6 +37,8 @@ start)
     if [ "$1" -gt 0 ]; then export ASURA_IDLE_DIM=$1; fi
     if [ "$2" -gt 0 ]; then export ASURA_IDLE_BLANK=$2; fi
     if [ "$3" -gt 0 ]; then export ASURA_IDLE_LOCK=$3; fi
+    if [ "${4:-0}" -gt 0 ]; then export ASURA_IDLE_SAVER=$4; fi
+    if [ "${5:-0}" -gt 0 ]; then export ASURA_IDLE_SUSPEND=$5; fi
     # hypridle 0.1.7 aborts when given -c unless a config also exists on its
     # default search path (fixed in 0.1.8). XDG_CONFIG_DIRS gives it one to find.
     mkdir -p "$RUN/toren-idle.d/hypr"

@@ -57,14 +57,15 @@ echo "checking toren-idle"
 
 rc=0; idle start || rc=$?
 check "it starts hypridle with the schema defaults when gsettings answers nothing" $rc
-rc=0; [ "$(grep '^ASURA_IDLE_' "$WORK/out")" = "ASURA_IDLE_LOCK=300" ] || rc=$?
-check "the defaults are a five minute lock and no dim or blank" $rc
+rc=0; [ "$(grep '^ASURA_IDLE_' "$WORK/out" | tr '\n' ' ')" = "ASURA_IDLE_LOCK=300 ASURA_IDLE_SAVER=300 " ] || rc=$?
+check "the defaults are a five minute screensaver and lock, and no dim, blank or suspend" $rc
 
-rc=0; idle start idle-dim-seconds=120 idle-blank-seconds=300 idle-lock-seconds=600 || rc=$?
-rc2=0; [ "$(grep -c '^ASURA_IDLE_' "$WORK/out")" = 3 ] && grep -q '^ASURA_IDLE_DIM=120$' "$WORK/out" || rc2=$?
+rc=0; idle start idle-dim-seconds=120 idle-blank-seconds=300 idle-lock-seconds=600 idle-screensaver-seconds=240 idle-suspend-seconds=1800 || rc=$?
+rc2=0; [ "$(grep -c '^ASURA_IDLE_' "$WORK/out")" = 5 ] && grep -q '^ASURA_IDLE_DIM=120$' "$WORK/out" \
+    && grep -q '^ASURA_IDLE_SAVER=240$' "$WORK/out" && grep -q '^ASURA_IDLE_SUSPEND=1800$' "$WORK/out" || rc2=$?
 check "each timeout becomes its variable" $((rc + rc2))
 
-rc=0; idle start idle-dim-seconds=0 idle-blank-seconds=0 idle-lock-seconds=0 || rc=$?
+rc=0; idle start idle-dim-seconds=0 idle-blank-seconds=0 idle-lock-seconds=0 idle-screensaver-seconds=0 idle-suspend-seconds=0 || rc=$?
 rc2=0; ! grep -q '^ASURA_IDLE_' "$WORK/out" || rc2=$?
 check "a timeout of 0 (never) leaves its variable unset" $((rc + rc2))
 
