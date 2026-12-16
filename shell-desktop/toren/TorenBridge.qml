@@ -30,6 +30,9 @@ Item {
     WindowSwitcher {
         id: windowSwitcher
     }
+    WorkspaceSwitcher {
+        id: workspaceSwitcher
+    }
 
     // ── First login on this desktop ─────────────────────────────────────────
     // Once the desktop config has loaded: seed matugen and a palette from the
@@ -113,10 +116,10 @@ Item {
             }
         }
 
-        // Super+Tab: the Alt+Tab window grid; each press moves to the next
-        // window and letting go of Super goes to it (Escape stays put).
+        // Super+Tab: every workspace as its live screen; each press moves to
+        // the next one and letting go of Super goes there (Escape stays put).
         function toggleOverview(): void {
-            windowSwitcher.toggleOverview();
+            workspaceSwitcher.toggle();
         }
 
         // ASURA's desktops are blocks of workspaces: a
