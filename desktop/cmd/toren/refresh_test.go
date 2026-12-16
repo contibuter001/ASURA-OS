@@ -99,3 +99,93 @@ func TestSyncUserServicesNeedsAServiceDir(t *testing.T) {
 		t.Fatalf("got %d, %v; want nothing done", n, err)
 	}
 }
+
+// A refresh from a text console or over ssh has no compositor to reload and no
+// shell to restart. It still syncs the services for the next login, and it is
+// a success: `sudo toren update` runs it and must not report a broken desktop
+// when the desktop is simply not running.
+func TestRefreshWithoutADesktopSession(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	rt := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", rt)
+	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "")
+	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
+	svc := filepath.Join(home, ".config", "service")
+	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := refreshMain(&out, &errOut, runnertest.New().Run); code != exitOK {
+		t.Fatalf("exit %d; stderr %q; stdout %q", code, errOut.String(), out.String())
+	}
+	for _, w := range []string{"compositor: no desktop session; skipped", "shell:      no desktop session; skipped"} {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("stdout lacks %q:\n%s", w, out.String())
+		}
+	}
+	if strings.Contains(errOut.String(), "not restarted") {
+		t.Errorf("a missing session was reported as a broken shell: %q", errOut.String())
+	}
+}
+
+// A compositor with no shell is a login that has not reached the shell yet, or
+// a shell that is between restarts. There is nothing to restart, which is not
+// the same as failing to restart something.
+func TestRefreshSaysWhenTheShellIsNotRunning(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig1")
+	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
+	svc := filepath.Join(home, ".config", "service")
+	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shellPath := filepath.Join(svc, "quickshell")
+	fake := runnertest.New().
+		Out("env HYPRLAND_INSTANCE_SIGNATURE=sig1 hyprctl reload", "ok").
+		Fail("sv restart "+shellPath, runnertest.Exit(1, "timeout: run: quickshell\n")).
+		Fail("pkill -x quickshell", runnertest.Exit(1, "")). // exits 1 when nothing matched
+		Fail("pgrep -x quickshell", runnertest.Exit(1, ""))
+
+	var out, errOut bytes.Buffer
+	if code := refreshMain(&out, &errOut, fake.Run); code != exitOK {
+		t.Fatalf("exit %d; stderr %q; stdout %q", code, errOut.String(), out.String())
+	}
+	if !strings.Contains(out.String(), "shell:      not running; nothing to restart") {
+		t.Errorf("stdout does not explain the missing shell:\n%s", out.String())
+	}
+}
+
+// A shell that is alive but could be neither signalled nor ended is a failure,
+// and stays one: there is something to restart and the refresh did not.
+func TestRefreshFailsWhenALiveShellCannotBeRestarted(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig1")
+	t.Setenv("ASURA_DESKTOP_SHELL", "desktop")
+	svc := filepath.Join(home, ".config", "service")
+	if err := os.MkdirAll(filepath.Join(svc, "quickshell"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shellPath := filepath.Join(svc, "quickshell")
+	fake := runnertest.New().
+		Out("env HYPRLAND_INSTANCE_SIGNATURE=sig1 hyprctl reload", "ok").
+		Fail("sv restart "+shellPath, runnertest.Exit(1, "timeout\n")).
+		Fail("pkill -x quickshell", runnertest.Exit(1, "permission denied\n")).
+		Out("pgrep -x quickshell", "1234\n")
+
+	var out, errOut bytes.Buffer
+	if code := refreshMain(&out, &errOut, fake.Run); code == exitOK {
+		t.Fatalf("a live shell that was not restarted passed; stdout %q", out.String())
+	}
+	if !strings.Contains(errOut.String(), "not restarted") {
+		t.Errorf("stderr does not report the failure: %q", errOut.String())
+	}
+}

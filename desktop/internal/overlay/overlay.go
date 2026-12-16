@@ -28,6 +28,9 @@ import (
 
 // Paths is the set of roots the model is built on.
 type Paths struct {
+	// Home is the user's home directory. The overlay's config and state trees
+	// live under it, and a root update hands them back to its owner.
+	Home string
 	// Base is the packaged base, /usr/share/toren by default.
 	Base string
 	// Etc is machine-level config, /etc/toren.
@@ -46,6 +49,7 @@ type Paths struct {
 // caller — a test, or a root invocation with a different home — controls it.
 func DefaultPaths(home string) Paths {
 	return Paths{
+		Home:   home,
 		Base:   "/usr/share/toren",
 		Etc:    "/etc/toren",
 		Config: filepath.Join(home, ".config", "toren"),

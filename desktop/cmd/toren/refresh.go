@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -110,8 +111,12 @@ func refreshMain(out, errOut io.Writer, run runner.Func) int {
 		fmt.Fprintf(errOut, "look:       not written: %v\n", err)
 	}
 	env := hyprlandEnv()
-	if env == "" {
-		fmt.Fprintln(out, "compositor: not running")
+	haveCompositor := env != ""
+	if !haveCompositor {
+		// A root `toren update` run from a text console or over ssh has no
+		// desktop to refresh. The services were still synced for the next
+		// login, which is all that can be done, and it is not a failure.
+		fmt.Fprintln(out, "compositor: no desktop session; skipped")
 	} else if _, err := run("env", env, "hyprctl", "reload"); err != nil {
 		fmt.Fprintf(errOut, "compositor: not reloaded: %s\n", runner.Reason(err))
 		code = exitFail
@@ -126,13 +131,18 @@ func refreshMain(out, errOut io.Writer, run runner.Func) int {
 	// crash: clear that count first, so a refresh is never delayed.
 	clearShellCrashCount()
 	shellPath := filepath.Join(svcDir, reloadShellService)
-	if _, err := run("sv", "restart", shellPath); err == nil {
-		fmt.Fprintln(out, "shell:      restarted")
-	} else if _, kerr := run("pkill", "-x", "quickshell"); kerr == nil {
-		fmt.Fprintln(out, "shell:      restarted")
+	if !haveCompositor {
+		fmt.Fprintln(out, "shell:      no desktop session; skipped")
 	} else {
-		fmt.Fprintf(errOut, "shell:      not restarted: %s\n", runner.Reason(err))
-		code = exitFail
+		switch err := restartShell(run, shellPath); {
+		case err == nil:
+			fmt.Fprintln(out, "shell:      restarted")
+		case errors.Is(err, errShellNotRunning):
+			fmt.Fprintln(out, "shell:      not running; nothing to restart")
+		default:
+			fmt.Fprintf(errOut, "shell:      not restarted: %s\n", runner.Reason(err))
+			code = exitFail
+		}
 	}
 
 	// Daemons that are running restart on their new binaries.
@@ -156,6 +166,28 @@ func refreshMain(out, errOut io.Writer, run runner.Func) int {
 	// 4. Tell the user; no notification daemon is not an error.
 	_, _ = run("notify-send", "-a", "Toren", "-i", "/usr/share/toren/branding/toren-logo.svg", "Toren updated", "The desktop was refreshed with the latest changes.")
 	return code
+}
+
+// errShellNotRunning says the shell the refresh wanted to restart is not
+// running at all. That is a login that has not reached the shell yet, not a
+// broken refresh: the next login starts it.
+var errShellNotRunning = errors.New("the desktop shell is not running")
+
+// restartShell restarts the desktop shell, preferring its supervisor and
+// falling back to the process. The user's supervisor starts it again after
+// either.
+func restartShell(run runner.Func, shellPath string) error {
+	_, svErr := run("sv", "restart", shellPath)
+	if svErr == nil {
+		return nil
+	}
+	if _, err := run("pkill", "-x", "quickshell"); err == nil {
+		return nil
+	}
+	if _, err := run("pgrep", "-x", "quickshell"); err != nil {
+		return errShellNotRunning
+	}
+	return svErr
 }
 
 // syncUserServices copies the installed user services over the user's copies:

@@ -12,7 +12,7 @@ set -eu
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SCRIPT="$REPO_ROOT/session/toren-session"
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT
 
 fail=0
 check() {
@@ -170,6 +170,62 @@ fi
 # --------------------------------------------------------------- the log line
 grep -q 'toren-session' "$WORK/state/toren/session.log"
 check "the session logs what it did" $?
+
+# ------------------------------------------- the log must never be the failure
+# A root `toren update` can leave ~/.local/state/toren owned by root. The
+# session's first action is a redirection into that directory, so a session
+# that insists on it dies before the compositor and leaves no log at all. The
+# desktop must still start, and the log it does write must say why it moved.
+echo "--- checking that an unwritable state directory does not stop the session"
+rm -f "$WORK/config/toren/session/toren-session.env"
+# The directory, not just its contents: a log that does not exist yet cannot be
+# created in a directory owned by root, which is exactly the fault.
+rm -f "$WORK/state/toren/session.log"
+chmod 0555 "$WORK/state/toren"
+rm -rf "$WORK/rt"
+mkdir -p "$WORK/rt"
+rm -f "$WORK/seen.env"
+env -i \
+    HOME="$WORK" \
+    PATH="$WORK/bin:$PATH" \
+    XDG_STATE_HOME="$WORK/state" \
+    XDG_CONFIG_HOME="$WORK/config" \
+    XDG_RUNTIME_DIR="$WORK/rt" \
+    XDG_SESSION_ID="test-session" \
+    ASURA_COMPOSITOR="$WORK/compositor" \
+    sh "$SCRIPT"
+[ -f "$WORK/seen.env" ]
+check "a root-owned state directory does not stop the compositor" $?
+grep -q 'is not writable' "$WORK/rt/toren/session.log"
+check "the fallback log says the state log could not be written" $?
+grep -q 'chown -R' "$WORK/rt/toren/session.log"
+check "the fallback log names the fix" $?
+chmod 0755 "$WORK/state/toren"
+
+# An unwritable ~/.config/toren is the same kind of fault: the compositor reads
+# the user's files with `noerror`, so missing ones fall back to defaults. None
+# of those writes may take the session down.
+echo "--- checking that an unwritable user config does not stop the session"
+rm -rf "$WORK/.config/toren/hyprland"
+mkdir -p "$WORK/.config/toren/hyprland"
+chmod 0555 "$WORK/.config/toren/hyprland"
+rm -f "$WORK/seen.env"
+run_session
+[ -f "$WORK/seen.env" ]
+check "an unwritable Hyprland config directory does not stop the compositor" $?
+grep -q 'cannot write' "$WORK/state/toren/session.log"
+check "the session says which config it could not write" $?
+chmod 0755 "$WORK/.config/toren/hyprland"
+
+# The login manager and the live ISO execute this file rather than passing it
+# to a shell, so its very first bytes have to be the shebang. A newline before
+# it makes execve fail with ENOEXEC, which is a session that never starts and a
+# message in a log nobody reads.
+echo "--- checking that the entry point is executable as a program"
+[ "$(head -c 2 "$SCRIPT")" = "#!" ]
+check "the script starts with a shebang" $?
+[ -x "$SCRIPT" ]
+check "the script is executable" $?
 
 # ------------------------------------------------------------------- units
 # A unit with a key in the wrong section is not a unit that fails loudly. systemd
@@ -362,6 +418,12 @@ for t in workspace_test.sh monitor_test.sh; do
     rc=0; bash "$REPO_ROOT/session/scripts/$t" >/dev/null 2>&1 || rc=$?
     check "session/scripts/$t passes" $rc
 done
+
+# The SDDM -> greetd switch, run against fake machines. It is the one step that
+# touches the login screen on an installed system, where a missing piece is a
+# machine nobody can log in to.
+rc=0; sh "$REPO_ROOT/session/greeter_migration_test.sh" >/dev/null 2>&1 || rc=$?
+check "the greeter migration leaves a working login screen" $rc
 
 echo
 if [ "$fail" -eq 0 ]; then

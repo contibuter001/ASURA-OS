@@ -53,8 +53,48 @@ logs to `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/toren/quickshell.log`, but hand
 the directory back so the normal log works again:
 
 ```sh
-sudo chown -R "$USER:$USER" ~/.local/state/toren
+sudo chown -R "$USER:$USER" ~/.config/toren ~/.local/state/toren
 ```
+
+### Login returns to a black screen (or the TTY) after `sudo toren update`
+
+The same root-owned directories can stop the session before the compositor
+starts: `toren-session` writes `~/.config/toren/hyprland/` at login, and an
+earlier root update could leave that tree owned by root. Sessions from before
+this fix died there and left no `session.log` at all.
+
+1. Hand both trees back (this is the fix, and it is safe to run any time):
+
+   ```sh
+   sudo chown -R "$USER:$USER" ~/.config/toren ~/.local/state/toren
+   ```
+
+2. Check what the session recorded. If the state directory was unusable it
+   logs to the runtime directory instead:
+
+   ```sh
+   cat ~/.local/state/toren/session.log
+   cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/toren/session.log"
+   ```
+
+3. Look at the login manager and the new checks:
+
+   ```sh
+   sudo sv status greetd
+   toren doctor          # "Login screen" and "Ownership" sections
+   ```
+
+   Doctor fails outright when no display manager is enabled (the machine then
+   boots only to a text console) or when greetd is enabled but a piece of the
+   greeter is missing, and prints the `sudo chown -R …` command when the
+   overlay belongs to root.
+
+4. If greetd is not the enabled login screen, switch back from the TTY:
+
+   ```sh
+   sudo toren greeter enable   # prints the commands; run them
+   sudo sv restart greetd
+   ```
 
 ---
 

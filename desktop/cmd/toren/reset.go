@@ -138,6 +138,10 @@ func resetDesktopConfig(root string, paths overlay.Paths) int {
 		// Non-fatal if base doesn't exist (e.g. running outside full system install)
 		_ = err
 	}
+	// A reset run with sudo writes and copies the tree as root.
+	if err := overlay.HandToOwner(paths); err != nil {
+		fmt.Fprintln(os.Stderr, "toren reset:", err)
+	}
 
 	fmt.Printf("desktop configuration backed up to %s\n", backupDir)
 	fmt.Println("desktop configuration reset to ASURA defaults")
@@ -181,6 +185,9 @@ func restoreDesktopBackup(backupDir, root string, paths overlay.Paths) int {
 	// Re-materialize base overlay
 	if err := overlay.Materialize(paths); err != nil {
 		_ = err
+	}
+	if err := overlay.HandToOwner(paths); err != nil {
+		fmt.Fprintln(os.Stderr, "toren reset:", err)
 	}
 
 	fmt.Printf("restored desktop configuration from %s\n", backupDir)

@@ -5,12 +5,17 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 
+	"golang.org/x/sys/unix"
+
+	"toren/desktop/internal/overlay"
 	"toren/desktop/internal/runner"
 	"toren/hardware/probe"
 	"toren/hardware/quirks"
@@ -243,6 +248,164 @@ func reportRunitServices(root string) int {
 	}
 	fmt.Printf("  all %d runit user service(s) configured and executable\n", count)
 	return exitOK
+}
+
+// reportLoginStack checks what stands between the boot and the desktop: the
+// enabled display manager, and the pieces of the greeter that draws its screen.
+//
+// Both faults are silent. A machine with no display manager linked boots to a
+// text console and says nothing about why; greetd linked without its Weston or
+// Quickshell comes up black and restarts into a loop. Neither leaves a message
+// a user can read, which is why doctor is the place that names them.
+//
+// A --root tree is checked too: the same links and files describe a laid-out
+// machine, and the installer e2e uses it that way.
+func reportLoginStack(root string) int {
+	fmt.Println()
+	fmt.Println("Login screen")
+
+	link := func(path string) bool {
+		_, err := os.Lstat(filepath.Join(root, path))
+		return err == nil
+	}
+	installed := func(path string) bool {
+		info, err := os.Stat(filepath.Join(root, path))
+		return err == nil && !info.IsDir()
+	}
+
+	switch {
+	case link(greeterServiceLink):
+		fmt.Println("  greetd            enabled")
+		if !installed(greeterInstalledConfig) {
+			fmt.Printf("  problem           %s is missing; greetd exits at boot and there is no login screen\n", greeterInstalledConfig)
+			fmt.Println("  fix               sudo toren greeter enable")
+			return exitFail
+		}
+		if missing := greeterMissingIn(root); len(missing) > 0 {
+			fmt.Println("  problem           the login screen is incomplete:")
+			for _, m := range missing {
+				fmt.Printf("                      %s\n", m)
+			}
+			fmt.Println("  fix               install the pieces above, then `sudo toren greeter enable`")
+			return exitFail
+		}
+		fmt.Println("  pieces            greetd, Weston, Quickshell and the greeter are installed")
+		return exitOK
+	case link(greeterOldServiceLink):
+		fmt.Println("  sddm              enabled; it is a working login screen")
+		fmt.Println("  note              Toren's greetd login screen is not switched on: `toren greeter enable`")
+		return exitOK
+	}
+	for _, dm := range []string{"gdm", "lightdm", "lxdm", "emptty"} {
+		if link(filepath.Join("/etc/runit/runsvdir/default", dm)) {
+			fmt.Printf("  %-17s enabled\n", dm)
+			return exitOK
+		}
+	}
+	if installed(greeterInstalledConfig) {
+		fmt.Println("  problem           greetd is configured but its service is not enabled; nothing starts the login screen")
+		fmt.Println("  fix               sudo toren greeter enable, then run the command it prints")
+		return exitFail
+	}
+	fmt.Println("  problem           no display manager is enabled; the machine boots to a text console")
+	fmt.Println("  fix               install the login screen, then: sudo toren greeter enable")
+	return exitFail
+}
+
+// reportOverlayOwnership checks that the user's config and state trees belong
+// to the user.
+//
+// `sudo toren update` materializes ~/.config/toren and writes
+// ~/.local/state/toren as root. If it does not hand them back, the next login
+// stops at the session's first write: the compositor never starts, and there is
+// no session log to say why. This reports that before it happens, and names the
+// command that undoes it.
+func reportOverlayOwnership(paths overlay.Paths) int {
+	fmt.Println()
+	fmt.Println("Ownership")
+	if paths.Home == "" {
+		fmt.Println("  skipped           no home directory to check")
+		return exitOK
+	}
+	info, err := os.Stat(paths.Home)
+	if err != nil {
+		fmt.Println("  skipped           the home directory does not exist")
+		return exitOK
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		fmt.Println("  skipped           cannot read the home directory's owner")
+		return exitOK
+	}
+	wantUID, wantGID := int(st.Uid), int(st.Gid)
+
+	bad := map[string]bool{}
+	for _, tree := range []string{paths.Config, paths.State} {
+		info, err := os.Stat(tree)
+		if err != nil {
+			continue
+		}
+		if own := ownerOf(info); own != [2]int{wantUID, wantGID} {
+			bad[tree] = true
+		}
+		_ = filepath.Walk(tree, func(p string, fi os.FileInfo, err error) error {
+			// An unreadable subtree is reported below, as itself.
+			if err != nil || fi == nil {
+				return nil
+			}
+			if own := ownerOf(fi); own != [2]int{wantUID, wantGID} {
+				bad[p] = true
+			}
+			return nil
+		})
+		// Another owner is not the only way a tree can be unusable: an ACL or
+		// a mode left behind by an earlier run does it too. Ask as the user.
+		if os.Geteuid() != 0 && unix.Access(tree, unix.W_OK) != nil {
+			bad[tree] = true
+		}
+	}
+
+	if len(bad) == 0 {
+		fmt.Println("  config and state belong to the user and are writable")
+		return exitOK
+	}
+
+	names := make([]string, 0, len(bad))
+	for p := range bad {
+		names = append(names, p)
+	}
+	sort.Strings(names)
+	for i, p := range names {
+		if i == 5 {
+			fmt.Printf("  ... and %d more\n", len(names)-5)
+			break
+		}
+		fmt.Printf("  not yours         %s\n", p)
+	}
+	fmt.Printf("  fix               %s\n", chownFix(wantUID, wantGID, paths.Config, paths.State))
+	return exitFail
+}
+
+// ownerOf reads a file's owner without following a link.
+func ownerOf(fi os.FileInfo) [2]int {
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		return [2]int{int(st.Uid), int(st.Gid)}
+	}
+	return [2]int{-1, -1}
+}
+
+// chownFix is the command that gives the tree back to its user, named by
+// account rather than by number so it can be pasted as it stands.
+func chownFix(uid, gid int, roots ...string) string {
+	who := strconv.Itoa(uid)
+	if u, err := user.LookupId(who); err == nil {
+		who = u.Username
+	}
+	group := strconv.Itoa(gid)
+	if g, err := user.LookupGroupId(group); err == nil {
+		group = g.Name
+	}
+	return "sudo chown -R " + who + ":" + group + " " + strings.Join(roots, " ")
 }
 
 // coreServices are the system services the desktop needs, in boot order, and

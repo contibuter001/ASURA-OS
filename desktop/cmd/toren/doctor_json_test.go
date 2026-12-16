@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+
+	"toren/desktop/internal/overlay"
 )
 
 func TestSectionFromTextTakesTheHeadingAsTitle(t *testing.T) {
@@ -34,7 +36,7 @@ func TestDoctorJSONIsOneObject(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out.String())
 	}
-	if want := 1 + len(sessionChecks(root, false)); len(report.Sections) != want {
+	if want := 1 + len(sessionChecks(root, overlay.Paths{}, false)); len(report.Sections) != want {
 		t.Fatalf("%d sections, want %d", len(report.Sections), want)
 	}
 	if report.OK || code == exitOK {

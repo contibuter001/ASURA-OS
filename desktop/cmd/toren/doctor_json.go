@@ -108,7 +108,7 @@ func doctorJSON(root string, fix bool, out io.Writer) int {
 		add(drift, exitOK) // drift is reported, not a failure, as in the text report
 	}
 
-	for i, check := range sessionChecks(root, fix) {
+	for i, check := range sessionChecks(root, paths, fix) {
 		text, c := captureStdout(check)
 		add(sectionFromText(text, c, fmt.Sprintf("check %d", i+1)), c)
 	}

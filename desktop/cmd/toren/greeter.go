@@ -133,9 +133,15 @@ func torenGreeter(args []string) int {
 // without Quickshell or Weston the surface has nothing to draw in; and a
 // missing config or wrapper leaves greetd on its packaged text greeter.
 func greeterMissing() []string {
+	return greeterMissingIn(greeterRoot)
+}
+
+// greeterMissingIn is greeterMissing against a tree, so doctor can check a
+// --root fixture without touching the running machine's paths.
+func greeterMissingIn(root string) []string {
 	var missing []string
 	need := func(path, fix string, executable bool) {
-		info, err := os.Stat(greeterRoot + path)
+		info, err := os.Stat(root + path)
 		if err != nil || info.IsDir() || (executable && info.Mode()&0o111 == 0) {
 			missing = append(missing, path+" ("+fix+")")
 		}

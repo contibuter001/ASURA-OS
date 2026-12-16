@@ -36,6 +36,7 @@ func overlayPaths(rootOverride string) (overlay.Paths, error) {
 
 	paths := overlay.DefaultPaths(home)
 	if rootOverride != "" {
+		paths.Home = filepath.Join(rootOverride, "home")
 		paths.Base = filepath.Join(rootOverride, "usr", "share", "toren")
 		paths.Etc = filepath.Join(rootOverride, "etc", "toren")
 		paths.Config = filepath.Join(rootOverride, "home", ".config", "toren")
@@ -65,6 +66,12 @@ func torenMaterialize(args []string) int {
 		return exitFail
 	}
 	if err := overlay.Materialize(paths); err != nil {
+		fmt.Fprintln(os.Stderr, "toren materialize:", err)
+		return exitFail
+	}
+	// `sudo toren materialize` writes the user's tree as root. Hand it back,
+	// or the next login cannot write its compositor files.
+	if err := overlay.HandToOwner(paths); err != nil {
 		fmt.Fprintln(os.Stderr, "toren materialize:", err)
 		return exitFail
 	}
@@ -155,9 +162,9 @@ func torenDoctor(args []string) int {
 // where nothing else has gone wrong, which is the machine where a silently
 // misread portal configuration or a registration pointing at nothing would go
 // unnoticed.
-func reportSessionChecks(root string, _ overlay.Paths, fix bool) int {
+func reportSessionChecks(root string, paths overlay.Paths, fix bool) int {
 	code := exitOK
-	for _, check := range sessionChecks(root, fix) {
+	for _, check := range sessionChecks(root, paths, fix) {
 		if c := check(); c != exitOK {
 			code = c
 		}
@@ -168,11 +175,13 @@ func reportSessionChecks(root string, _ overlay.Paths, fix bool) int {
 // sessionChecks lists the session checks in the order doctor runs them, so the
 // text report and --json run the same checks. The dependency report is
 // advisory: it prints what is missing but never fails doctor.
-func sessionChecks(root string, fix bool) []func() int {
+func sessionChecks(root string, paths overlay.Paths, fix bool) []func() int {
 	return []func() int{
 		func() int { return reportPortals(root) },
 		func() int { return reportRegistrations(root) },
 		func() int { return reportSession(root) },
+		func() int { return reportLoginStack(root) },
+		func() int { return reportOverlayOwnership(paths) },
 		func() int { return reportShell(root) },
 		func() int { return reportDesktopShell(root, runner.Exec(5*time.Second)) },
 		func() int { return reportHub(root) },

@@ -1,5 +1,3 @@
-
-
 #!/bin/sh
 # Toren session entry point.
 #
@@ -14,12 +12,45 @@
 
 set -eu
 
-LOG="${XDG_STATE_HOME:-$HOME/.local/state}/toren/session.log"
-mkdir -p "$(dirname "$LOG")"
-exec >>"$LOG" 2>&1
-
+# The session's own record. It has to exist even on the day the session is
+# broken, so the log file is chosen rather than assumed: `sudo toren update`
+# can leave ~/.local/state/toren owned by root, and a redirection failure there
+# is how a broken login becomes a black screen with no evidence at all.
+STATE_LOG="${XDG_STATE_HOME:-$HOME/.local/state}/toren/session.log"
+LOG=
+for _logdir in \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/toren" \
+    "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/toren" \
+    "${TMPDIR:-/tmp}/toren-session.$(id -u)"
+do
+    (umask 077; mkdir -p "$_logdir") 2>/dev/null || continue
+    if (umask 077; : >>"$_logdir/session.log") 2>/dev/null; then
+        LOG="$_logdir/session.log"
+        break
+    fi
+    # The file itself may be root's while the directory is the user's: replace
+    # it, so the next login records where it always did again.
+    if [ -w "$_logdir" ] && rm -f "$_logdir/session.log" 2>/dev/null &&
+       (umask 077; : >>"$_logdir/session.log") 2>/dev/null; then
+        LOG="$_logdir/session.log"
+        break
+    fi
+done
+if [ -n "$LOG" ]; then
+    exec >>"$LOG" 2>&1
+fi
 
 echo "--- toren-session $(date -Is) ${XDG_SESSION_ID:-no-session-id}"
+if [ "$LOG" != "$STATE_LOG" ]; then
+    echo "toren-session: warning: $STATE_LOG is not writable (a root 'toren update' can leave it owned by root)."
+    echo "toren-session: warning: logging to ${LOG:-the login manager's stream}; the desktop starts anyway."
+    echo "toren-session: fix with: sudo chown -R \$(id -un):\$(id -gn) $(dirname "$STATE_LOG")"
+fi
+
+# Writing the user's own configuration must never be what stops the desktop: a
+# root update can leave ~/.config/toren owned by root, and the compositor reads
+# these files with `noerror`, so a missing one is a default, not a fault.
+skip_note() { echo "toren-session: warning: cannot write $1; the desktop starts with defaults for it"; }
 
 # The ISO's console boot entry must never start the graphical session.
 if grep -qw 'toren.console=1' /proc/cmdline 2>/dev/null; then
@@ -167,12 +198,15 @@ for _v in 3 4; do
     _gtk="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-$_v.0"
     mkdir -p "$_gtk" 2>/dev/null || continue
     [ -e "$_gtk/toren-corners.css" ] ||
-        printf '@import url("file:///usr/share/toren/apps/gtk/sharp-gtk%s.css");\n' "$_v" >"$_gtk/toren-corners.css"
+        printf '@import url("file:///usr/share/toren/apps/gtk/sharp-gtk%s.css");\n' "$_v" >"$_gtk/toren-corners.css" 2>/dev/null ||
+        skip_note "$_gtk/toren-corners.css"
     if [ ! -e "$_gtk/gtk.css" ]; then
-        printf '@import url("toren-corners.css");\n' >"$_gtk/gtk.css"
+        printf '@import url("toren-corners.css");\n' >"$_gtk/gtk.css" 2>/dev/null ||
+            skip_note "$_gtk/gtk.css"
     elif ! grep -q 'toren-corners.css' "$_gtk/gtk.css" 2>/dev/null; then
         { printf '@import url("toren-corners.css");\n'; cat "$_gtk/gtk.css"; } >"$_gtk/gtk.css.toren" &&
-            cat "$_gtk/gtk.css.toren" >"$_gtk/gtk.css" && rm -f "$_gtk/gtk.css.toren"
+            cat "$_gtk/gtk.css.toren" >"$_gtk/gtk.css" && rm -f "$_gtk/gtk.css.toren" ||
+            skip_note "$_gtk/gtk.css"
     fi
 done
 
@@ -259,8 +293,9 @@ fi
 USER_HYPRLAND_DIR="$HOME/.config/toren/hyprland"
 USER_HYPRLAND_CONF="$USER_HYPRLAND_DIR/toren.conf"
 if [ ! -e "$USER_HYPRLAND_CONF" ]; then
-    mkdir -p "$USER_HYPRLAND_DIR"
-    cat > "$USER_HYPRLAND_CONF" <<'USERCONF'
+    mkdir -p "$USER_HYPRLAND_DIR" 2>/dev/null ||
+        skip_note "$USER_HYPRLAND_DIR"
+    cat > "$USER_HYPRLAND_CONF" 2>/dev/null <<'USERCONF' || skip_note "$USER_HYPRLAND_CONF"
 # Toren's compositor configuration — yours.
 #
 # This file is sourced after the packaged one, so anything here overrides it
@@ -270,10 +305,12 @@ if [ ! -e "$USER_HYPRLAND_CONF" ]; then
 USERCONF
 fi
 for user_cfg in monitors-auto.conf monitors-user.conf settings.conf rebinds.conf user.conf vm-perf.conf; do
-    [ -e "$USER_HYPRLAND_DIR/$user_cfg" ] || touch "$USER_HYPRLAND_DIR/$user_cfg"
+    [ -e "$USER_HYPRLAND_DIR/$user_cfg" ] || touch "$USER_HYPRLAND_DIR/$user_cfg" 2>/dev/null ||
+        skip_note "$USER_HYPRLAND_DIR/$user_cfg"
 done
 for user_cfg_lua in monitors-auto.lua monitors-user.lua settings.lua rebinds.lua user.lua vm-perf.lua shell.lua toren.lua; do
-    [ -e "$USER_HYPRLAND_DIR/$user_cfg_lua" ] || touch "$USER_HYPRLAND_DIR/$user_cfg_lua"
+    [ -e "$USER_HYPRLAND_DIR/$user_cfg_lua" ] || touch "$USER_HYPRLAND_DIR/$user_cfg_lua" 2>/dev/null ||
+        skip_note "$USER_HYPRLAND_DIR/$user_cfg_lua"
 done
 
 # The desktop shell's half of the look. The desktop styles its frosted panels and
@@ -285,14 +322,18 @@ SHELL_LOOK_LUA=/usr/share/toren/shell-desktop/toren/hyprland.lua
 DESKTOP_SHELL="${ASURA_DESKTOP_SHELL:-$(gsettings get org.toren.shell desktop-shell 2>/dev/null | tr -d "'")}"
 if [ "${DESKTOP_SHELL:-desktop}" = desktop ]; then
     if [ -f "$SHELL_LOOK" ]; then
-        printf '# Written by toren-session at login; do not edit.\nsource = %s\n' "$SHELL_LOOK" >"$USER_HYPRLAND_DIR/shell.conf"
+        printf '# Written by toren-session at login; do not edit.\nsource = %s\n' "$SHELL_LOOK" >"$USER_HYPRLAND_DIR/shell.conf" 2>/dev/null ||
+            skip_note "$USER_HYPRLAND_DIR/shell.conf"
     fi
     if [ -f "$SHELL_LOOK_LUA" ]; then
-        printf 'pcall(dofile, "%s")\n' "$SHELL_LOOK_LUA" >"$USER_HYPRLAND_DIR/shell.lua"
+        printf 'pcall(dofile, "%s")\n' "$SHELL_LOOK_LUA" >"$USER_HYPRLAND_DIR/shell.lua" 2>/dev/null ||
+            skip_note "$USER_HYPRLAND_DIR/shell.lua"
     fi
 else
-    printf '# Written by toren-session at login; do not edit.\n' >"$USER_HYPRLAND_DIR/shell.conf"
-    printf '-- Written by toren-session at login; do not edit.\n' >"$USER_HYPRLAND_DIR/shell.lua"
+    printf '# Written by toren-session at login; do not edit.\n' >"$USER_HYPRLAND_DIR/shell.conf" 2>/dev/null ||
+        skip_note "$USER_HYPRLAND_DIR/shell.conf"
+    printf '-- Written by toren-session at login; do not edit.\n' >"$USER_HYPRLAND_DIR/shell.lua" 2>/dev/null ||
+        skip_note "$USER_HYPRLAND_DIR/shell.lua"
 fi
 
 # First-boot wallpaper seed: establish the current/background fallback symlink
@@ -302,8 +343,10 @@ USER_WALLPAPER_DIR="$HOME/.config/toren/current"
 USER_WALLPAPER_LINK="$USER_WALLPAPER_DIR/background"
 DEFAULT_WALLPAPER="/usr/share/toren/backgrounds/wallhaven-jeeq.png"
 if [ ! -e "$USER_WALLPAPER_LINK" ]; then
-    mkdir -p "$USER_WALLPAPER_DIR"
-    ln -sf "$DEFAULT_WALLPAPER" "$USER_WALLPAPER_LINK"
+    mkdir -p "$USER_WALLPAPER_DIR" 2>/dev/null ||
+        skip_note "$USER_WALLPAPER_DIR"
+    ln -sf "$DEFAULT_WALLPAPER" "$USER_WALLPAPER_LINK" 2>/dev/null ||
+        skip_note "$USER_WALLPAPER_LINK"
 fi
 
 # Give every installed coding assistant (OpenCode ships with Toren) the Toren
@@ -347,8 +390,8 @@ if grep -qa "VirtualBox\|VMware\|QEMU\|KVM" /sys/class/dmi/id/product_name 2>/de
     export LP_NUM_THREADS="$CPU_CORES"
     export LP_PERF=no_mipmap
     USER_HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/toren/hyprland"
-    mkdir -p "$USER_HYPR_DIR"
-    cat > "$USER_HYPR_DIR/vm-perf.conf" <<'VMCFG'
+    mkdir -p "$USER_HYPR_DIR" 2>/dev/null || skip_note "$USER_HYPR_DIR"
+    cat > "$USER_HYPR_DIR/vm-perf.conf" 2>/dev/null <<'VMCFG' || skip_note "$USER_HYPR_DIR/vm-perf.conf"
 decoration:blur:enabled = false
 decoration:shadow:enabled = false
 animations:enabled = false
@@ -361,7 +404,7 @@ misc:allow_session_lock_restore = true
 env = LIBGL_ALWAYS_SOFTWARE,1
 env = WLR_NO_HARDWARE_CURSORS,1
 VMCFG
-    cat > "$USER_HYPR_DIR/vm-perf.lua" <<'VMCFGLUA'
+    cat > "$USER_HYPR_DIR/vm-perf.lua" 2>/dev/null <<'VMCFGLUA' || skip_note "$USER_HYPR_DIR/vm-perf.lua"
 hl.config({
     decoration = {
         blur = { enabled = false },
