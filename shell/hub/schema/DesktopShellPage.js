@@ -427,15 +427,6 @@ var rows = [
     },
     {
         "tab": "Look",
-        "group": "BACKGROUND",
-        "key": "background.widgets.weather.enable",
-        "ctl": "sw",
-        "label": "Weather on the desktop",
-        "desc": "A weather widget drawn on the wallpaper",
-        "def": false
-    },
-    {
-        "tab": "Look",
         "group": "OVERVIEW",
         "key": "overview.scale",
         "ctl": "slid",
