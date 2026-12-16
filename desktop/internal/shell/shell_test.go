@@ -873,8 +873,8 @@ func TestHardcodedColourIsFound(t *testing.T) {
 // the palette. A scrim tinted by the palette would tint the wallpaper along
 // with the desktop.
 func TestTheScrimIsAllowedToBeBlack(t *testing.T) {
-	if colourExemptions["IdleOverlay.qml"] == "" {
-		t.Fatal("the scrim has no recorded reason for being exempt")
+	if colourExemptions["screensaver.qml"] == "" {
+		t.Fatal("the idle curtain has no recorded reason for being exempt")
 	}
 	if len(colourExemptions) > 2 {
 		t.Errorf("%d files are exempt from the colour check; an exemption "+
