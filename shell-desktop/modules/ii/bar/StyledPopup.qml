@@ -13,7 +13,11 @@ LazyLoader {
     property bool forceOpen: false
     default property Item contentItem
     property real popupBackgroundMargin: 0
-    property bool popupHovered: false
+    // The pointer is on the pop-up: its box, or the strip between the bar and
+    // the box (hoverBridge), so crossing from the bar never leaves the pop-up.
+    property bool backgroundHovered: false
+    property bool bridgeHovered: false
+    readonly property bool popupHovered: backgroundHovered || bridgeHovered
     property bool hoverGrace: false
 
     readonly property bool targetHovered: !!(hoverTarget && hoverTarget.containsMouse)
@@ -32,12 +36,15 @@ LazyLoader {
     function dismissHover() {
         hoverGraceTimer.stop();
         hoverGrace = false;
-        popupHovered = false;
+        backgroundHovered = false;
+        bridgeHovered = false;
     }
 
     Timer {
         id: hoverGraceTimer
-        interval: 260
+        // room to move from the bar onto the pop-up; 260ms closed it on a
+        // slow or diagonal move
+        interval: 450
         onTriggered: {
             if (!root.targetHovered && !root.popupHovered)
                 root.hoverGrace = false;
@@ -45,7 +52,7 @@ LazyLoader {
     }
 
     active: !!(hoverTarget && (targetHovered || popupHovered || hoverGrace || forceOpen))
-    onActiveChanged: if (!active) { hoverGraceTimer.stop(); hoverGrace = false; popupHovered = false; }
+    onActiveChanged: if (!active) { hoverGraceTimer.stop(); hoverGrace = false; backgroundHovered = false; bridgeHovered = false; }
 
     component: PanelWindow {
         id: popupWindow
@@ -60,8 +67,13 @@ LazyLoader {
         implicitWidth: popupBackground.implicitWidth + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
         implicitHeight: popupBackground.implicitHeight + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
 
+        // The box, plus the strip between it and the bar, takes the pointer;
+        // the rest of the shadow margin lets clicks through.
         mask: Region {
             item: popupBackground
+            Region {
+                item: hoverBridge
+            }
         }
 
         exclusionMode: ExclusionMode.Ignore
@@ -83,11 +95,14 @@ LazyLoader {
                     if (maxLeft < minLeft) return minLeft;
                     return Math.max(minLeft, Math.min(idealLeft, maxLeft));
                 }
-                return Appearance.sizes.verticalBarWidth + 4;
+                return Appearance.sizes.verticalBarWidth;
             }
+            // Flush against the bar: the pop-up's shadow margin already
+            // spaces the box from it, and a gap here is a strip the pointer
+            // crosses with the pop-up thinking it has left.
             top: {
                 if (!Config.options.bar.vertical) {
-                    return Appearance.sizes.barHeight + 4;
+                    return Appearance.sizes.barHeight;
                 }
                 let win = root.hoverTarget?.QsWindow ?? root.QsWindow;
                 let targetScreen = win?.window?.screen ?? popupWindow.screen;
@@ -103,14 +118,29 @@ LazyLoader {
                 if (maxTop < minTop) return minTop;
                 return Math.max(minTop, Math.min(idealTop, maxTop));
             }
-            right: Appearance.sizes.verticalBarWidth + 4
-            bottom: Appearance.sizes.barHeight + 4
+            right: Appearance.sizes.verticalBarWidth
+            bottom: Appearance.sizes.barHeight
         }
         WlrLayershell.namespace: "quickshell:popup"
         WlrLayershell.layer: WlrLayer.Overlay
 
         StyledRectangularShadow {
             target: popupBackground
+        }
+
+        // The shadow margin between the bar and the box. Invisible; it is part
+        // of the pop-up (mask above) so the pointer stays on it on the way in.
+        readonly property bool barVertical: Config.options.bar.vertical
+        readonly property bool barAtEnd: Config.options.bar.bottom
+        Item {
+            id: hoverBridge
+            anchors.top: popupWindow.barVertical ? popupBackground.top : (popupWindow.barAtEnd ? popupBackground.bottom : parent.top)
+            anchors.bottom: popupWindow.barVertical ? popupBackground.bottom : (popupWindow.barAtEnd ? parent.bottom : popupBackground.top)
+            anchors.left: popupWindow.barVertical ? (popupWindow.barAtEnd ? popupBackground.right : parent.left) : popupBackground.left
+            anchors.right: popupWindow.barVertical ? (popupWindow.barAtEnd ? parent.right : popupBackground.left) : popupBackground.right
+            HoverHandler {
+                onHoveredChanged: root.bridgeHovered = hovered
+            }
         }
 
         Rectangle {
@@ -134,7 +164,7 @@ LazyLoader {
             border.color: Appearance.colors.colPrimary
 
             HoverHandler {
-                onHoveredChanged: root.popupHovered = hovered
+                onHoveredChanged: root.backgroundHovered = hovered
             }
         }
     }
