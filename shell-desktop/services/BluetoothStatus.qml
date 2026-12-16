@@ -334,9 +334,16 @@ exit 2
     property list<var> connectedDevices: Bluetooth.devices.values.filter(d => d.connected).sort(sortFunction)
     property list<var> pairedButNotConnectedDevices: Bluetooth.devices.values.filter(d => d.paired && !d.connected).sort(sortFunction)
     property list<var> unpairedDevices: Bluetooth.devices.values.filter(d => !d.paired && !d.connected).sort(sortFunction)
+    // Nearby devices that broadcast no name: BlueZ can only show their
+    // address. Most use a random private address (first byte 40-7F) that
+    // phones, laptops, watches and trackers rotate for privacy, and cannot be
+    // told apart, so they are kept out of the main list, as GNOME does. A
+    // device in pairing mode sends its name and moves into the list by itself.
+    property list<var> unnamedDevices: unpairedDevices.filter(d => looksLikeAddress(displayName(d)))
+    property list<var> namedUnpairedDevices: unpairedDevices.filter(d => !looksLikeAddress(displayName(d)))
     property list<var> friendlyDeviceList: [
         ...connectedDevices,
         ...pairedButNotConnectedDevices,
-        ...unpairedDevices
+        ...namedUnpairedDevices
     ]
 }
