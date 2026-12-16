@@ -26,7 +26,7 @@ Toren's keybindings (`session/hyprland/binds.lua`) run `toren ipc call toren <fu
 | ---------------------------- | -------------------------------------- | --------------------------------- |
 | Super+Space, Super+Alt+Space | `togglePopover launcher` / `menu`      | overview with search              |
 | Super+Escape, Super+N        | `togglePopover quick` / `sidebar`      | right sidebar                     |
-| Super+Tab, Super+Alt+Tab     | `toggleOverview`, `overviewDesktop 1`  | overview, workspace step          |
+| Super+Tab, Super+Alt+Tab     | `toggleOverview`, `overviewDesktop 1`  | window grid, workspace step       |
 | Alt+Tab, Alt+Shift+Tab       | `advanceSwitcher` / `reverseSwitcher`  | cycle windows                     |
 | Ctrl+Alt+Delete              | `session`                              | session menu                      |
 | Super+Shift+T                | `ocr`                                  | region selector, text recognition |
