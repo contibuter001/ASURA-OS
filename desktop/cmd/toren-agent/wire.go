@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,7 +11,7 @@ import (
 )
 
 // skillNames is the ordered list of Toren skill directories to wire for every agent.
-var skillNames = []string{"toren", "toren-create", "toren-prowl", "systemd-bridge"}
+var skillNames = []string{"toren", "toren-create", "toren-prowl", "systemd-bridge", "skill-creator"}
 
 // AgentInfo describes a supported local coding agent harness.
 type AgentInfo struct {
@@ -90,11 +91,17 @@ func skillPathFor(d AgentDef, name string) string {
 
 // resolveSkillsRoot locates the parent "skills" directory that contains all Toren skill subdirs.
 // Priority:
-// 1. ASURA_SKILLS_DIR environment override (the dir itself, or its parent)
-// 2. Packaged system path /usr/share/toren/shell/agent/skills
-// 3. Repository checkout fallback (shell/agent/skills relative to cwd / exe)
+//  1. TOREN_SKILLS_DIR environment override (the dir itself, or its parent);
+//     ASURA_SKILLS_DIR, the old name, is still read
+//  2. Packaged system paths /usr/share/toren/shell/agent/skills, then
+//     /usr/share/toren/skills (where the ISO and apply-repo stage them)
+//  3. Repository checkout fallback (shell/agent/skills relative to cwd / exe)
 func resolveSkillsRoot() (string, error) {
-	if env := os.Getenv("ASURA_SKILLS_DIR"); env != "" {
+	for _, name := range []string{"TOREN_SKILLS_DIR", "ASURA_SKILLS_DIR"} {
+		env := os.Getenv(name)
+		if env == "" {
+			continue
+		}
 		// env might point to the root itself or to the "toren" subdirectory
 		if hasSkillDir(env, "toren") {
 			return env, nil
@@ -106,8 +113,10 @@ func resolveSkillsRoot() (string, error) {
 	}
 
 	sysRoot := "/usr/share/toren/shell/agent/skills"
-	if hasSkillDir(sysRoot, "toren") {
-		return sysRoot, nil
+	for _, r := range []string{sysRoot, "/usr/share/toren/skills"} {
+		if hasSkillDir(r, "toren") {
+			return r, nil
+		}
 	}
 
 	roots := []string{
@@ -182,10 +191,40 @@ func isOurSkillLink(link string) bool {
 	return isValidSkillDir(filepath.Clean(dest))
 }
 
+// isStaleSkillLink reports a link Toren made whose target is gone (the skills
+// moved or were removed): it points at a missing <...>/agent/skills/<name>.
+func isStaleSkillLink(link, name string) bool {
+	fi, err := os.Lstat(link)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	dest, err := os.Readlink(link)
+	if err != nil {
+		return false
+	}
+	if !filepath.IsAbs(dest) {
+		dest = filepath.Join(filepath.Dir(link), dest)
+	}
+	dest = filepath.Clean(dest)
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		return false
+	}
+	return filepath.Base(dest) == name &&
+		strings.HasSuffix(filepath.Dir(dest), string(filepath.Separator)+filepath.Join("agent", "skills"))
+}
+
 // symlinkForce idempotently points link to target.
 // Returns (createdOrUpdated, error).
 func symlinkForce(link, target string) (bool, error) {
 	fi, err := os.Lstat(link)
+	if err == nil && fi.Mode()&os.ModeSymlink == 0 && isOldCopyOf(link, target) {
+		// An earlier install copied the skill in as a folder; it goes stale
+		// with every update. Move it aside (never delete it) and link instead.
+		if err := setAside(link); err != nil {
+			return false, err
+		}
+		fi, err = os.Lstat(link)
+	}
 	if err == nil {
 		if fi.Mode()&os.ModeSymlink == 0 {
 			return false, fmt.Errorf("%s exists and is a regular file/directory, refusing to overwrite", link)
@@ -214,6 +253,52 @@ func symlinkForce(link, target string) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// isOldCopyOf reports whether dir is a copy of the skill at src that Toren put
+// there itself (the ISO used to copy the skills into new homes): the same
+// skill name, and no file that the skill does not ship. A folder with any file
+// of the user's own is theirs and is left alone.
+func isOldCopyOf(dir, src string) bool {
+	fi, err := os.Stat(dir)
+	if err != nil || !fi.IsDir() {
+		return false
+	}
+	name, _ := skillHeader(filepath.Join(dir, "SKILL.md"))
+	if name == "" || name != filepath.Base(src) {
+		return false
+	}
+	ours := true
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || !ours {
+			return filepath.SkipAll
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		if _, err := os.Stat(filepath.Join(src, rel)); err != nil {
+			ours = false
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return ours
+}
+
+// setAside moves an old copy out of the skills folder (where a coding tool
+// would load it twice) to ~/.local/state/toren/skill-backups/.
+func setAside(dir string) error {
+	backups := filepath.Join(getHome(), ".local", "state", "toren", "skill-backups")
+	if err := os.MkdirAll(backups, 0o755); err != nil {
+		return err
+	}
+	parent := filepath.Base(filepath.Dir(filepath.Dir(dir))) // e.g. opencode, .claude
+	dest, err := os.MkdirTemp(backups, strings.TrimPrefix(parent, ".")+"-"+filepath.Base(dir)+"-")
+	if err != nil {
+		return err
+	}
+	return os.Rename(dir, filepath.Join(dest, filepath.Base(dir)))
 }
 
 // DetectAgents inspects the system for each supported agent and its wiring status.
@@ -255,7 +340,9 @@ func DetectAgents() []AgentInfo {
 	return out
 }
 
-// Wire links all Toren skill directories into one agent or all agents.
+// Wire links all Toren skill directories into one agent or all agents. A
+// skill that cannot be linked (a real folder of the user's is in the way) is
+// reported and skipped; the other skills and agents are still wired.
 func Wire(agentID string) (int, error) {
 	root, err := resolveSkillsRoot()
 	if err != nil {
@@ -264,6 +351,7 @@ func Wire(agentID string) (int, error) {
 
 	defs := SupportedAgents()
 	count := 0
+	var errs []error
 
 	for _, d := range defs {
 		if agentID != "" && d.ID != agentID {
@@ -275,7 +363,9 @@ func Wire(agentID string) (int, error) {
 			link := skillPathFor(d, name)
 			created, werr := symlinkForce(link, src)
 			if werr != nil {
-				return count, fmt.Errorf("wiring %s/%s (%s): %w", d.ID, name, link, werr)
+				fmt.Printf("  skipped %s/%-18s -> %s (%v)\n", d.ID, name, tildeAbbrev(link), werr)
+				errs = append(errs, fmt.Errorf("wiring %s/%s (%s): %w", d.ID, name, link, werr))
+				continue
 			}
 			if created {
 				fmt.Printf("  wired   %s/%-18s -> %s\n", d.ID, name, tildeAbbrev(link))
@@ -296,7 +386,7 @@ func Wire(agentID string) (int, error) {
 		return 0, fmt.Errorf("unknown agent %q (supported: opencode, pi, claude, gemini)", agentID)
 	}
 
-	return count, nil
+	return count, errors.Join(errs...)
 }
 
 // Unwire removes all Toren skill symlinks for one agent or all agents.
@@ -311,7 +401,7 @@ func Unwire(agentID string) (int, error) {
 		removed := 0
 		for _, name := range skillNames {
 			link := skillPathFor(d, name)
-			if isOurSkillLink(link) {
+			if isOurSkillLink(link) || isStaleSkillLink(link, name) {
 				if err := os.Remove(link); err != nil {
 					return count, fmt.Errorf("unwiring %s/%s (%s): %w", d.ID, name, link, err)
 				}

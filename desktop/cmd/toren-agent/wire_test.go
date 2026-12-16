@@ -29,8 +29,8 @@ func setupTestEnv(t *testing.T) (tempHome string, skillsRoot string) {
 		}
 	}
 
-	// Point ASURA_SKILLS_DIR at the root so resolveSkillsRoot finds all skills.
-	t.Setenv("ASURA_SKILLS_DIR", skillsRoot)
+	// Point TOREN_SKILLS_DIR at the root so resolveSkillsRoot finds all skills.
+	t.Setenv("TOREN_SKILLS_DIR", skillsRoot)
 	return tempHome, skillsRoot
 }
 
@@ -231,5 +231,81 @@ func TestDetectAgents(t *testing.T) {
 		if a.ID != "gemini" && a.Wired {
 			t.Fatalf("agent %s should not be wired", a.ID)
 		}
+	}
+}
+
+// A folder of the user's in the way of one skill does not stop the rest.
+func TestWireSkipsABlockedSkillAndWiresTheRest(t *testing.T) {
+	h, root := setupTestEnv(t)
+	if err := os.MkdirAll(filepath.Join(h, ".claude", "skills", "toren"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Wire(""); err == nil {
+		t.Fatal("expected the blocked skill to be reported")
+	}
+	assertSymlink(t, filepath.Join(h, ".claude", "skills", "toren-create"), filepath.Join(root, "toren-create"))
+	assertAllSkillsWired(t, filepath.Join(h, ".gemini", "skills"), root)
+}
+
+// A link whose skills moved away is still Toren's, and unwire removes it.
+func TestUnwireRemovesStaleLinks(t *testing.T) {
+	h, _ := setupTestEnv(t)
+	gone := filepath.Join(t.TempDir(), "share", "agent", "skills", "toren")
+	link := filepath.Join(h, ".claude", "skills", "toren")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(gone, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Unwire("claude"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("the stale link was left behind")
+	}
+}
+
+// The chat panel lists every skill that is wired, and the old variable name
+// still finds the skills.
+func TestSkillListNamesEveryWiredSkill(t *testing.T) {
+	_, root := setupTestEnv(t)
+	t.Setenv("TOREN_SKILLS_DIR", "")
+	t.Setenv("ASURA_SKILLS_DIR", root)
+	got := skillList()
+	if len(got) != len(skillNames) {
+		t.Fatalf("skillList = %v, want all of %v", got, skillNames)
+	}
+}
+
+// A folder an earlier install copied in is moved aside and replaced by a link;
+// a folder with a file of the user's own stays.
+func TestWireReplacesOldCopiesOnly(t *testing.T) {
+	h, root := setupTestEnv(t)
+	copyDir := filepath.Join(h, ".config", "opencode", "skills", "toren")
+	if err := os.MkdirAll(copyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "toren", "SKILL.md"))
+	if err := os.WriteFile(filepath.Join(copyDir, "SKILL.md"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(h, ".claude", "skills", "toren")
+	if err := os.MkdirAll(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(mine, "SKILL.md"), b, 0o644)
+	_ = os.WriteFile(filepath.Join(mine, "my-notes.md"), []byte("mine"), 0o644)
+
+	_, err := Wire("")
+	assertSymlink(t, copyDir, filepath.Join(root, "toren"))
+	if m, _ := filepath.Glob(filepath.Join(h, ".local", "state", "toren", "skill-backups", "*", "toren", "SKILL.md")); len(m) != 1 {
+		t.Errorf("the old copy was not kept aside: %v", m)
+	}
+	if err == nil {
+		t.Error("the user's own folder should be reported")
+	}
+	if _, err := os.Stat(filepath.Join(mine, "my-notes.md")); err != nil {
+		t.Errorf("the user's own folder was touched: %v", err)
 	}
 }

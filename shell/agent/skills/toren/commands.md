@@ -24,7 +24,7 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | `toren-agent keys [--json]` | Which AI API key variables are set, and the file and line that set them (never the value). |
 | `toren-prowl search\|read\|files\|wire\|status` | Masked project search for coding agents, over the CLI and MCP: [`prowl.md`](prowl.md). The session wires it at login. |
 | `toren-agent diagnose` | First-boot / crash triage: doctor report plus recent logs, to the default agent. |
-| `toren-agent vault` | Generate the resident agent knowledge vault (OKF v0.1) and the ACP engine config. |
+| `toren-agent vault` | Write the missing documents of the resident agent knowledge vault and its engine config; existing ones are kept. |
 | `toren-shell hub open [SECTION]` | Open the settings window (what Super+, does), e.g. `toren-shell hub open keybinds`. |
 
 ## Power and hardware

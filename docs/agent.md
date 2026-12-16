@@ -26,7 +26,7 @@ toren-agent wire --installed
 # Remove the Toren skill symlink from all or a specific agent
 toren-agent unwire [agent]
 
-# Generate the resident agent knowledge vault (OKF v0.1) and the ACP engine config
+# Write the resident agent knowledge vault and engine config (missing files only)
 toren-agent vault
 
 # Where AI API keys are set (file and line, never the value)
@@ -71,9 +71,14 @@ failing. `toren-agent chat --skills` lists the wired skills.
 | **Gemini CLI / Antigravity** | `~/.gemini/skills/toren`          |
 
 When wired, the agent gains direct access to the Toren skill suite (`shell/agent/skills/toren`),
-the self-creation guide (`shell/agent/skills/toren-create`), prowl's code-intelligence skill
-(`shell/agent/skills/toren-prowl`) and runit system shims
-(`shell/agent/skills/systemd-bridge`).
+the creation guide (`shell/agent/skills/toren-create`), prowl's code-intelligence skill
+(`shell/agent/skills/toren-prowl`), runit system shims (`shell/agent/skills/systemd-bridge`)
+and Anthropic's `skill-creator` (`shell/agent/skills/skill-creator`, Apache-2.0, shipped
+unchanged; see `NOTICE.md`) for writing and improving skills.
+
+A folder that an earlier install copied in place of a link is moved to
+`~/.local/state/toren/skill-backups/` and replaced by the link; a folder holding any file of
+the user's own is left alone and reported. New homes get links, not copies.
 
 ---
 
@@ -91,6 +96,10 @@ installed systems) expose deep OS integration to coding agents:
   - `diagnostics.md`: `toren doctor --json`, logs, runit services, a desktop that will not load.
   - `prowl.md`: `toren-prowl` and the masked project search the session wires into coding tools.
   - `bar.md`, `gui.md`, `plugins.md`: Toren's own shell (`desktop-shell` = `toren`) only.
+- **`toren-create`**: making something new on the machine: a desktop app, a shell plugin, a look
+  (theme, colours, wallpaper) or an agent skill (through `skill-creator`).
+- **`skill-creator`**: Anthropic's skill for drafting, testing and improving skills; its
+  `TOREN.md` says where a skill goes on Toren.
 - **`toren-prowl`**: The `toren-prowl` command and its MCP tools (`prowl_search`,
   `prowl_read`, `prowl_files`), with the rules for using a masked search.
 - **`systemd-bridge`**: Bridges traditional `systemctl` and `journalctl` invocations to native
@@ -103,18 +112,24 @@ subcommand or `toren-*` tool that does not exist, so the skills cannot drift fro
 
 ## The Resident Agent
 
-The resident half of `toren-agent` implements the planned architecture:
+The resident agent is planned; what ships today is the groundwork and the triage:
 
-- **Google Open Knowledge Format (OKF v0.1)**: Structured markdown vault generated under
-  `~/.local/share/toren/agent/` (`index.md`, `system.md`, `desktop.md`, `packages.md`, `habits.md`)
-  by `toren-agent vault`.
-- **Pluggable ACP Engine**: Connecting agents via JSON-RPC 2.0 through `engine.command` in
-  `~/.config/toren/agent/config.json`, written by `toren-agent vault`.
+- **Knowledge vault**: `toren-agent vault` writes markdown documents (front matter with
+  `okf: v0.1`, then sections) under `~/.local/share/toren/agent/` (`index.md`, `system.md`,
+  `desktop.md`, `packages.md`, `habits.md`). It only writes the documents that are missing, so
+  what is added to them (`habits.md` above all) survives running it again. Nothing reads the vault
+  yet.
+- **Engine config**: the same command writes `~/.config/toren/agent/config.json`
+  (`engine.command`, default `opencode`) when there is none, and keeps one the user changed.
+  Nothing connects to an engine over ACP yet.
 - **Crash and first-boot triage**: `toren-agent diagnose [--app NAME] [--summary TEXT] [--file PATH]`
-  collects the `toren doctor` report and the recent logs, and hands the brief to the default agent.
-  `toren-agent diagnose-crash` does the same for one app crash dump.
+  collects the `toren doctor` report and the recent logs, and hands the brief to OpenCode.
+  `toren-agent diagnose-crash` does the same for one app crash dump; the desktop offers it on a
+  notification that reports a crash. Everything quoted into the brief (notification text, dumps,
+  logs) is fenced as data the assistant must not take instructions from, and OpenCode asks before
+  it runs a command.
 - **Key locations**: `toren-agent keys [--json]` reports which AI API key variables are set, and
   the file and line, and never the value.
 
-The shell's quick-ask and chat panels call `toren-agent ask` and `toren-agent chat`. Terminal
-command safety tiers remain planned.
+The shell's quick-ask and chat panels call `toren-agent ask` and `toren-agent chat`; both open
+OpenCode in a terminal (through `toren-app`). Terminal command safety tiers remain planned.

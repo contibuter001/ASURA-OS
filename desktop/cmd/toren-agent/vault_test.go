@@ -113,3 +113,37 @@ func TestWriteAgentConfig(t *testing.T) {
 		t.Errorf("the ACP config dir was not created: %v", err)
 	}
 }
+
+// Running `toren-agent vault` again keeps what was added to the vault and the
+// engine the user chose.
+func TestGenerateResidentKeepsWhatIsThere(t *testing.T) {
+	home := t.TempDir()
+	if _, err := GenerateResident(home); err != nil {
+		t.Fatal(err)
+	}
+	habits := VaultFilePath(home, "habits.md")
+	learned := "# habits\n\n- 2026-12-16: prefers a dark theme\n"
+	if err := os.WriteFile(habits, []byte(learned), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	chosen := "{\n  \"engine\": {\n    \"command\": \"pi\"\n  }\n}\n"
+	if err := os.WriteFile(ACPConfigPath(home), []byte(chosen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(VaultFilePath(home, "system.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := GenerateResident(home); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(habits); string(b) != learned {
+		t.Errorf("habits.md was overwritten:\n%s", b)
+	}
+	if b, _ := os.ReadFile(ACPConfigPath(home)); string(b) != chosen {
+		t.Errorf("the engine config was overwritten:\n%s", b)
+	}
+	if _, err := os.Stat(VaultFilePath(home, "system.md")); err != nil {
+		t.Errorf("a missing document was not written again: %v", err)
+	}
+}

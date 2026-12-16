@@ -32,7 +32,9 @@ Item { // Notification item area
 
     implicitHeight: background.implicitHeight
 
-    readonly property bool isCrashNotification: /\b(crash|crashed|coredump|core dump|segfault|sigsegv|sigabrt|panic|fatal)\b/i.test(
+    // Crash wording only: "panic" and "fatal" turn up in ordinary messages
+    // ("don't panic"), and the text is handed to the assistant as evidence.
+    readonly property bool isCrashNotification: /\b(crash|crashed|crashes|coredump|core dump(ed)?|segfault|segmentation fault|sigsegv|sigabrt|sigbus|kernel panic|fatal error|terminated unexpectedly|quit unexpectedly)\b/i.test(
         (root.notificationObject?.summary ?? "") + " " + (root.notificationObject?.body ?? "")
     )
 
