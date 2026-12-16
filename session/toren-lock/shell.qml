@@ -11,9 +11,9 @@ import Quickshell.Services.Pam
 //     quickshell -p /usr/share/toren/session/toren-lock/shell.qml
 //
 // The surface is the same static-wallpaper lock the Toren desktop draws. The
-// picture is the current desktop wallpaper (its recorded still when the
-// desktop is a clip), a file named by TOREN_LOCK_WALLPAPER, or the picture the
-// package ships, in that order. Nothing here animates the background.
+// picture is a file named by TOREN_LOCK_WALLPAPER, the still pinned in
+// Settings (lock.wallpaper), the current desktop wallpaper (its recorded still
+// when the desktop is a clip), or the picture the package ships, in that order. Nothing here animates the background.
 ShellRoot {
     id: root
 
@@ -51,6 +51,12 @@ ShellRoot {
         running: true
         command: ["sh", "-c", "if [ -n \"${TOREN_LOCK_WALLPAPER:-}\" ] && [ -r \"$TOREN_LOCK_WALLPAPER\" ]; then printf '%s' \"$TOREN_LOCK_WALLPAPER\"; exit 0; fi; "
             + "config=${XDG_CONFIG_HOME:-$HOME/.config}/toren/desktop/config.json; "
+            // Settings -> Lockscreen -> Lock screen wallpaper: a pinned still
+            // (lock.wallpaper.mode custom, lock.wallpaper.path) wins over the
+            // desktop's picture. jq ships with Toren; without it this is skipped.
+            + "if command -v jq >/dev/null 2>&1 && [ \"$(jq -r '.lock.wallpaper.mode // empty' \"$config\" 2>/dev/null)\" = custom ]; then "
+            + "c=$(jq -r '.lock.wallpaper.path // empty' \"$config\" 2>/dev/null); "
+            + "if [ -n \"$c\" ] && [ -r \"$c\" ]; then printf '%s' \"$c\"; exit 0; fi; fi; "
             + "thumb=$(sed -n 's/.*\"thumbnailPath\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$config\" 2>/dev/null | head -n 1); "
             + "link=${XDG_CONFIG_HOME:-$HOME/.config}/toren/current/background; "
             + "p=$(readlink -f \"$link\" 2>/dev/null || true); "

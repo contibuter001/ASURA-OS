@@ -80,9 +80,15 @@ Item {
         pg.setUnavail(verb, null);
         return o;
     }
+    // The CPU power cards need toren-power, which Toren has not built yet
+    // (toren-hubd/CONTRACT.md), so their absence says nothing about this machine
+    // and is not listed: the cards are left out and nothing else is said.
+    readonly property var unlistedUnavail: ["cpu", "cpuprofile"]
     readonly property var unavailReasons: {
         var seen = {}, out = [];
         for (var k in pg.unavail) {
+            if (pg.unlistedUnavail.indexOf(k) >= 0)
+                continue;
             var r = pg.unavail[k];
             if (r && !seen[r]) { seen[r] = true; out.push(r); }
         }

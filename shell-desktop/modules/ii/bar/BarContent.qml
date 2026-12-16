@@ -1,4 +1,3 @@
-import qs.modules.ii.bar.weather
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -16,7 +15,7 @@ import qs.modules.common.functions
 // window title).
 // Centre: the clock and date, alone. Right, from the end: the battery, the
 // resources, the status indicators (they open the control menu),
-// the tray, weather. The original util buttons (screen snip, keyboard, brightness)
+// the tray. The original util buttons (screen snip, keyboard, brightness)
 // are not on the bar. Only the buttons open the sidebars.
 Item { // Bar content region
     id: root
@@ -429,16 +428,6 @@ Item { // Bar content region
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-            }
-
-            // Weather
-            Loader {
-                Layout.leftMargin: 4
-                active: Config.options.bar.weather.enable
-
-                sourceComponent: BarGroup {
-                    WeatherBar {}
-                }
             }
         }
     }

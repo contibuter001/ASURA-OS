@@ -55,6 +55,8 @@ var Pages = []Page{
 			"org.toren.desktop.idle-dim-seconds",
 			"org.toren.desktop.idle-blank-seconds",
 			"org.toren.desktop.idle-lock-seconds",
+			"org.toren.desktop.idle-screensaver-seconds",
+			"org.toren.desktop.idle-suspend-seconds",
 		},
 	},
 	{
