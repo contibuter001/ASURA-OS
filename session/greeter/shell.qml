@@ -43,6 +43,17 @@ ShellRoot {
     property string pendingUser: ""
     property string pendingPassword: ""
     property bool passwordSent: false
+    // greetd keeps the session being configured until it is cancelled. When a
+    // password is wrong its PAM worker is already gone, so that cancel makes
+    // greetd answer with a dead-socket errno ("unable to send message:
+    // Connection refused"). That answer belongs to our own cleanup, not to the
+    // person at the keyboard, so it is swallowed instead of replacing the
+    // reason the login failed.
+    property bool cleaningUp: false
+    // True while the IPC bridge is being restarted after it exited without a
+    // session starting. The surface stays usable instead of becoming a dead
+    // login form.
+    property bool reconnecting: false
     property string powerAction: ""
     property int chargePercent: -1
     property string chargeStatus: ""
@@ -62,6 +73,30 @@ ShellRoot {
     function notice(text) {
         failed = false
         statusText = text
+    }
+
+    function describeFailure(message) {
+        if (String(message.error_type || "") === "auth_error")
+            return qsTr("Incorrect password")
+        var text = message.description || qsTr("Login failed")
+        // A wrong password leaves greetd with a session whose PAM worker has
+        // already exited. Its cleanup then reports the dead socket as an
+        // errno, which is not something the person signing in can act on.
+        if (/unable to (send|recieve|receive) message|Connection refused|Broken pipe/i.test(text))
+            return qsTr("Sign-in failed. Please try again.")
+        return text
+    }
+
+    // Show why the attempt failed, then put greetd's "session being
+    // configured" state back so the next attempt is not refused. The cancel
+    // is sent only after the failure is on screen: its answer is swallowed in
+    // handleIpc, so it cannot replace the message the user needs to read.
+    function endSession(text) {
+        fail(text)
+        if (!ipc.running || cleaningUp)
+            return
+        cleaningUp = true
+        send({ type: "cancel_session" })
     }
 
     function send(message) {
@@ -123,8 +158,19 @@ ShellRoot {
         } catch (e) {
             return
         }
-        if (!message || message.type === "ready")
+        if (!message)
             return
+        if (message.type === "ready") {
+            // A fresh connection has none of the previous one's pending
+            // requests, so no cleanup answer is still owed.
+            cleaningUp = false
+            if (reconnecting) {
+                reconnecting = false
+                failed = false
+                statusText = ""
+            }
+            return
+        }
 
         if (message.type === "auth_message") {
             var kind = message.auth_message_type || "info"
@@ -137,8 +183,7 @@ ShellRoot {
                 } else {
                     // A second question means this login needs more than the
                     // password field offers (an OTP, a token). Start over.
-                    send({ type: "cancel_session" })
-                    fail(text || qsTr("This account needs another authentication step"))
+                    endSession(text || qsTr("This account needs another authentication step"))
                 }
                 return
             }
@@ -156,19 +201,23 @@ ShellRoot {
         }
 
         if (message.type === "success") {
+            if (cleaningUp) {
+                cleaningUp = false
+                return
+            }
             if (phase === "auth")
                 startSession()
             return
         }
 
         if (message.type === "error") {
-            // The session configuration is over; drop it so the next attempt
-            // starts clean. greetd accepts a cancel with nothing to cancel.
-            send({ type: "cancel_session" })
-            var failure = message.description || qsTr("Login failed")
-            if (String(message.error_type || "") === "auth_error")
-                failure = qsTr("Incorrect password")
-            fail(failure)
+            if (cleaningUp) {
+                // This is the answer to our own cancel, after the failure has
+                // already been shown.
+                cleaningUp = false
+                return
+            }
+            endSession(describeFailure(message))
         }
     }
 
@@ -233,10 +282,26 @@ ShellRoot {
         stdout: SplitParser { onRead: line => root.handleIpc(line) }
         stderr: SplitParser { onRead: line => console.warn("toren-greeter: " + line) }
         onExited: function (code) {
-            // A started session ends this greeter on purpose. Anything else is
-            // a daemon that went away and left nobody able to log in.
-            if (root.phase !== "starting")
-                root.fail(qsTr("The login service stopped."))
+            // A started session ends this greeter on purpose. Anything else
+            // leaves the surface without its bridge, so start it again rather
+            // than leaving a login form that cannot submit anything.
+            if (root.phase === "starting" || root.testMode || root.greetdSock === "")
+                return
+            root.reconnecting = true
+            root.cleaningUp = false
+            root.notice(qsTr("Reconnecting to the login service…"))
+            ipcRetry.restart()
+        }
+    }
+
+    Timer {
+        id: ipcRetry
+        interval: 1500
+        onTriggered: {
+            if (root.phase === "starting" || root.testMode || root.greetdSock === "")
+                return
+            root.cleaningUp = false
+            ipc.running = true
         }
     }
 

@@ -173,10 +173,13 @@ Before any shell work, because it validates the base-layer bet.
       (`installation/toren-installer.sh`) installs it, the sudoers drop-in and
       the runit link. The surface itself is an M6 item; see
       [`docs/greeter.md`](greeter.md).
-- [ ] The Toren login screen verified inside real greetd and kiosk Weston — the
-      form is tested with plain properties and offscreen rendering, the greetd
-      conversation and IPC framing are tested separately, and a real graphical
-      login has not yet been run in CI (see [`docs/greeter.md`](greeter.md))
+- [x] The Toren login screen verified inside real greetd and kiosk Weston — a
+      clean installation from the CI-built ISO boots to the form, signs in,
+      starts Hyprland and the desktop shell, logs out back to the form, signs
+      in again, and reboots to it; a wrong password reports itself and leaves
+      the next attempt usable (see [`docs/greeter.md`](greeter.md))
+- [ ] The login screen on a second monitor — every screen shows the form and
+      keyboard focus lands on whichever Weston activates
 - [x] All six registrations packaged, every one on the sanctioned list in
       [architecture.md](architecture.md), each a pointer to content under
       `/usr/share/toren/`
@@ -227,11 +230,11 @@ catalogue, the notification server and the settings bridge — and it is package
 Quickshell is no longer source-only: it is in `system/packages-void.yaml` and
 the Hyprland stack the live ISO installs, and the default desktop is
 `shell-desktop/` (see M4). What is still unproven is narrower than it was: per
-[`docs/greeter.md`](greeter.md) the login form has been driven with plain
-properties and rendered offscreen, but a real graphical login through greetd
-under kiosk Weston has not been run in CI. The encrypted QEMU installer E2E
-verifies the boot path through runit stage 2 before the shell owns the Wayland
-session._
+[`docs/greeter.md`](greeter.md) a clean installation now boots to the real form
+under kiosk Weston, signs in to Hyprland and the desktop shell, logs out back to
+the form, and reboots to it; a second monitor is the remaining check. The
+encrypted QEMU installer E2E verifies the boot path through runit stage 2 before
+the shell owns the Wayland session._
 
 - [x] `toren-greeter` (`session/toren-greeter`), which starts a kiosk Weston
   (`shell=kiosk-shell.so` in a generated `weston.ini`) hosting Toren's
@@ -282,11 +285,11 @@ session._
       it, PAM authenticates). It ships in the package but nothing installs the
       configuration that enables it except `toren greeter enable` (manual, by
       design) or the installer
-- [ ] The login surface verified in the real greeter: the form has been driven
-      under `qmltestrunner` and rendered offscreen, and the greetd conversation
-      and framing are tested without a display, but a real login through greetd
-      under kiosk Weston — and a second monitor behaving — are still to be
-      checked (see [`docs/greeter.md`](greeter.md))
+- [x] The login surface verified in the real greeter: a clean install from the
+      CI-built ISO signs in through greetd under kiosk Weston, returns to the
+      form on logout, signs in again, and comes back after a reboot; a wrong
+      password says so and leaves the next attempt usable. A second monitor is
+      the remaining check (see [`docs/greeter.md`](greeter.md))
 - [x] The notification server. `org.freedesktop.Notifications` is a
       session-scoped bus name and no daemon in the image holds it, so with the
       shell not running it every application that sends a notification gets an error

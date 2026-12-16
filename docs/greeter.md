@@ -187,17 +187,32 @@ system messages are under `/var/log/socklog/` (`toren journalctl` reads them).
 `/usr/share/toren/greeter/shell.qml` means the package's surface is missing or
 unreadable.
 
-## What has not been run
+## What has been run
 
 The form has been driven with plain properties under `qmltestrunner` and
 rendered offscreen (`session/greeter/theme_test.qml`, from
 `session/greeter_test.sh`). The greetd conversation and the IPC bridge are
 tested in `desktop/cmd/toren/greeter_test.go`; the bridge is tested against a
-fake socket that speaks greetd's framing. A real login inside `toren-greeter`
-under kiosk Weston has not been run in CI. Check first that `toren greeter test`
-shows the screen, then that a real login works from the greeter, then a second
-monitor: every screen shows the form, and keyboard focus lands on whichever
-Weston activates.
+fake socket that speaks greetd's framing.
+
+A clean installation from the CI-built ISO was booted on a blank disk in QEMU
+and driven over its serial console and QMP. Plymouth left the screen, greetd
+started the kiosk Weston and the Quickshell surface on tty7, a password signed
+in, `toren-session`, Hyprland and the desktop shell started, logging out
+returned to the form, signing in again worked, and a reboot came back to the
+form with Plymouth gone.
+
+The current surface was then installed on that same machine (the file the next
+ISO ships) and the cold boot repeated. A wrong password shows "Incorrect
+password" and the next attempt works: greetd answers the cancel of its
+already-dead PAM worker with a socket errno, and the surface now swallows that
+answer instead of replacing the reason the login failed. If the IPC bridge
+exits without a session starting, the surface restarts it and says
+"Reconnecting to the login service…" instead of leaving a form that cannot
+submit. The reboot after that change signed in on the first attempt.
+
+Still unchecked: a second monitor. Every screen should show the form, and
+keyboard focus should land on whichever Weston activates.
 
 ## Left out on purpose
 
