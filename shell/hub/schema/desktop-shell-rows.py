@@ -127,6 +127,15 @@ row("Tools", "SEARCH PREFIXES", "search.prefix.shellCommand", "text", "Command",
 row("Tools", "SEARCH PREFIXES", "search.prefix.webSearch", "text", "Web", "Type this first to search the web", eg="?")
 
 row("Lock screen", "LOCK SCREEN", "lock.launchOnStartup", "sw", "Lock at login", "Starts the session locked")
+# The lock screen's picture, read by both lock surfaces (LockWallpaper.qml) and
+# checked by session/toren-lock_test.sh. Kept here, not edited into the
+# generated page, so regenerating cannot drop it.
+row("Lock screen", "WALLPAPER", "lock.wallpaper.mode", "seg", "Lock screen wallpaper",
+    "Match the desktop wallpaper, or pin a picture used only while locked. A video desktop uses its still frame, never the video",
+    opts=["Desktop", "Custom"], map={"Desktop": "desktop", "Custom": "custom"})
+row("Lock screen", "WALLPAPER", "lock.wallpaper.path", "text", "Custom lock wallpaper",
+    "Absolute path to a PNG, JPEG, WebP, GIF or BMP; used when the lock screen wallpaper is Custom",
+    eg="/usr/share/toren/backgrounds/eva-berserk.jpg")
 
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.enable", "sw", "One screen only", "Shows notifications on the screen named below")
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.name", "text", "Screen", "The screen's name, as Displays lists it", eg="eDP-1")
