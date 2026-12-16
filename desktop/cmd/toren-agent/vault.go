@@ -8,8 +8,10 @@ import (
 	"strings"
 )
 
-// The resident agent: a knowledge vault in the Google Open Knowledge Format
-// (OKF v0.1) and a pluggable Agent Client Protocol (ACP) engine config. Both
+// The resident agent (planned): a knowledge vault in Toren's markdown knowledge
+// shape ("okf: v0.1" front matter, then sections) and an Agent Client Protocol
+// (ACP) engine config. Nothing reads them yet; the files are written so that
+// a resident agent, when it comes, finds them in place. Both
 // live under the user's own data and config directories, so they are written by
 // the user-facing command and never by the shipped files themselves (the skill
 // suite's one rule: never edit shipped files, user files instead).
@@ -93,8 +95,9 @@ the desktop ignores a settings file that is not valid JSON; check with "jq . ~/.
 		Body: `# Toren Linux package knowledge
 
 ## Listing
-"toren pkg list" lists the installed packages; "toren-store" lists the curated
-app sets (gaming, dev, editors, apps, creative, office).
+"toren pkg search NAME" searches the package sources; "toren bundle" lists the curated
+app sets (gaming, dev, editors, apps, creative, office), and "toren-store
+search QUERY" searches the store.
 
 ## Installing
 "toren pkg install NAME..." installs through XBPS; an org.example.Name id goes
@@ -132,8 +135,10 @@ func VaultFilePath(home, name string) string {
 	return filepath.Join(VaultDir(home), name)
 }
 
-// GenerateVault writes the OKF v0.1 vault documents under home and returns the
-// paths written, in vaultFiles order.
+// GenerateVault writes the vault documents that are missing under home and
+// returns every document's path, in vaultFiles order. A document that is
+// already there is kept as it is: the agent and the user add to them (habits.md
+// above all), and running the command again must never throw that away.
 func GenerateVault(home string) ([]string, error) {
 	dir := VaultDir(home)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -142,6 +147,10 @@ func GenerateVault(home string) ([]string, error) {
 	var written []string
 	for _, f := range vaultFiles {
 		p := filepath.Join(dir, f.Name)
+		if _, err := os.Lstat(p); err == nil {
+			written = append(written, p)
+			continue
+		}
 		if err := os.WriteFile(p, []byte(renderVaultFile(f)), 0o644); err != nil {
 			return nil, fmt.Errorf("writing vault document %s: %w", p, err)
 		}
@@ -150,9 +159,9 @@ func GenerateVault(home string) ([]string, error) {
 	return written, nil
 }
 
-// GenerateResident writes the resident agent knowledge vault (OKF v0.1) under
-// home and the pluggable ACP engine config (~/.config/toren/agent/config.json),
-// and returns the vault paths written.
+// GenerateResident writes the missing parts of the resident agent knowledge
+// vault under home and the ACP engine config (~/.config/toren/agent/config.json)
+// when there is none, and returns the vault paths.
 func GenerateResident(home string) ([]string, error) {
 	paths, err := GenerateVault(home)
 	if err != nil {
@@ -205,9 +214,13 @@ func DefaultAgentConfig() AgentConfig {
 	return cfg
 }
 
-// WriteAgentConfig writes the pluggable ACP engine config
-// (~/.config/toren/agent/config.json).
+// WriteAgentConfig writes the default ACP engine config
+// (~/.config/toren/agent/config.json) when there is none; an engine the user
+// chose is kept.
 func WriteAgentConfig(home string) error {
+	if _, err := os.Lstat(ACPConfigPath(home)); err == nil {
+		return nil
+	}
 	cfg := DefaultAgentConfig()
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

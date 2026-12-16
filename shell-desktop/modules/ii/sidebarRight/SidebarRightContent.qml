@@ -113,7 +113,7 @@ Item {
                 color: Appearance.colors.colLayer1
                 border.width: 1
                 border.color: Appearance.colors.colOutlineVariant
-                implicitHeight: layoutCol.implicitHeight + 24
+                implicitHeight: layoutCol.implicitHeight + 16
 
                 RectangularShadow { // ambient
                     z: -1
@@ -156,8 +156,11 @@ Item {
                 ColumnLayout {
                     id: layoutCol
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    spacing: 6
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -229,8 +232,9 @@ Item {
                                 required property int index
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1 // equal widths
-                                implicitHeight: 48
-                                radius: 10
+                                // one slim line: icon and name side by side
+                                implicitHeight: 30
+                                radius: 8
                                 readonly property bool isSelected: layoutCard.current === modelData.id || (layoutCard.current === "default" && modelData.id === "tile")
                                 readonly property color colInk: Appearance.colors.colOnLayer2
                                 readonly property color colPaper: Appearance.m3colors.m3surface
@@ -246,18 +250,23 @@ Item {
                                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                                 }
 
-                                ColumnLayout {
+                                RowLayout {
                                     anchors.centerIn: parent
-                                    spacing: 2
+                                    width: Math.min(implicitWidth, btn.width - 8)
+                                    spacing: 4
                                     MaterialSymbol {
-                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.alignment: Qt.AlignVCenter
                                         text: modelData.icon
-                                        iconSize: 18
+                                        iconSize: 15
                                         fill: btn.isSelected ? 1 : 0
                                         color: btn.colText
                                     }
                                     StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.alignment: Qt.AlignVCenter
+                                        Layout.fillWidth: true
+                                        // only the icon when the tile is too narrow for both
+                                        visible: btn.width >= 64
+                                        elide: Text.ElideRight
                                         text: modelData.label
                                         font.pixelSize: Appearance.font.pixelSize.smallest
                                         font.weight: btn.isSelected ? Font.DemiBold : Font.Normal

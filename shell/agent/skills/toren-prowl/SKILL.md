@@ -4,7 +4,10 @@ description: >
   Use toren-prowl to search and read a project with secrets masked: cited
   path:line search (literal or regex, any glob), numbered line ranges, and the
   project's file list. Also over MCP (prowl_search, prowl_read, prowl_files)
-  once it is wired into a coding tool.
+  once it is wired into a coding tool. Use it whenever you search or read code
+  or config in a project on Toren (finding where something is defined, reading
+  a file around a line, listing the project's files), and above all where the
+  project may hold keys, tokens or .env files, instead of grep or cat.
 ---
 
 # toren-prowl

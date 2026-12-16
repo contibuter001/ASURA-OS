@@ -26,7 +26,7 @@ func TestDiagnoseTriageHandsOff(t *testing.T) {
 	if !strings.Contains(gotPrompt, "Triage this on Toren Linux") {
 		t.Errorf("triage brief missing the triage header: %q", gotPrompt)
 	}
-	if !strings.Contains(gotPrompt, "App: toren-store") {
+	if !strings.Contains(gotPrompt, "App:\n<<<BEGIN APP>>>") || !strings.Contains(gotPrompt, "\ntoren-store\n<<<END APP>>>") {
 		t.Errorf("triage brief missing the app: %q", gotPrompt)
 	}
 	if !strings.Contains(gotPrompt, "SIGSEGV at 0x0") {
@@ -40,7 +40,7 @@ func TestDiagnoseTriageHandsOff(t *testing.T) {
 	if !strings.Contains(gotPrompt, "doctor unavailable") {
 		t.Errorf("triage brief should fall back when the doctor cannot run: %q", gotPrompt)
 	}
-	if !strings.Contains(gotPrompt, "no recent ASURA log files") {
+	if !strings.Contains(gotPrompt, "no recent Toren log files") {
 		t.Errorf("triage brief should fall back when there are no logs: %q", gotPrompt)
 	}
 }
@@ -104,7 +104,7 @@ func TestTriageLogsReadsRecentLines(t *testing.T) {
 		t.Errorf("triage logs tail wrong: %q", got)
 	}
 
-	if got := triageLogs(t.TempDir(), 25); !strings.Contains(got, "no recent ASURA log files") {
+	if got := triageLogs(t.TempDir(), 25); !strings.Contains(got, "no recent Toren log files") {
 		t.Errorf("triage logs should report missing logs: %q", got)
 	}
 }

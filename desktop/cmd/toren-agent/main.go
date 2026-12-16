@@ -17,7 +17,7 @@ Usage:
   toren-agent chat MESSAGE     The same, for the shell's chat panel (JSON lines)
   toren-agent diagnose         First-boot / crash triage: doctor report + recent logs, to the agent
   toren-agent diagnose-crash  Hand an app crash dump to the default agent for diagnosis
-  toren-agent vault            Generate the resident agent knowledge vault (OKF) and ACP config
+  toren-agent vault            Write the missing knowledge vault documents and engine config
 
 Supported agents:
   opencode    OpenCode CLI (~/.config/opencode/skills/toren)

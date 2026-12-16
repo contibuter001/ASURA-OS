@@ -20,6 +20,7 @@ var (
 	notCommand = map[string]bool{
 		"toren-plugins":    true, // the folder new plugins are created in
 		"toren-shell.sock": true,
+		"toren-create":     true, // a skill (shell/agent/skills/toren-create), not a command
 	}
 	// Standalone org tools built into /usr/bin by installation/build-iso-void.sh.
 	shippedExternal = map[string]bool{

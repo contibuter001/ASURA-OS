@@ -494,10 +494,16 @@ mkdir -p "$INCLUDE_DIR/usr/share/toren/skills"
 if [ -d "$REPO_ROOT/shell/agent/skills" ]; then
 	cp -r "$REPO_ROOT/shell/agent/skills"/* "$INCLUDE_DIR/usr/share/toren/skills/" 2>/dev/null || true
 fi
-mkdir -p "$INCLUDE_DIR/etc/skel/.agents/skills"
-cp -r "$INCLUDE_DIR/usr/share/toren/skills"/* "$INCLUDE_DIR/etc/skel/.agents/skills/" 2>/dev/null || true
-mkdir -p "$INCLUDE_DIR/etc/skel/.config/opencode/skills"
-cp -r "$INCLUDE_DIR/usr/share/toren/skills"/* "$INCLUDE_DIR/etc/skel/.config/opencode/skills/" 2>/dev/null || true
+# New homes get links, not copies: a copy goes stale with the first update,
+# and toren-agent (run at every login) keeps links pointing at the shipped ones.
+for skel_skills in "$INCLUDE_DIR/etc/skel/.agents/skills" "$INCLUDE_DIR/etc/skel/.config/opencode/skills"; do
+	mkdir -p "$skel_skills"
+	for skill in "$INCLUDE_DIR/usr/share/toren/skills"/*/; do
+		[ -f "$skill/SKILL.md" ] || continue
+		name=$(basename "$skill")
+		ln -sfn "/usr/share/toren/skills/$name" "$skel_skills/$name"
+	done
+done
 
 # Hardware models and components for quirks engine
 mkdir -p "$INCLUDE_DIR/usr/share/toren/hardware/models" "$INCLUDE_DIR/usr/share/toren/hardware/components"
