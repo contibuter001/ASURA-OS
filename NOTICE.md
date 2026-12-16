@@ -170,3 +170,11 @@ newer upstream. Nothing else in this tree changed hands in that pass.
   is the copy the ISO builder prefers.
 - `desktop/catalog/` in this tree carries the same local catalogue JSON so a
   desktop-tree build finds a shop where the standalone checkout is absent.
+
+## Agent skill from Anthropic
+
+`shell/agent/skills/skill-creator/` is Anthropic's `skill-creator` skill, from
+https://github.com/anthropics/skills (commit c82f95bc9d46711013adb11f692bcd915f559ce0),
+under the Apache License 2.0. It is shipped unchanged with its own `LICENSE.txt`;
+`TOREN.md` in that folder is Toren's addition and says so. Toren wires it into the
+coding tools it supports alongside its own skills.
