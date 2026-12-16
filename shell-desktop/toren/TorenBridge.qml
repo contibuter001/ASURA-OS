@@ -113,8 +113,8 @@ Item {
             }
         }
 
-        // Super+Tab: the Alt+Tab window grid, left up until a window is
-        // picked (click or Enter) or it is closed (Escape or Super+Tab).
+        // Super+Tab: the Alt+Tab window grid; each press moves to the next
+        // window and letting go of Super goes to it (Escape stays put).
         function toggleOverview(): void {
             windowSwitcher.toggleOverview();
         }
