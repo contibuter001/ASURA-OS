@@ -122,9 +122,11 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
-        // Square corners across both pop-ups and the quick-settings panel.
-        radius: 0
-        border.width: 1
+        // Pop-ups keep their square, bordered toasts. In the sidebar each group
+        // is a quiet rounded card on the panel, matching the quick settings
+        // above it, without a border of its own inside the panel's border.
+        radius: root.popup ? 0 : 10
+        border.width: root.popup ? 1 : 0
         border.color: Appearance.colors.colOutlineVariant
         anchors.leftMargin: root.xOffset
 
@@ -138,9 +140,9 @@ MouseArea { // Notification group area
         }
         
         clip: true
-        implicitHeight: root.expanded ? 
-            row.implicitHeight + padding * 2 :
-            Math.min(80, row.implicitHeight + padding * 2)
+        // As tall as what it shows: a collapsed group was capped at 80px and
+        // clipped, which cut its text mid-line.
+        implicitHeight: row.implicitHeight + padding * 2
 
         Behavior on implicitHeight {
             id: implicitHeightAnim
@@ -220,7 +222,7 @@ MouseArea { // Notification group area
                         count: root.notificationCount
                         expanded: root.expanded
                         fontSize: topRow.fontSize
-                        buttonRadius: 0
+                        buttonRadius: root.popup ? 0 : 8
                         onClicked: { root.toggleExpanded() }
                         altAction: () => { root.toggleExpanded() }
 
@@ -240,9 +242,12 @@ MouseArea { // Notification group area
                     Behavior on spacing {
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                     }
+                    // Collapsed, a group shows its newest notification only; the
+                    // expand button's count says how many more there are. The
+                    // second, half-faded one it used to show was usually cut off.
                     model: ScriptModel {
                         values: root.expanded ? root.notifications.slice().reverse() : 
-                            root.notifications.slice().reverse().slice(0, 2)
+                            root.notifications.slice().reverse().slice(0, 1)
                     }
                     delegate: NotificationItem {
                         required property int index
@@ -250,9 +255,8 @@ MouseArea { // Notification group area
                         notificationObject: modelData
                         expanded: root.expanded
                         onlyNotification: (root.notificationCount === 1)
-                        sharp: true
-                        opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
-                        visible: root.expanded || (index < 2)
+                        sharp: root.popup
+                        visible: root.expanded || (index < 1)
                         anchors.left: parent?.left
                         anchors.right: parent?.right
                     }
