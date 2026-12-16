@@ -7,7 +7,8 @@
 #
 #   1. generate a throwaway RSA signing key,
 #   2. build a staged `toren` tree and run build-repo.sh with XBPS_SIGNING_KEY,
-#   3. assert the package (.xbps.sig2) and the repository (repodata.sig) are signed,
+#   3. assert the package (.xbps.sig2) is signed and the index carries the
+#      signer key (RSA signed),
 #   4. serve the repository locally over HTTP,
 #   5. install a package from it into a throwaway root whose keyring trusts the
 #      signing key — xbps-install verifies the repository and package signatures,
@@ -62,8 +63,10 @@ mkdir -p \
 	"$STAGE/usr/share/toren/migrations"
 printf '#!/bin/sh\necho "toren-e2e $0"\n' > "$STAGE/usr/bin/toren"
 printf '#!/bin/sh\nexec hyprland\n' > "$STAGE/usr/bin/toren-session"
+printf '#!/bin/sh\necho "toren-prowl $0"\n' > "$STAGE/usr/bin/toren-prowl"
 printf '#!/bin/sh\necho activated\n' > "$STAGE/usr/share/toren/session/toren-activate"
 chmod +x "$STAGE/usr/bin/toren" "$STAGE/usr/bin/toren-session" \
+	"$STAGE/usr/bin/toren-prowl" \
 	"$STAGE/usr/share/toren/session/toren-activate"
 printf 'Window { }\n' > "$STAGE/usr/share/toren/shell-desktop/shell.qml"
 printf 'exec=hyprland\n' > "$STAGE/usr/share/toren/hyprland/hyprland.conf"
@@ -79,8 +82,9 @@ XBPS_SIGNING_KEY="$KEY" sh "$BUILD_REPO" "$REPO" "$STAGE" >"$WORK/build.log" 2>&
 PKG=$(ls "$REPO"/toren-*.xbps 2>/dev/null | head -n1)
 [ -n "$PKG" ] || { log "no toren package built:"; cat "$WORK/build.log"; fail "build-repo.sh produced no package"; }
 [ -f "$PKG.sig2" ] || fail "package is not signed ($PKG.sig2 missing)"
-[ -f "$REPO/repodata.sig" ] || fail "repository is not signed (repodata.sig missing)"
-log "repository signed: $(basename "$PKG") + repodata.sig"
+repo_signed() { xbps-query -i -v --repository="$REPO" -L 2>/dev/null | grep -q 'RSA signed'; }
+repo_signed || fail "repository index does not carry the signing key"
+log "repository signed: $(basename "$PKG") + RSA-signed index"
 
 # --- 4. serve the repository locally ---------------------------------------
 log "serving the repository on http://127.0.0.1:$PORT"
@@ -89,7 +93,7 @@ HTTP_PID=$(cat "$WORK/http.pid")
 trap 'rm -rf "$WORK"; kill "$HTTP_PID" 2>/dev/null || true' EXIT
 
 for i in $(seq 1 100); do
-	if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$PORT/repodata', timeout=1)" >/dev/null 2>&1; then
+	if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$PORT/x86_64-repodata', timeout=1)" >/dev/null 2>&1; then
 		break
 	fi
 	[ "$i" -eq 100 ] && fail "HTTP server did not start"
@@ -97,32 +101,48 @@ for i in $(seq 1 100); do
 done
 
 # --- 5. trust the signing key in a throwaway root --------------------------
-# xbps trusts keys stored in /var/db/xbps/keys/*.plist. The filename is the key
-# fingerprint; drop the same key under several candidate fingerprints (common
-# digest constructions over the DER/PEM public key) so the name xbps expects is
-# present, and harmless duplicates are ignored by xbps.
+# xbps looks for the repository key in /var/db/xbps/keys/<fingerprint>.plist,
+# where the fingerprint is the MD5 of the OpenSSH wire encoding of the RSA
+# key (lib/pubkey2fp.c). Compute it the same way and write the plist xbps
+# expects.
 KEYDIR="$WORK/root/var/db/xbps/keys"
 mkdir -p "$KEYDIR"
 python3 - "$PUB" "$KEYDIR" <<'PY'
-import base64, hashlib, os, subprocess, sys
+import base64, hashlib, os, plistlib, sys
 pub_path, keydir = sys.argv[1], sys.argv[2]
-der = subprocess.run(["openssl", "rsa", "-pubin", "-in", pub_path, "-outform", "DER"],
-                     check=True, capture_output=True).stdout
-with open(pub_path, "rb") as f:
-    pem = f.read()
-plist_src = open(os.path.join(keydir, "toren-e2e.plist")).read()
-def write(name):
-    with open(os.path.join(keydir, name), "w") as f:
-        f.write(plist_src)
-names = {"toren-e2e.plist"}
-for tag, data in (("der", der), ("pem", pem)):
-    for alg in ("md5", "sha1", "sha256"):
-        d = hashlib.new(alg, data).digest()
-        names.add(":".join(f"{b:02x}" for b in d[:16]) + ".plist")
-        names.add(":".join(f"{b:02x}" for b in d[:20]) + ".plist")
-        names.add(f"{tag}-{alg}.plist")
-for name in sorted(names):
-    write(name)
+pem = open(pub_path, "rb").read()
+b64 = b"".join(line.strip() for line in pem.split(b"\n")
+               if not line.startswith(b"-----"))
+der = base64.b64decode(b64)
+def read_tlv(buf, off):
+    length = buf[off + 1]
+    off += 2
+    if length & 0x80:
+        n = length & 0x7f
+        length = int.from_bytes(buf[off:off + n], "big")
+        off += n
+    return buf[off:off + length], off + length
+spki, _ = read_tlv(der, 0)
+_, off = read_tlv(spki, 0)          # algorithm identifier
+bits, _ = read_tlv(spki, off)
+rsa_seq, _ = read_tlv(bits[1:], 0)  # skip the unused-bits byte
+modulus, off = read_tlv(rsa_seq, 0)
+exponent, _ = read_tlv(rsa_seq, off)
+def mpint(b):
+    b = b.lstrip(b"\x00")
+    if b and b[0] & 0x80:
+        b = b"\x00" + b
+    return len(b).to_bytes(4, "big") + b
+blob = b"\x00\x00\x00\x07ssh-rsa" + mpint(exponent) + mpint(modulus)
+fingerprint = ":".join(f"{x:02x}" for x in hashlib.md5(blob).digest())
+plist = {
+    "public-key": pem,
+    "public-key-size": len(modulus) * 8,
+    "signature-by": "Toren Linux",
+}
+with open(os.path.join(keydir, fingerprint + ".plist"), "wb") as f:
+    plistlib.dump(plist, f, fmt=plistlib.FMT_XML)
+print(f"trusted key {fingerprint}")
 PY
 
 # --- 6. add a dependency-free package to the same signed repo and sign it --
@@ -140,13 +160,13 @@ chmod +x "$PKGSTAGE/usr/bin/tiny-e2e"
 	xbps-rindex --sign-pkg --privkey "$KEY" "$REPO/tiny-e2e-1.0_1.x86_64.xbps" >/dev/null
 )
 [ -f "$REPO/tiny-e2e-1.0_1.x86_64.xbps.sig2" ] || fail "test package was not signed"
-[ -f "$REPO/repodata.sig" ] || fail "repository was not re-signed after adding the package"
+repo_signed || fail "repository index lost its signing key after adding the package"
 
 # --- 7. install with the key trusted: signatures must verify ---------------
 TARGET="$WORK/root"
 mkdir -p "$TARGET"
 log "installing from the signed repository with the key trusted"
-xbps-install -r "$TARGET" --repository="http://127.0.0.1:$PORT" -y tiny-e2e >"$WORK/install.log" 2>&1 ||
+xbps-install -S -r "$TARGET" --repository="http://127.0.0.1:$PORT" -y tiny-e2e >"$WORK/install.log" 2>&1 ||
 	{ cat "$WORK/install.log"; fail "xbps-install rejected the signed repository/package"; }
 [ -x "$TARGET/usr/bin/tiny-e2e" ] || fail "tiny-e2e was not installed into the root"
 log "signed repository consumed end to end (repository + package signatures verified)"
@@ -155,10 +175,15 @@ log "signed repository consumed end to end (repository + package signatures veri
 UNTRUSTED="$WORK/untrusted"
 mkdir -p "$UNTRUSTED"
 log "installing from the signed repository without trusting the key (expect refusal)"
-if xbps-install -r "$UNTRUSTED" --repository="http://127.0.0.1:$PORT" -y tiny-e2e >"$WORK/untrusted.log" 2>&1; then
+if xbps-install -S -r "$UNTRUSTED" --repository="http://127.0.0.1:$PORT" -y tiny-e2e </dev/null >"$WORK/untrusted.log" 2>&1; then
 	cat "$WORK/untrusted.log"
 	fail "xbps-install accepted a signed repository from an untrusted key"
 fi
+[ ! -e "$UNTRUSTED/usr/bin/tiny-e2e" ] || fail "tiny-e2e was installed from the untrusted repository"
+grep -q 'RSA signed by' "$WORK/untrusted.log" || {
+	cat "$WORK/untrusted.log"
+	fail "untrusted install failed for an unexpected reason (signed repository was not reached)"
+}
 log "xbps refused the untrusted signed repository (signature enforcement works)"
 
 log "PASS: toren update against a local signed XBPS repository verified"
