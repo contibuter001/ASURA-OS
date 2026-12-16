@@ -18,8 +18,10 @@ Rectangle {
 
     implicitWidth: Tokens.cards ? 44 : 54
     implicitHeight: 24
-    // Sharp track in every look; only the knob is a circle.
-    radius: Tokens.radius
+    // Settings (the card look) draws a pill. The window forces every other
+    // corner to 0, and a square track with a round knob reads as a broken
+    // switch. Other looks keep the shared corner radius.
+    radius: Tokens.cards ? height / 2 : Tokens.radius
     // off sits on a faint tint with a dim knob, on brightens the track and fills
     // the knob: two signals for one state, so it reads at a glance. The card
     // look's track fills with the accent when on.

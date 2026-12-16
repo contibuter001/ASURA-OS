@@ -35,7 +35,9 @@ Editor {
         anchors.right: parent.right
         width: 44
         height: 26
-        radius: Tokens.radius
+        // Pill track. The settings window zeroes Tokens.radius, which would
+        // leave a square bar behind the round knob.
+        radius: height / 2
         color: control.on ? Tokens.ink : Tokens.tint10
         border.width: Tokens.border
         border.color: control.on ? Tokens.ink : Tokens.inkFaint

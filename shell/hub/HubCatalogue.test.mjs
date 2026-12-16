@@ -105,13 +105,13 @@ test("the settings window is sharp-edged, other surfaces keep their defaults", (
     const entry = fs.readFileSync(new URL("../hub.qml", hubDir), "utf8");
     assert.match(entry, /property: "radiusOverride"; value: 0/, "hub.qml does not bind sharp radii");
     assert.match(entry, /property: "radiusCardOverride"; value: 0/, "hub.qml does not bind sharp card radii");
-    // the card look's pill branches would stay round even at radius 0; the
-    // switch knob is the one true circle allowed to keep its roundness
+    // Pill corners stay round even when the settings window forces radius 0.
+    // Sw is allowed two: the track and the knob. Buttons and segments stay square.
     const pill = /radius: Tokens\.cards \? (height \/ 2|Tokens\.px\(8\))/g;
-    for (const [name, allowed] of [["Sw.qml", 1], ["Btn.qml", 0], ["Seg.qml", 0]]) {
+    for (const [name, allowed] of [["Sw.qml", 2], ["Btn.qml", 0], ["Seg.qml", 0]]) {
         const src = fs.readFileSync(new URL(`../Ui/${name}`, hubDir), "utf8");
         assert.equal((src.match(pill) || []).length, allowed,
-            `${name} rounds more than its knob in the card look`);
+            `${name} has an unexpected number of pill corners in the card look`);
     }
 });
 
