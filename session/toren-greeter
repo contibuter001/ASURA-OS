@@ -25,7 +25,11 @@ set -eu
 # writable filesystem.
 _uid=$(id -u)
 _runtime=""
-_private="${TMPDIR:-/tmp}/toren-greeter.$_uid"
+# The base is TMPDIR, but never one under /run/user: that is the tree elogind
+# remounts, and a "private" directory there loses the same race.
+_tmpbase=${TMPDIR:-/tmp}
+case "$_tmpbase" in /run/user | /run/user/*) _tmpbase=/tmp ;; esac
+_private="$_tmpbase/toren-greeter.$_uid"
 _use_runtime() {
     [ -n "$1" ] || return 1
     [ ! -L "$1" ] || return 1
@@ -40,6 +44,16 @@ _use_runtime() {
 }
 if [ ! -L "$_private" ] && mkdir -p "$_private" 2>/dev/null; then
     _use_runtime "$_private" && _runtime=$_private
+fi
+# The fixed path can be unusable: left from an earlier boot with another owner
+# or mode, or something else put there (a symlink). Falling back to /run/user
+# then would bring the race straight back, so make a fresh private directory
+# instead (mktemp -d: new, ours, 0700). /run/user is the last resort only.
+if [ -z "$_runtime" ]; then
+    _fresh=$(mktemp -d "$_tmpbase/toren-greeter.$_uid.XXXXXX" 2>/dev/null || true)
+    if [ -n "$_fresh" ] && _use_runtime "$_fresh"; then
+        _runtime=$_fresh
+    fi
 fi
 if [ -z "$_runtime" ]; then
     for _dir in "${XDG_RUNTIME_DIR:-}" "/run/user/$_uid"; do
@@ -62,6 +76,18 @@ if [ -z "$GREETER_LOG" ]; then
     else
         GREETER_LOG="${XDG_RUNTIME_DIR:-/tmp}/toren-greeter.log"
     fi
+fi
+# The previous attempts are kept, not overwritten: a crash is usually noticed
+# after a reboot, and that reboot starts the greeter again. greeter.log is this
+# attempt, greeter.log.1 the one before, up to greeter.log.5 (the greeter also
+# starts after every logout, so a crash log survives a reboot and a few logins).
+if [ -n "$GREETER_LOG" ] && [ -s "$GREETER_LOG" ] && [ ! -L "$GREETER_LOG" ]; then
+    _n=4
+    while [ "$_n" -ge 1 ]; do
+        [ -f "$GREETER_LOG.$_n" ] && mv -f "$GREETER_LOG.$_n" "$GREETER_LOG.$((_n + 1))" 2>/dev/null
+        _n=$((_n - 1))
+    done
+    mv -f "$GREETER_LOG" "$GREETER_LOG.1" 2>/dev/null || true
 fi
 (umask 022; : > "$GREETER_LOG") 2>/dev/null || GREETER_LOG=""
 glog() {
