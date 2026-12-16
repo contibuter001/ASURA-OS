@@ -355,12 +355,38 @@ if command -v git >/dev/null 2>&1; then
   alias gl='git log --oneline --graph --decorate -n 20'
 fi
 
-# Fastfetch wrapper and startup banner
+# Fastfetch wrapper and startup banner.
+# Fastfetch has no Toren logo. With no config it follows ID_LIKE=void and
+# draws Void's mark. A config wins; otherwise the shipped Toren art is used.
+_toren_fastfetch() {
+  local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc"
+  local logo="" c
+  if [[ -r $cfg ]]; then
+    command fastfetch "$@"
+    return
+  fi
+  for c in \
+    /usr/share/toren/branding/toren-logo.txt \
+    /usr/share/toren/branding/fastfetch-ascii.txt \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/toren/branding/fastfetch-ascii.txt"
+  do
+    if [[ -r $c ]]; then
+      logo=$c
+      break
+    fi
+  done
+  if [[ -n $logo ]]; then
+    command fastfetch --file-raw "$logo" "$@"
+  else
+    command fastfetch --logo none "$@"
+  fi
+}
+
 fast() {
   if [[ "$1" == "fetch" ]]; then
     shift
   fi
-  command fastfetch "$@"
+  _toren_fastfetch "$@"
 }
 
 if [[ -o interactive ]] && command -v fastfetch >/dev/null 2>&1; then
@@ -369,7 +395,7 @@ if [[ -o interactive ]] && command -v fastfetch >/dev/null 2>&1; then
     # Suppress fastfetch on bare console login (tty1) before graphical session starts
     if [[ -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" || "$XDG_SESSION_TYPE" == "wayland" || "$(tty 2>/dev/null)" != "/dev/tty1" ]]; then
       export __TOREN_FASTFETCH_SHOWN=1
-      fastfetch
+      _toren_fastfetch
     fi
   fi
 fi
