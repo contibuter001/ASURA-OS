@@ -164,6 +164,15 @@ grep -Fq 'etc/sudoers.d/zz-toren-greeter' "$INSTALLER" || {
 	echo "toren-installer_test: missing greeter sudoers drop-in installation" >&2
 	exit 1
 }
+for part in 'usr/share/toren/greeter/shell.qml' \
+	'usr/share/toren/session/toren-greeter' \
+	'usr/share/toren/session/toren-session' \
+	'runit/runsvdir/default/sddm'; do
+	grep -Fq "$part" "$INSTALLER" || {
+		echo "toren-installer_test: missing login stack piece $part" >&2
+		exit 1
+	}
+done
 grep -Fq 'plymouth --quit' "$INSTALLER" || {
 	echo "toren-installer_test: missing Plymouth quit on installed system" >&2
 	exit 1

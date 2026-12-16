@@ -768,8 +768,8 @@ The chain, in the order it happens at login:
 | Stage                        | Who                     | What                                                                                                                                        |
 | ---------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | greetd starts                | runit                   | `/etc/sv/greetd/run` runs `greetd` on `vt = 7`, leaving tty1..tty6 as recovery consoles                                                     |
-| Something holds the DRM card | Toren's greeter wrapper | `weston --shell=kiosk`, at the first connected output's first mode so the login screen matches a high-refresh session instead of the EDID-preferred 60Hz |
-| Login form is drawn          | Toren                   | `quickshell -p /usr/share/toren/greeter/shell.qml`, as `_greeter`                                                                           |
+| Something holds the DRM card | Toren's greeter wrapper | kiosk Weston (`shell=kiosk-shell.so`), at the first connected output's first mode so the login screen matches a high-refresh session instead of the EDID-preferred 60Hz |
+| Login form is drawn          | Toren                   | Weston's `--` runs `quickshell -p /usr/share/toren/greeter/shell.qml` as `_greeter`; kiosk-shell has no `command=` option |
 | Authentication               | the base layer          | PAM, in the `greetd` service. The image build appends `pam_turnstile.so` and `pam_elogind.so` to `/etc/pam.d/system-login`. Toren does not replace greetd's PAM service. |
 | Session starts               | `toren-session`         | greetd starts the selected desktop's `Exec=` argv, and `hyprland.lua` when Hyprland is 0.57 or newer, otherwise `hyprland.conf`. Hyprland's `exec-once` runs `toren-activate`, which starts `toren-user-services`. |
 

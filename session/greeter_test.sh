@@ -38,11 +38,53 @@ cat > "$WORK/weston" <<'STUB'
 echo "$@" > "$WESTON_ARGS"
 printf '%s\n' "${LIBSEAT_BACKEND:-}" > "$WORK_LIBSEAT"
 printf '%s\n' "${TOREN_GREETER_WALLPAPER:-}" > "$WORK_WALLPAPER"
+printf '%s\n' "${XDG_RUNTIME_DIR:-}" > "$WORK_RUNTIME"
 case "$1" in
     --config=*) cat "${1#--config=}" > "$WESTON_CONFIG" ;;
 esac
 STUB
 chmod +x "$WORK/weston"
+
+# Stubs for what the greeter consults before Weston: process lookup, plymouth
+# and sudo. `plymouth --ping` fails for an unprivileged user (the daemon is
+# root), so the plymouth stub reproduces that instead of hiding it.
+mkdir -p "$WORK/bin"
+cat > "$WORK/bin/pgrep" <<STUB
+#!/bin/sh
+case "\$*" in
+    *plymouthd*) [ -e "$WORK/plymouth-running" ] && exit 0 || exit 1 ;;
+    *elogind*) [ -e "$WORK/elogind-running" ] && exit 0 || exit 1 ;;
+esac
+exit 1
+STUB
+cat > "$WORK/bin/plymouth" <<STUB
+#!/bin/sh
+printf '%s\n' "\$*" >> "$WORK/plymouth"
+case "\${1:-}" in
+    --ping) exit 1 ;;
+esac
+exit 0
+STUB
+cat > "$WORK/bin/sudo" <<STUB
+#!/bin/sh
+printf '%s\n' "\$*" >> "$WORK/sudo"
+exit 0
+STUB
+cat > "$WORK/bin/id" <<STUB
+#!/bin/sh
+if [ "\${1:-}" = "-u" ] && [ -n "\${STUB_UID:-}" ]; then
+    printf '%s\n' "\$STUB_UID"
+    exit 0
+fi
+exec /usr/bin/id "\$@"
+STUB
+chmod +x "$WORK/bin/pgrep" "$WORK/bin/plymouth" "$WORK/bin/sudo" "$WORK/bin/id"
+cat > "$WORK/quickshell" <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+chmod +x "$WORK/quickshell"
+: > "$WORK/shell.qml"
 
 # A stub modetest whose output is supplied per case.
 make_modetest() {
@@ -56,9 +98,14 @@ STUB
 }
 
 run_greeter() {
+    PATH="$WORK/bin:$PATH" \
     WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
+    WORK_RUNTIME="$WORK/runtime" \
     WESTON_ARGS="$WORK/args" WESTON_CONFIG="$WORK/weston.ini" \
     ASURA_WESTON="$WORK/weston" ASURA_MODETEST="$WORK/modetest" \
+    ASURA_QUICKSHELL="${ASURA_QUICKSHELL:-$WORK/quickshell}" \
+    ASURA_GREETER_ENTRY="${ASURA_GREETER_ENTRY:-$WORK/shell.qml}" \
+    ASURA_PLYMOUTH_PID="${ASURA_PLYMOUTH_PID:-$WORK/plymouth.pid}" \
     ASURA_KEYBOARD="${KEYBOARD_CONF:-$WORK/no-keyboard-file}" \
         "$GREETER" >"$WORK/out" 2>&1 || echo "exit=$?" >> "$WORK/out"
     cat "$WORK/out"
@@ -80,7 +127,9 @@ rc=0; run_greeter >/dev/null || rc=$?
 check "it runs when modetest output cannot be parsed" $rc
 
 # The one that matters most: the tool is missing entirely.
-rc=0; WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
+rc=0; PATH="$WORK/bin:$PATH" \
+    WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
+    WORK_RUNTIME="$WORK/runtime" \
     WESTON_ARGS="$WORK/args" WESTON_CONFIG="$WORK/weston.ini" \
     ASURA_WESTON="$WORK/weston" ASURA_MODETEST="$WORK/does-not-exist" \
     "$GREETER" >/dev/null 2>&1 || rc=$?
@@ -129,14 +178,79 @@ run_greeter >/dev/null
 rc=0; grep -q '^locker=false$' "$WORK/weston.ini" || rc=$?
 check "the session locker is off" $rc
 
-rc=0; grep -q 'command=.*/usr/bin/quickshell -p /usr/share/toren/greeter/shell.qml$' \
-    "$WORK/weston.ini" || rc=$?
-check "the Quickshell login surface is named" $rc
+rc=0
+grep -q '^PREFIX=/usr/share/toren$' "$GREETER" &&
+    grep -q '^SHELL_DIR="$PREFIX/greeter"$' "$GREETER" &&
+    grep -q '^SHELL_ENTRY=.*SHELL_DIR/shell\.qml}' "$GREETER" &&
+    grep -q '^QUICKSHELL_BIN=.*/usr/bin/quickshell' "$GREETER" || rc=1
+check "by default the surface is /usr/share/toren/greeter/shell.qml" $rc
+
+rc=0; grep -q -- "-- $WORK/quickshell -p $WORK/shell.qml\$" "$WORK/args" || rc=$?
+check "weston launches the Quickshell login surface on its command line" $rc
+
+rc=0; grep -q -- '--socket=wayland-toren-' "$WORK/args" || rc=$?
+check "weston gets a private socket for this greeter instance" $rc
+
+# Weston's kiosk-shell has no command= setting; writing one into weston.ini
+# looks configured and leaves a blank screen.
+rc=0; ! grep -q 'command=' "$WORK/weston.ini" || rc=$?
+check "the config does not rely on a kiosk-shell command option" $rc
 
 # The greeter has no session to lock. A kiosk Weston that thinks it is a desktop
 # is a window manager with no windows.
 rc=0; grep -q 'locker=true' "$WORK/weston.ini" && rc=1 || rc=0
 check "the locker is not turned on by anything" $rc
+
+# Without the surface binary Weston still runs on its own, so greetd shows a
+# compositor rather than a crash loop.
+rm -f "$WORK/args"
+export ASURA_QUICKSHELL="$WORK/no-quickshell"
+run_greeter >/dev/null
+unset ASURA_QUICKSHELL
+rc=0
+grep -q -- '--config=' "$WORK/args" &&
+    ! grep -q -- 'quickshell' "$WORK/args" || rc=1
+check "a missing quickshell leaves plain weston running instead of crash-looping" $rc
+
+# ----------------------------------------------------- the boot splash handoff
+echo
+echo "checking the boot splash handoff"
+
+printf '123\n' > "$WORK/plymouth.pid"
+: > "$WORK/plymouth"
+: > "$WORK/sudo"
+run_greeter >/dev/null
+
+rc=0
+grep -q -- '-n plymouth deactivate' "$WORK/sudo" &&
+    grep -q -- '-n plymouth --quit --wait' "$WORK/sudo" || rc=1
+check "the greeter dismisses plymouth even though plymouth --ping fails for _greeter" $rc
+
+rc=0; grep -q -- '--ping' "$WORK/plymouth" && rc=1 || rc=0
+check "the greeter never relies on unprivileged plymouth --ping" $rc
+
+rm -f "$WORK/plymouth.pid"
+: > "$WORK/plymouth"
+: > "$WORK/sudo"
+run_greeter >/dev/null
+rc=0; grep -q 'plymouth' "$WORK/sudo" && rc=1 || rc=0
+check "with no plymouthd running the greeter does not call sudo" $rc
+
+# ------------------------------------------------------------- runtime directory
+echo
+echo "checking the runtime directory fallback"
+
+mkdir -p "$WORK/tmp"
+export STUB_UID=4242
+export XDG_RUNTIME_DIR="$WORK/does-not-exist"
+export TMPDIR="$WORK/tmp"
+run_greeter >/dev/null
+unset STUB_UID XDG_RUNTIME_DIR TMPDIR
+expected="$WORK/tmp/toren-greeter.4242"
+rc=0; [ "$(cat "$WORK/runtime")" = "$expected" ] || rc=1
+check "without a runtime directory the greeter makes a private one under TMPDIR" $rc
+rc=0; [ "$(stat -c %a "$expected" 2>/dev/null || echo bad)" = "700" ] || rc=1
+check "the fallback runtime directory is private to the greeter user" $rc
 
 # ----------------------------------------------------------------- the keymap
 echo
@@ -249,7 +363,8 @@ SUDOERS="$GREETD/sudoers"
 rc=0
 grep -q '^_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH$' "$SUDOERS" &&
     grep -q '/usr/bin/loginctl poweroff' "$SUDOERS" &&
-    grep -q '/usr/bin/plymouth --quit' "$SUDOERS" || rc=1
+    grep -q '/usr/bin/plymouth --quit' "$SUDOERS" &&
+    grep -q '/usr/bin/pkill -9 -x plymouthd' "$SUDOERS" || rc=1
 check "the sudoers drop-in grants only power and plymouth to _greeter" $rc
 
 if command -v visudo >/dev/null 2>&1; then

@@ -145,6 +145,18 @@ if [ "$MODE" = luks ]; then
 	log "LUKS install: crypttab, fstab and GRUB agree ($LUKS_UUID)"
 	GRUB_CFG="$TARGET_MNT/boot/grub/grub.cfg"
 	# Verify greetd session & Plymouth handling on the installed rootfs
+	for f in \
+		usr/share/toren/session/toren-greeter \
+		usr/share/toren/session/toren-session; do
+		sudo test -x "$TARGET_MNT/$f" || { echo "::error::missing executable $f" >&2; exit 1; }
+	done
+	for f in \
+		usr/share/toren/greeter/shell.qml \
+		usr/share/toren/session/greetd/config.toml; do
+		[ -f "$TARGET_MNT/$f" ] || { echo "::error::missing $f" >&2; exit 1; }
+	done
+	grep -q '^command = "/usr/share/toren/session/toren-greeter"$' "$TARGET_MNT/etc/greetd/config.toml" || { echo "::error::greetd does not run toren-greeter" >&2; exit 1; }
+	sudo grep -q '/usr/bin/pkill -9 -x plymouthd' "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" || { echo "::error::greeter sudoers lacks plymouth pkill fallback" >&2; exit 1; }
 	[ -L "$TARGET_MNT/etc/runit/runsvdir/default/greetd" ] || { echo "::error::missing greetd service link" >&2; exit 1; }
 	[ -f "$TARGET_MNT/etc/greetd/config.toml" ] || { echo "::error::missing greetd config.toml" >&2; exit 1; }
 	# /etc/sudoers.d is 0750 root:root, so an unprivileged test cannot even
@@ -171,6 +183,18 @@ sudo mount -o subvol=@ "$ROOT_PART" "$TARGET_MNT"
 GRUB_CFG="$TARGET_MNT/boot/grub/grub.cfg"
 sudo test -s "$GRUB_CFG" || { echo "::error::no grub.cfg on the installed disk"; exit 1; }
 # Verify greetd session & Plymouth handling on the installed rootfs
+for f in \
+	usr/share/toren/session/toren-greeter \
+	usr/share/toren/session/toren-session; do
+	sudo test -x "$TARGET_MNT/$f" || { echo "::error::missing executable $f" >&2; exit 1; }
+done
+for f in \
+	usr/share/toren/greeter/shell.qml \
+	usr/share/toren/session/greetd/config.toml; do
+	[ -f "$TARGET_MNT/$f" ] || { echo "::error::missing $f" >&2; exit 1; }
+done
+grep -q '^command = "/usr/share/toren/session/toren-greeter"$' "$TARGET_MNT/etc/greetd/config.toml" || { echo "::error::greetd does not run toren-greeter" >&2; exit 1; }
+sudo grep -q '/usr/bin/pkill -9 -x plymouthd' "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" || { echo "::error::greeter sudoers lacks plymouth pkill fallback" >&2; exit 1; }
 [ -L "$TARGET_MNT/etc/runit/runsvdir/default/greetd" ] || { echo "::error::missing greetd service link" >&2; exit 1; }
 [ -f "$TARGET_MNT/etc/greetd/config.toml" ] || { echo "::error::missing greetd config.toml" >&2; exit 1; }
 # /etc/sudoers.d is 0750 root:root; stat as root, as sudo would.

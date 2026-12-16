@@ -1750,6 +1750,10 @@ rm -f "$TARGET_DIR/etc/runit/runsvdir/default/wpa_supplicant" "$TARGET_DIR/var/s
 # records that it ran in /run, so a logout lands on the greeter instead of
 # looping back into the desktop.
 if [ -f "$TARGET_DIR/usr/share/toren/session/greetd/config.toml" ] && \
+   [ -f "$TARGET_DIR/usr/share/toren/session/greetd/sudoers" ] && \
+   [ -f "$TARGET_DIR/usr/share/toren/greeter/shell.qml" ] && \
+   [ -x "$TARGET_DIR/usr/share/toren/session/toren-greeter" ] && \
+   [ -x "$TARGET_DIR/usr/share/toren/session/toren-session" ] && \
    [ -x "$TARGET_DIR/usr/bin/greetd" ] && \
    [ -x "$TARGET_DIR/usr/bin/quickshell" ] && \
    [ -x "$TARGET_DIR/usr/bin/weston" ] && \
@@ -2031,7 +2035,22 @@ fi
 
 V_SERVICES="FAIL"
 if [ -L "$TARGET_DIR/etc/runit/runsvdir/default/dbus" ] && [ -L "$TARGET_DIR/etc/runit/runsvdir/default/seatd" ]; then
-	if [ ! -f "$TARGET_DIR/etc/greetd/config.toml" ] || [ -L "$TARGET_DIR/etc/runit/runsvdir/default/greetd" ]; then
+	# A login screen must actually be enabled. Prefer the complete greetd
+	# stack, and accept a working SDDM only when the installer deliberately
+	# kept it because the greeter stack was incomplete.
+	if [ -L "$TARGET_DIR/etc/runit/runsvdir/default/greetd" ] && \
+	   [ -f "$TARGET_DIR/etc/greetd/config.toml" ] && \
+	   grep -q '^command = "/usr/share/toren/session/toren-greeter"$' "$TARGET_DIR/etc/greetd/config.toml" 2>/dev/null && \
+	   [ -x "$TARGET_DIR/usr/bin/greetd" ] && \
+	   [ -x "$TARGET_DIR/usr/bin/quickshell" ] && \
+	   [ -x "$TARGET_DIR/usr/bin/weston" ] && \
+	   [ -f "$TARGET_DIR/usr/share/toren/greeter/shell.qml" ] && \
+	   [ -x "$TARGET_DIR/usr/share/toren/session/toren-greeter" ] && \
+	   [ -x "$TARGET_DIR/usr/share/toren/session/toren-session" ] && \
+	   [ -f "$TARGET_DIR/etc/sudoers.d/zz-toren-greeter" ]; then
+		V_SERVICES="PASS"
+	elif [ -L "$TARGET_DIR/etc/runit/runsvdir/default/sddm" ] && \
+	     [ -x "$TARGET_DIR/usr/bin/sddm" ]; then
 		V_SERVICES="PASS"
 	fi
 fi

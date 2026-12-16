@@ -64,6 +64,31 @@ if [ -f "$TARGET_ROOT/usr/bin/quickshell" ]; then
 	check_binary "/usr/bin/quickshell"
 fi
 
+# The graphical login stack ships in the image and the installer enables it.
+# Check every piece here so an ISO with a partial greeter cannot be published.
+for f in \
+	/usr/share/toren/greeter/shell.qml \
+	/usr/share/toren/greeter/Main.qml \
+	/usr/share/toren/session/greetd/config.toml \
+	/usr/share/toren/session/greetd/sudoers \
+	/usr/share/toren/session/toren-greeter \
+	/usr/share/toren/session/toren-session; do
+	if [ ! -f "$TARGET_ROOT$f" ]; then
+		echo "::error::Login stack file $f is missing from the live rootfs!"
+		failed=$((failed + 1))
+	fi
+done
+for f in /usr/bin/greetd /usr/bin/weston /usr/share/toren/session/toren-greeter /usr/share/toren/session/toren-session; do
+	if [ ! -x "$TARGET_ROOT$f" ]; then
+		echo "::error::Login stack executable $f is missing or not executable!"
+		failed=$((failed + 1))
+	fi
+done
+if ! grep -q '/usr/bin/pkill -9 -x plymouthd' "$TARGET_ROOT/usr/share/toren/session/greetd/sudoers" 2>/dev/null; then
+	echo "::error::Greeter sudoers drop-in cannot kill a stuck plymouthd!"
+	failed=$((failed + 1))
+fi
+
 # Plymouth label plugin
 if [ ! -f "$TARGET_ROOT/usr/lib/plymouth/label.so" ]; then
 	echo "::error::Plymouth label.so is missing from /usr/lib/plymouth!"

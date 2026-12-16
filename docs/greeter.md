@@ -66,7 +66,7 @@ is a user to ask. The in-session lock screen is separate and is per-user; see
 | Stage | Who | What |
 | ----- | --- | ---- |
 | greetd starts | runit | `/etc/sv/greetd/run` runs `greetd`, which reads `/etc/greetd/config.toml`, on `vt = 7` |
-| Login surface appears | `toren-greeter` | a kiosk Weston (`shell=kiosk-shell.so`) at the first connected output's first mode |
+| Login surface appears | `toren-greeter` | a kiosk Weston (`shell=kiosk-shell.so`) at the first connected output's first mode; it runs Quickshell through Weston's `--` command, because kiosk-shell has no `command=` option |
 | Login form is drawn | Quickshell | `quickshell -p /usr/share/toren/greeter/shell.qml`, as `_greeter` |
 | Accounts and sessions | `toren greeter users` / `sessions` | read `/etc/passwd` and `/usr/share/wayland-sessions`; the surface draws the JSON |
 | Authentication | greetd | PAM, in the `greetd` service. The image appends `pam_turnstile.so` and `pam_elogind.so` to `/etc/pam.d/system-login` |
@@ -93,7 +93,11 @@ The battery percentage comes from `/sys/class/power_supply` (the first of
 read once every 15 seconds. A refused read, or no battery, leaves the indicator
 hidden. A status of `Charging` draws a bolt beside the percentage.
 
-`session/toren-greeter` is greetd's `default_session` command. The image's
+`session/toren-greeter` is greetd's `default_session` command. It generates
+`weston.ini` with `shell=kiosk-shell.so`, then starts Weston with a per-process
+`--socket` and `-- /usr/bin/quickshell -p /usr/share/toren/greeter/shell.qml`.
+Weston exports `WAYLAND_DISPLAY` to that program and exits when it exits, so
+greetd notices a quit or crash and restarts the login screen. The image's
 `/etc/environment` sets `LIBSEAT_BACKEND=seatd`, and the installer adds
 `_greeter` to `_seatd` so the greeter's Weston can use the same seat daemon as
 a user's compositor. On a machine where that group membership is missing, and
@@ -108,9 +112,12 @@ Weston, so the login screen always comes up.
 ## Power and the boot splash
 
 The greeter runs as `_greeter`, which has no session of its own to ask logind to
-end, and `plymouthd` runs as root. `session/greetd/sudoers` grants `_greeter`
-exactly the `loginctl suspend|reboot|poweroff` and `plymouth deactivate|--quit`
-commands, without a password, and nothing else. It is installed as
+end, and `plymouthd` runs as root. `plymouth --ping` fails for an unprivileged
+user even while the splash owns the display, so the wrapper gates on the
+world-readable `/run/plymouth/pid` instead. `session/greetd/sudoers` grants
+`_greeter` exactly the `loginctl suspend|reboot|poweroff`, `plymouth
+deactivate|--quit`, and `pkill -9 -x plymouthd` fallback commands, without a
+password, and nothing else. It is installed as
 `/etc/sudoers.d/zz-toren-greeter` with mode `0440`; the name sorts after
 `wheel`, because sudo applies the last matching entry.
 

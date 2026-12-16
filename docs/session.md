@@ -186,8 +186,8 @@ The login manager is **greetd**, and Toren supplies the greeter it starts.
 ### What it does
 
 1. greetd takes over `vt = 7` and starts the `default_session` command as `_greeter`.
-2. The command is `session/toren-greeter`: a kiosk Weston holding the DRM card, hosting
-   `quickshell -p /usr/share/toren/greeter/shell.qml`.
+2. The command is `session/toren-greeter`: a kiosk Weston holding the DRM card, running
+   `quickshell -p /usr/share/toren/greeter/shell.qml` through its `--` command.
 3. The surface authenticates by speaking greetd's IPC protocol. greetd asks PAM, in the
    `greetd` service.
 4. On success the surface sends `start_session` with the selected desktop's `Exec=` argv,

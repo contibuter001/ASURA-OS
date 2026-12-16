@@ -9,5 +9,5 @@
 # /usr/bin. The file name sorts after "wheel" because sudo applies the last
 # matching sudoers entry.
 Cmnd_Alias TOREN_GREETER_POWER = /usr/bin/loginctl suspend, /usr/bin/loginctl reboot, /usr/bin/loginctl poweroff, /usr/sbin/loginctl suspend, /usr/sbin/loginctl reboot, /usr/sbin/loginctl poweroff
-Cmnd_Alias TOREN_GREETER_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/plymouth --quit --retain-splash, /usr/sbin/plymouth --quit --retain-splash, /usr/bin/plymouth --quit --retain-splash --wait, /usr/sbin/plymouth --quit --retain-splash --wait
+Cmnd_Alias TOREN_GREETER_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/plymouth --quit --retain-splash, /usr/sbin/plymouth --quit --retain-splash, /usr/bin/plymouth --quit --retain-splash --wait, /usr/sbin/plymouth --quit --retain-splash --wait, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
 _greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH

@@ -16,12 +16,25 @@
 # screen is a machine nobody can get into.
 set -eu
 
+# greetd opens a PAM session and elogind creates XDG_RUNTIME_DIR, but the login
+# screen must come up even when that coordination failed: Weston needs a
+# private runtime directory for its socket.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
+    _uid=$(id -u)
+    for _dir in "/run/user/$_uid" "${TMPDIR:-/tmp}/toren-greeter.$_uid"; do
+        if mkdir -p "$_dir" 2>/dev/null && chmod 0700 "$_dir" 2>/dev/null && [ -w "$_dir" ]; then
+            export XDG_RUNTIME_DIR="$_dir"
+            break
+        fi
+    done
+fi
+
 # The layout is fixed and is the one in docs/session.md, not wherever this script
 # happens to be installed from. The session script and this one sit in the same
 # directory and both name /usr/share/toren/session explicitly for that reason.
 PREFIX=/usr/share/toren
 SHELL_DIR="$PREFIX/greeter"
-SHELL_ENTRY="$SHELL_DIR/shell.qml"
+SHELL_ENTRY=${ASURA_GREETER_ENTRY:-$SHELL_DIR/shell.qml}
 WESTON_BIN=${ASURA_WESTON:-weston}
 MODETEST=${ASURA_MODETEST:-modetest}
 
@@ -57,14 +70,20 @@ if [ -z "${LIBGL_ALWAYS_SOFTWARE:-}" ]; then
     fi
 fi
 
-# Dismiss the Plymouth boot splash before Weston claims DRM. The session does
-# the same on an encrypted boot, where greetd starts it directly. The sudoers
-# file installed with the greeter grants _greeter exactly these commands.
-if command -v plymouth >/dev/null 2>&1 && plymouth --ping 2>/dev/null; then
+# Clear the boot splash before Weston claims DRM. The session does the same on
+# an encrypted boot, where greetd starts it directly. The sudoers file
+# installed with the greeter grants _greeter exactly these commands.
+#
+# `plymouth --ping` cannot be used here: plymouthd runs as root and ping
+# signals it, which an unprivileged user may not do, so ping reports "not
+# running" and the splash is left on the framebuffer. /run/plymouth/pid is
+# world-readable while the daemon runs, so gate on that instead.
+PLYMOUTH_PID=${ASURA_PLYMOUTH_PID:-/run/plymouth/pid}
+if command -v plymouth >/dev/null 2>&1 && [ -s "$PLYMOUTH_PID" ]; then
     sudo -n plymouth deactivate 2>/dev/null || true
-    sudo -n plymouth --quit --retain-splash --wait 2>/dev/null || \
-        sudo -n plymouth --quit --wait 2>/dev/null || \
-        sudo -n plymouth --quit 2>/dev/null || true
+    sudo -n plymouth --quit --wait 2>/dev/null || \
+        sudo -n plymouth --quit 2>/dev/null || \
+        sudo -n pkill -9 -x plymouthd 2>/dev/null || true
 fi
 
 CONFIG=$(mktemp -d)
@@ -172,6 +191,15 @@ if [ -r /etc/toren/greeter-wallpaper ]; then
 fi
 export TOREN_GREETER_WALLPAPER=$GREETER_WALLPAPER
 
-printf '[shell]\ncommand=%s -p %s\n' "$QUICKSHELL_BIN" "$SHELL_ENTRY" >> "$INI"
-
-exec "$WESTON_BIN" --config="$INI"
+# kiosk-shell is a compositor with no shell program: it does not read a
+# command from weston.ini. Weston's own `-- program` runs the login surface as
+# a Wayland client with WAYLAND_DISPLAY set, and Weston exits with it, so
+# greetd notices when Quickshell quits (login or crash) and starts the greeter
+# again. The socket name is per process so a leftover socket from a killed
+# greeter is never mistaken for this one.
+SOCKET="wayland-toren-$$"
+if [ -x "$QUICKSHELL_BIN" ] && [ -r "$SHELL_ENTRY" ]; then
+    exec "$WESTON_BIN" --config="$INI" --socket="$SOCKET" -- \
+        "$QUICKSHELL_BIN" -p "$SHELL_ENTRY"
+fi
+exec "$WESTON_BIN" --config="$INI" --socket="$SOCKET"

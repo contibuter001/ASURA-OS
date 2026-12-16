@@ -43,16 +43,54 @@ chmod +x "$WORK/compositor"
 # exists to prevent, so bouncing to the login screen beats starting a desktop
 # whose file chooser is wrong. A stub is what lets that be asserted rather than
 # assumed.
+#
+# plymouthd runs as root, so `plymouth --ping` returns 1 for the user starting
+# the session even while the splash is up. The stub reproduces that, and the
+# marker stands in for the running plymouthd process that pgrep finds.
 mkdir -p "$WORK/bin"
-for tool in systemctl dbus-update-activation-environment plymouth; do
-    cat > "$WORK/bin/$tool" <<STUB
+for tool in systemctl dbus-update-activation-environment; do
+    cat > "$WORK/bin/$tool" <<'STUB'
 #!/bin/sh
 exit 0
 STUB
     chmod +x "$WORK/bin/$tool"
 done
+cat > "$WORK/bin/pgrep" <<'STUB'
+#!/bin/sh
+case "$*" in
+    *plymouthd*) [ -e "$PLYMOUTH_MARKER" ] && exit 0 || exit 1 ;;
+    *elogind*) exit 1 ;;
+esac
+exec /usr/bin/pgrep "$@"
+STUB
+cat > "$WORK/bin/plymouth" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$PLYMOUTH_LOG"
+case "${1:-}" in
+    --ping) exit 1 ;;
+esac
+case " $* " in
+    *" --quit"*) rm -f "$PLYMOUTH_MARKER" ;;
+esac
+exit 0
+STUB
+cat > "$WORK/bin/sudo" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$SUDO_LOG"
+while [ "${1:-}" = "-n" ]; do shift; done
+if [ "${1:-}" = "plymouth" ]; then
+    shift
+    exec plymouth "$@"
+fi
+exit 0
+STUB
+chmod +x "$WORK/bin/pgrep" "$WORK/bin/plymouth" "$WORK/bin/sudo"
 
 run_session() {
+    printf '123\n' > "$WORK/plymouth.pid"
+    : > "$WORK/plymouth-running"
+    : > "$WORK/plymouth.log"
+    : > "$WORK/sudo.log"
     env -i \
         HOME="$WORK" \
         PATH="$WORK/bin:$PATH" \
@@ -60,6 +98,10 @@ run_session() {
         XDG_CONFIG_HOME="$WORK/config" \
         XDG_SESSION_ID="test-session" \
         ASURA_COMPOSITOR="$WORK/compositor" \
+        ASURA_PLYMOUTH_PID="$WORK/plymouth.pid" \
+        PLYMOUTH_MARKER="$WORK/plymouth-running" \
+        PLYMOUTH_LOG="$WORK/plymouth.log" \
+        SUDO_LOG="$WORK/sudo.log" \
         sh "$SCRIPT"
 }
 
@@ -67,6 +109,17 @@ run_session() {
 run_session
 [ -f "$WORK/seen.env" ]
 check "the script reaches the compositor" $?
+
+# The splash is dismissed before the compositor starts, even though
+# plymouth --ping fails for an unprivileged user.
+grep -q -- '-n plymouth deactivate' "$WORK/sudo.log"
+check "the session deactivates plymouth through sudo" $?
+grep -q -- '-n plymouth --quit --retain-splash --wait' "$WORK/sudo.log"
+check "the session quits plymouth before starting the desktop" $?
+rc=0; grep -q -- '--ping' "$WORK/plymouth.log" && rc=1 || rc=0
+check "the session never relies on unprivileged plymouth --ping" $rc
+[ ! -e "$WORK/plymouth-running" ]
+check "plymouth is gone before the compositor is launched" $?
 
 # The compositor is given Toren's configuration, because a compositor started
 # without it runs on Hyprland's own defaults — a desktop with no keybindings
@@ -193,6 +246,10 @@ env -i \
     XDG_RUNTIME_DIR="$WORK/rt" \
     XDG_SESSION_ID="test-session" \
     ASURA_COMPOSITOR="$WORK/compositor" \
+    ASURA_PLYMOUTH_PID="$WORK/plymouth.pid" \
+    PLYMOUTH_MARKER="$WORK/plymouth-running" \
+    PLYMOUTH_LOG="$WORK/plymouth.log" \
+    SUDO_LOG="$WORK/sudo.log" \
     sh "$SCRIPT"
 [ -f "$WORK/seen.env" ]
 check "a root-owned state directory does not stop the compositor" $?
