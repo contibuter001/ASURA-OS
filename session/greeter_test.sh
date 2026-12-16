@@ -374,6 +374,60 @@ else
     echo "skip  — visudo is not installed, so the sudoers drop-in was not parsed"
 fi
 
+# Real libdrm modetest -c puts physical dimensions (mm) on the connected line
+# before `modes:`. Those dimensions must not be mistaken for a display mode.
+make_modetest "Connectors:
+id	encoder	status		name		size (mm)	modes	encoders
+236	0	connected	eDP-1		344x194		2	235
+  modes:
+	index name refresh (Hz) hdisp hss hse htot vdisp vss vse vtot
+  #0 1920x1080 144.00 1920 1968 2000 2080 1080 1083 1088 1142 342720 flags: nhsync, nvsync; type: preferred, driver"
+run_greeter >/dev/null
+rc=0
+grep -q '^name=eDP-1$' "$WORK/weston.ini" &&
+    grep -q '^mode=1920x1080$' "$WORK/weston.ini" &&
+    ! grep -q '^mode=344x194$' "$WORK/weston.ini" || rc=1
+check "it reads modes after modes: instead of connector mm size on real modetest output" $rc
+
+# Hybrid-GPU machines expose multiple DRM cards; Weston must be pinned to the
+# integrated GPU rather than left to grab simpledrm or a discrete NVIDIA node.
+mkdir -p "$WORK/drm/card0/device" "$WORK/drm/card1/device" "$WORK/drv/nvidia" "$WORK/drv/i915"
+ln -sfn "$WORK/drv/nvidia" "$WORK/drm/card0/device/driver"
+ln -sfn "$WORK/drv/i915" "$WORK/drm/card1/device/driver"
+rm -f "$WORK/args"
+ASURA_DRM_SYSFS="$WORK/drm" run_greeter >/dev/null
+rc=0; grep -q -- '--drm-device=card1' "$WORK/args" || rc=$?
+check "it pins Weston to the integrated GPU on multi-GPU systems" $rc
+
+# If hardware Weston+Quickshell crashes, the wrapper falls back to software
+# rendering (--use-pixman + LIBGL_ALWAYS_SOFTWARE=1) rather than dying silently.
+cat > "$WORK/weston-crash-hw" <<'STUB'
+#!/bin/sh
+echo "$@" >> "$WESTON_ARGS"
+case " $* " in
+    *" --use-pixman "*)
+        printf '%s\n' "${LIBGL_ALWAYS_SOFTWARE:-}" > "$WORK_SW"
+        exit 0
+        ;;
+esac
+exit 1
+STUB
+chmod +x "$WORK/weston-crash-hw"
+rm -f "$WORK/args" "$WORK/sw"
+ASURA_WESTON="$WORK/weston-crash-hw" ASURA_GREETER_LOG="$WORK/greeter.log" \
+    WORK_SW="$WORK/sw" WESTON_ARGS="$WORK/args" \
+    PATH="$WORK/bin:$PATH" WORK_LIBSEAT="$WORK/libseat" WORK_WALLPAPER="$WORK/wallpaper" \
+    WORK_RUNTIME="$WORK/runtime" WESTON_CONFIG="$WORK/weston.ini" \
+    ASURA_MODETEST="$WORK/modetest" ASURA_QUICKSHELL="$WORK/quickshell" \
+    ASURA_GREETER_ENTRY="$WORK/shell.qml" ASURA_PLYMOUTH_PID="$WORK/no-plymouth.pid" \
+    ASURA_KEYBOARD="$WORK/no-keyboard-file" \
+    "$GREETER" >"$WORK/out" 2>&1
+rc=0
+grep -q -- '--use-pixman' "$WORK/args" &&
+    grep -qx '1' "$WORK/sw" &&
+    [ -s "$WORK/greeter.log" ] || rc=1
+check "a hardware greeter crash falls back to pixman software rendering and logs it" $rc
+
 # --------------------------------------------------------------- the surface
 echo
 echo "checking the Quickshell surface"

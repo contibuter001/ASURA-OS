@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -875,7 +876,7 @@ func reportDesktopShell(root string, run runner.Func) int {
 		fmt.Printf("  %-18s not loaded yet (toren refresh, or log in again)\n", "compositor look")
 	}
 	if b, err := os.ReadFile(filepath.Join(state, "toren", "desktop-quick-exits")); err == nil {
-		if n, _ := strconv.Atoi(strings.TrimSpace(string(b))); n >= 3 {
+		if n, _ := strconv.Atoi(strings.TrimSpace(string(b))); n >= 3 && !desktopShellStable(state, run) {
 			problems++
 			fmt.Printf("  %-18s desktop keeps exiting and restarting; see %s\n", "crash loop",
 				filepath.Join(state, "toren", "quickshell.log"))
@@ -886,6 +887,22 @@ func reportDesktopShell(root string, run runner.Func) int {
 		return exitFail
 	}
 	return exitOK
+}
+
+// desktopShellStable reports whether quickshell is running and has stayed up at
+// least 15s since its last recorded start, so a stale crash count from an
+// earlier session does not fail doctor after the desktop recovered.
+func desktopShellStable(state string, run runner.Func) bool {
+	b, err := os.ReadFile(filepath.Join(state, "toren", "desktop-last-start"))
+	if err != nil {
+		return false
+	}
+	lastStart, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	if err != nil || lastStart <= 0 || time.Now().Unix()-lastStart < 15 {
+		return false
+	}
+	out, err := run("pgrep", "-u", strconv.Itoa(os.Getuid()), "-x", "quickshell")
+	return err == nil && strings.TrimSpace(out) != ""
 }
 
 // reportMigrationState says whether this machine and user have one-time fixes

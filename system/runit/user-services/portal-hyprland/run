@@ -15,33 +15,52 @@ fi
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR="$RUNTIME_DIR"
 
-# Wait up to 5s for WAYLAND_DISPLAY and HYPRLAND_INSTANCE_SIGNATURE so portals
-# do not crash-loop when turnstiled starts before Hyprland creates its sockets.
-for _ in $(seq 1 50); do
+has_hyprland_sockets() {
+	_w_ok=0
 	if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
-		break
+		_w_ok=1
+	else
+		for sock in "$RUNTIME_DIR"/wayland-[0-9]*; do
+			if [ -S "$sock" ]; then
+				export WAYLAND_DISPLAY="$(basename "$sock")"
+				_w_ok=1
+				break
+			fi
+		done
 	fi
-	for sock in "$RUNTIME_DIR"/wayland-[0-9]*; do
-		if [ -S "$sock" ]; then
-			export WAYLAND_DISPLAY="$(basename "$sock")"
-			break 2
-		fi
-	done
-	sleep 0.1
-done
+	[ "$_w_ok" -eq 1 ] || return 1
 
-for _ in $(seq 1 50); do
 	if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -S "$RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock" ]; then
-		break
+		return 0
 	fi
 	for sig_dir in $(ls -td "$RUNTIME_DIR"/hypr/*_* 2>/dev/null); do
 		if [ -S "$sig_dir/.socket.sock" ]; then
 			export HYPRLAND_INSTANCE_SIGNATURE="$(basename "$sig_dir")"
-			break 2
+			return 0
 		fi
 	done
-	sleep 0.1
+	return 1
+}
+
+# Wait until both WAYLAND_DISPLAY and HYPRLAND_INSTANCE_SIGNATURE exist so
+# xdg-desktop-portal-hyprland does not crash-loop on tty1/SSH logins.
+_w=0
+while ! has_hyprland_sockets && [ "$_w" -lt 25 ]; do
+	sleep 0.2
+	_w=$((_w + 1))
 done
+if ! has_hyprland_sockets; then
+	echo "portal-hyprland: waiting for Hyprland in $RUNTIME_DIR"
+	_spid=""
+	trap '[ -n "$_spid" ] && kill "$_spid" 2>/dev/null || true; exit 0' TERM INT
+	while ! has_hyprland_sockets; do
+		sleep 2 &
+		_spid=$!
+		wait "$_spid" 2>/dev/null || true
+		_spid=""
+	done
+	trap - TERM INT
+fi
 EXE=""
 for p in /usr/libexec/xdg-desktop-portal-hyprland /usr/lib/xdg-desktop-portal-hyprland /usr/bin/xdg-desktop-portal-hyprland /usr/lib64/xdg-desktop-portal-hyprland; do
 	if [ -x "$p" ]; then

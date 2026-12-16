@@ -30,10 +30,15 @@ seed_services() {
 		for svc_dir in "$SYSTEM_SERVICES_SRC"/*; do
 			[ -d "$svc_dir" ] || continue
 			svc_name=$(basename "$svc_dir")
-			if [ ! -d "$USER_SERVICE_DIR/$svc_name" ]; then
-				mkdir -p "$USER_SERVICE_DIR/$svc_name"
-				cp -a "$svc_dir"/* "$USER_SERVICE_DIR/$svc_name/"
-				chmod +x "$USER_SERVICE_DIR/$svc_name/run" 2>/dev/null || true
+			dst_dir="$USER_SERVICE_DIR/$svc_name"
+			if [ ! -d "$dst_dir" ]; then
+				mkdir -p "$dst_dir"
+				cp -a "$svc_dir"/* "$dst_dir/"
+				chmod +x "$dst_dir/run" 2>/dev/null || true
+			elif [ -f "$svc_dir/run" ] && ! cmp -s "$svc_dir/run" "$dst_dir/run" 2>/dev/null; then
+				cp -f "$svc_dir/run" "$dst_dir/run.toren-new" 2>/dev/null &&
+					chmod +x "$dst_dir/run.toren-new" 2>/dev/null &&
+					mv -f "$dst_dir/run.toren-new" "$dst_dir/run" 2>/dev/null || true
 			fi
 		done
 	fi

@@ -27,19 +27,39 @@ export GDK_BACKEND=wayland
 export XDG_SESSION_TYPE=wayland
 export MOZ_ENABLE_WAYLAND=1
 
-# Resolve WAYLAND_DISPLAY from runtime socket if empty or invalid
-for _ in $(seq 1 50); do
+has_wayland_socket() {
 	if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
-		break
+		return 0
 	fi
 	for sock in "$RUNTIME_DIR"/wayland-[0-9]*; do
 		if [ -S "$sock" ]; then
 			export WAYLAND_DISPLAY="$(basename "$sock")"
-			break 2
+			return 0
 		fi
 	done
-	sleep 0.1
+	return 1
+}
+
+# Wait for a live Wayland compositor before launching Quickshell. turnstile's
+# runsvdir starts user services on text-console (tty1) and SSH logins too, and
+# running Quickshell without a display aborts Qt with SIGABRT in a crash loop.
+_w=0
+while ! has_wayland_socket && [ "$_w" -lt 25 ]; do
+	sleep 0.2
+	_w=$((_w + 1))
 done
+if ! has_wayland_socket; then
+	echo "quickshell: no Wayland display in $RUNTIME_DIR; waiting for a compositor"
+	_spid=""
+	trap '[ -n "$_spid" ] && kill "$_spid" 2>/dev/null || true; exit 0' TERM INT
+	while ! has_wayland_socket; do
+		sleep 2 &
+		_spid=$!
+		wait "$_spid" 2>/dev/null || true
+		_spid=""
+	done
+	trap - TERM INT
+fi
 
 # Resolve HYPRLAND_INSTANCE_SIGNATURE from runtime dir if empty or invalid
 for _ in $(seq 1 50); do

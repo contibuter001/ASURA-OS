@@ -3,9 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"toren/desktop/internal/overlay"
 )
@@ -186,5 +188,37 @@ func TestOwnerOfReadsTheFile(t *testing.T) {
 	st := info.Sys().(*syscall.Stat_t)
 	if got, want := ownerOf(info), [2]int{int(st.Uid), int(st.Gid)}; got != want {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+// A stale desktop-quick-exits count must not fail doctor once quickshell has
+// recovered and stayed running for at least 15 seconds.
+func TestDesktopShellStableClearsStaleCrashLoop(t *testing.T) {
+	state := t.TempDir()
+	torenState := filepath.Join(state, "toren")
+	if err := os.MkdirAll(torenState, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(torenState, "desktop-quick-exits"), []byte("8\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	staleStart := strconv.FormatInt(time.Now().Unix()-30, 10)
+	if err := os.WriteFile(filepath.Join(torenState, "desktop-last-start"), []byte(staleStart+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	alive := func(name string, args ...string) (string, error) {
+		if name == "pgrep" {
+			return "1234\n", nil
+		}
+		return "", nil
+	}
+	if !desktopShellStable(state, alive) {
+		t.Fatal("expected stable running quickshell to suppress stale crash-loop report")
+	}
+	dead := func(name string, args ...string) (string, error) {
+		return "", os.ErrNotExist
+	}
+	if desktopShellStable(state, dead) {
+		t.Fatal("expected dead quickshell not to be considered stable")
 	}
 }

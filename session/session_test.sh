@@ -482,6 +482,62 @@ done
 rc=0; sh "$REPO_ROOT/session/greeter_migration_test.sh" >/dev/null 2>&1 || rc=$?
 check "the greeter migration leaves a working login screen" $rc
 
+# Wayland user services under turnstile start on tty1/SSH logins too; without a
+# Wayland compositor they must wait quietly instead of crash-looping.
+echo
+echo "checking Wayland user services without a compositor"
+SVC_WORK="$WORK/svc-test"
+mkdir -p "$SVC_WORK/bin" "$SVC_WORK/rt" "$SVC_WORK/state" "$SVC_WORK/shell"
+: > "$SVC_WORK/shell/shell.qml"
+cat > "$SVC_WORK/rt/bus.py" <<'PY'
+import os, socket, sys, time
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+sock.bind(sys.argv[1])
+sock.listen(1)
+while True:
+    time.sleep(1)
+PY
+python3 "$SVC_WORK/rt/bus.py" "$SVC_WORK/rt/bus" &
+BUS_PID=$!
+sleep 0.1
+for bin_name in quickshell xdg-desktop-portal-hyprland xdg-desktop-portal hypridle; do
+    cat > "$SVC_WORK/bin/$bin_name" <<STUB
+#!/bin/sh
+echo "$bin_name" >> "$SVC_WORK/invoked"
+exit 1
+STUB
+    chmod +x "$SVC_WORK/bin/$bin_name"
+done
+# Stubs for portal/run's gdbus & toren-idle
+ln -sf "$SVC_WORK/bin/xdg-desktop-portal" "$SVC_WORK/bin/xdg-desktop-portal-stub"
+mkdir -p "$SVC_WORK/libexec"
+cp "$SVC_WORK/bin/xdg-desktop-portal-hyprland" "$SVC_WORK/libexec/xdg-desktop-portal-hyprland"
+
+env -i PATH="$SVC_WORK/bin:/usr/bin:/bin" HOME="$SVC_WORK" \
+    XDG_RUNTIME_DIR="$SVC_WORK/rt" XDG_STATE_HOME="$SVC_WORK/state" \
+    TOREN_DESKTOP_SHELL=desktop TOREN_SHELL_DIR="$SVC_WORK/shell" \
+    sh "$REPO_ROOT/system/runit/user-services/quickshell/run" >"$SVC_WORK/qs.out" 2>&1 &
+QS_PID=$!
+env -i PATH="$SVC_WORK/bin:/usr/bin:/bin" HOME="$SVC_WORK" \
+    XDG_RUNTIME_DIR="$SVC_WORK/rt" XDG_STATE_HOME="$SVC_WORK/state" \
+    sh "$REPO_ROOT/system/runit/user-services/toren-idle/run" >"$SVC_WORK/idle.out" 2>&1 &
+IDLE_PID=$!
+
+sleep 5.6
+alive=0
+kill -0 "$QS_PID" 2>/dev/null && kill -0 "$IDLE_PID" 2>/dev/null && alive=1
+kill -TERM "$QS_PID" "$IDLE_PID" 2>/dev/null || true
+qs_rc=0; wait "$QS_PID" || qs_rc=$?
+idle_rc=0; wait "$IDLE_PID" || idle_rc=$?
+kill "$BUS_PID" 2>/dev/null || true
+wait "$BUS_PID" 2>/dev/null || true
+
+rc=0
+[ "$alive" -eq 1 ] && [ "$qs_rc" -eq 0 ] && [ "$idle_rc" -eq 0 ] &&
+    [ ! -e "$SVC_WORK/invoked" ] &&
+    [ ! -e "$SVC_WORK/state/toren/desktop-quick-exits" ] || rc=1
+check "quickshell and toren-idle wait quietly without crash-looping when no compositor exists" $rc
+
 echo
 if [ "$fail" -eq 0 ]; then
     echo "all session checks passed"

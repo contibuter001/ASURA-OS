@@ -30,21 +30,38 @@ export XDG_RUNTIME_DIR="$RUNTIME_DIR"
 export XDG_SESSION_TYPE=wayland
 export GDK_BACKEND=wayland
 
-# Wait up to 5s for WAYLAND_DISPLAY so dbus-activated portal backends
-# (such as xdg-desktop-portal-gtk) receive a valid display and do not crash
-# during early startup before toren-activate runs.
-for _ in $(seq 1 50); do
+has_wayland_socket() {
 	if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
-		break
+		return 0
 	fi
 	for sock in "$RUNTIME_DIR"/wayland-[0-9]*; do
 		if [ -S "$sock" ]; then
 			export WAYLAND_DISPLAY="$(basename "$sock")"
-			break 2
+			return 0
 		fi
 	done
-	sleep 0.1
+	return 1
+}
+
+# Wait until WAYLAND_DISPLAY exists before starting xdg-desktop-portal, so it
+# does not start on a tty/SSH login before the Hyprland backend can register.
+_w=0
+while ! has_wayland_socket && [ "$_w" -lt 25 ]; do
+	sleep 0.2
+	_w=$((_w + 1))
 done
+if ! has_wayland_socket; then
+	echo "portal: waiting for a Wayland display in $RUNTIME_DIR"
+	_spid=""
+	trap '[ -n "$_spid" ] && kill "$_spid" 2>/dev/null || true; exit 0' TERM INT
+	while ! has_wayland_socket; do
+		sleep 2 &
+		_spid=$!
+		wait "$_spid" 2>/dev/null || true
+		_spid=""
+	done
+	trap - TERM INT
+fi
 
 if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v dbus-update-activation-environment >/dev/null 2>&1; then
 	dbus-update-activation-environment \
