@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The desktop shell (org.toren.shell desktop-shell = desktop) draws its own
+// The desktop shell draws its own
 // background, wallpaper and palette, over this daemon's layer. When a wallpaper
 // is applied, applyDesktopWallpaper forwards the image to the desktop's switchwall.sh
 // so the background and Material 3 color palette stay synchronized.
@@ -15,23 +15,9 @@ import (
 // desktopShellDir is where the desktop shell is installed.
 const desktopShellDir = "/usr/share/toren/shell-desktop"
 
-// desktopShell reads the configured desktop: ASURA_DESKTOP_SHELL, then the
-// GSettings key, then desktop, the schema's default.
-var desktopShell = func() string {
-	if v := strings.TrimSpace(os.Getenv("ASURA_DESKTOP_SHELL")); v != "" {
-		return v
-	}
-	out, err := exec.Command("gsettings", "get", "org.toren.shell", "desktop-shell").Output()
-	if err != nil {
-		return "desktop"
-	}
-	return strings.Trim(strings.TrimSpace(string(out)), "'")
-}
-
-func isDesktopShell() bool {
-	if desktopShell() != "desktop" {
-		return false
-	}
+// isDesktopShell reports whether the desktop is installed (Toren has one
+// desktop shell; a machine without its tree has nothing to forward to).
+var isDesktopShell = func() bool {
 	_, err := os.Stat(desktopShellDir)
 	return err == nil
 }

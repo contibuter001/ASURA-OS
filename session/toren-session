@@ -317,14 +317,12 @@ for user_cfg_lua in monitors-auto.lua monitors-user.lua settings.lua rebinds.lua
         skip_note "$USER_HYPRLAND_DIR/$user_cfg_lua"
 done
 
-# The desktop shell's half of the look. The desktop styles its frosted panels and
-# animations in the compositor, so while it is the shell its rules are sourced
-# (shell-desktop/toren/hyprland.conf and hyprland.lua); for Toren's shell the file is empty.
-# Rewritten every login, so switching shells takes effect at the next one.
+# The desktop's half of the look. The desktop styles its frosted panels and
+# animations in the compositor, so its rules are sourced
+# (shell-desktop/toren/hyprland.conf and hyprland.lua). Rewritten every login.
 SHELL_LOOK=/usr/share/toren/shell-desktop/toren/hyprland.conf
 SHELL_LOOK_LUA=/usr/share/toren/shell-desktop/toren/hyprland.lua
-DESKTOP_SHELL="${ASURA_DESKTOP_SHELL:-$(gsettings get org.toren.shell desktop-shell 2>/dev/null | tr -d "'")}"
-if [ "${DESKTOP_SHELL:-desktop}" = desktop ]; then
+if [ -f "$SHELL_LOOK" ] || [ -f "$SHELL_LOOK_LUA" ]; then
     if [ -f "$SHELL_LOOK" ]; then
         printf '# Written by toren-session at login; do not edit.\nsource = %s\n' "$SHELL_LOOK" >"$USER_HYPRLAND_DIR/shell.conf" 2>/dev/null ||
             skip_note "$USER_HYPRLAND_DIR/shell.conf"

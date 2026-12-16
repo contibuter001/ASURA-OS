@@ -1173,7 +1173,7 @@ func (d *daemon) barDefaults() string {
 // IPC the shell exposes; an empty route opens the default route.
 func (d *daemon) barSettings(_ []string) string {
 	go func() {
-		cmd := exec.Command("toren-shell", "hub", "open", "bar-studio")
+		cmd := exec.Command("toren-shell", "hub", "open", "desktop-shell")
 		cmd.Start()
 	}()
 	return "ok"

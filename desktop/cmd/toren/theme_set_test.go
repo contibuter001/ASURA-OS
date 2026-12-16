@@ -32,7 +32,7 @@ func TestShippedLooksAreValid(t *testing.T) {
 	}
 }
 
-func themeSandbox(t *testing.T, desktop string) *[]string {
+func themeSandbox(t *testing.T) *[]string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
@@ -45,19 +45,18 @@ func themeSandbox(t *testing.T, desktop string) *[]string {
 			t.Fatal(err)
 		}
 	}
-	oldCat, oldWall, oldDesk, oldRun := themeCatalog, themeWallpapers, themeDesktop, themeRunSwitcher
+	oldCat, oldWall, oldRun := themeCatalog, themeWallpapers, themeRunSwitcher
 	t.Cleanup(func() {
-		themeCatalog, themeWallpapers, themeDesktop, themeRunSwitcher = oldCat, oldWall, oldDesk, oldRun
+		themeCatalog, themeWallpapers, themeRunSwitcher = oldCat, oldWall, oldRun
 	})
 	themeCatalog, themeWallpapers = "../../../shell-desktop/toren/themes.json", walls
-	themeDesktop = func() string { return desktop }
 	var calls []string
 	themeRunSwitcher = func(args ...string) error { calls = append(calls, strings.Join(args, " ")); return nil }
 	return &calls
 }
 
 func TestThemeSetRunsTheSwitcherAndRemembersTheLook(t *testing.T) {
-	calls := themeSandbox(t, "desktop")
+	calls := themeSandbox(t)
 	if code := themeSet([]string{"forest"}); code != exitOK {
 		t.Fatalf("code %d", code)
 	}
@@ -73,12 +72,8 @@ func TestThemeSetRunsTheSwitcherAndRemembersTheLook(t *testing.T) {
 	}
 }
 
-func TestThemeSetRefusesOnASURAsOwnShellAndUnknownLooks(t *testing.T) {
-	calls := themeSandbox(t, "toren")
-	if code := themeSet([]string{"forest"}); code != exitFail || len(*calls) != 0 {
-		t.Fatalf("on toren's shell: %d %v", code, *calls)
-	}
-	themeSandbox(t, "desktop")
+func TestThemeSetRefusesUnknownLooks(t *testing.T) {
+	themeSandbox(t)
 	if code := themeSet([]string{"neon"}); code != exitUsage {
 		t.Fatalf("unknown: %d", code)
 	}

@@ -21,31 +21,10 @@ Flickable {
 
     readonly property string cfgDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren"
 
-    property string desktopShell: Quickshell.env("TOREN_DESKTOP_SHELL") || "desktop"
-    property real uiScale: 100          // fontScale * 100, shown as a percent
-    property string barStyle: "top"
     property string desktopBarEdge: "top" // top | bottom | left | right (shell-desktop)
     property var widgets: ({})          // live mirror of widgets.json
 
-    Process {
-        command: ["gsettings", "get", "org.toren.shell", "desktop-shell"]
-        running: !Quickshell.env("TOREN_DESKTOP_SHELL")
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = this.text.trim().replace(/'/g, "");
-                if (v === "toren" || v === "desktop") step.desktopShell = v;
-            }
-        }
-    }
-
     // read live state so the controls open on what the desktop is actually using.
-    function syncShell() {
-        try {
-            var o = JSON.parse(shellFile.text() || "{}");
-            if (typeof o.fontScale === "number") step.uiScale = Math.round(o.fontScale * 100);
-            if (typeof o.barStyle === "string") step.barStyle = o.barStyle;
-        } catch (e) {}
-    }
     function syncDesktop() {
         try {
             var d = JSON.parse(desktopFile.text() || "{}");
@@ -69,11 +48,6 @@ Flickable {
         o[k] = v;
         file.setText(JSON.stringify(o, null, 2) + "\n");
     }
-    // shell.json has one writer, the toren-shell daemon: ask it to patch the leaf
-    // and let shellFile's watcher pick the result up.
-    function setShellKey(k, v) {
-        Quickshell.execDetached(["toren-shell", "call", "settings.patch", JSON.stringify({ path: k, value: v })]);
-    }
     function setDesktopBarEdge(edge) {
         step.desktopBarEdge = edge;
         Quickshell.execDetached(["mkdir", "-p", step.cfgDir + "/desktop"]);
@@ -92,13 +66,6 @@ Flickable {
     }
 
     FileView {
-        id: shellFile
-        path: step.cfgDir + "/shell.json"
-        blockLoading: true; watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: step.syncShell()
-    }
-    FileView {
         id: desktopFile
         path: step.cfgDir + "/desktop/config.json"
         blockLoading: true; watchChanges: true; printErrors: false
@@ -116,41 +83,12 @@ Flickable {
     Process { id: wallProc; command: ["toren-wallpaper", "wallpaper", "next"] }
     Process { id: barStudioProc; command: ["toren-shell", "hub", "open", "desktop-shell"] }
 
-    Component.onCompleted: { step.syncShell(); step.syncDesktop(); step.syncWidgets(); }
+    Component.onCompleted: { step.syncDesktop(); step.syncWidgets(); }
 
     Column {
         id: col
         width: step.width
         spacing: 24
-
-        // --- Interface scale (legacy toren shell only; desktop uses Displays) ---
-        Column {
-            width: parent.width
-            spacing: 10
-            visible: step.desktopShell === "toren"
-
-            GroupMark { width: parent.width; text: I18n.tr("Interface scale") }
-
-            SliderRow {
-                width: parent.width
-                label: I18n.tr("Scale")
-                unit: "%"
-                from: 80; to: 150; step: 5
-                value: step.uiScale
-                onMoved: (v) => step.uiScale = v
-                onReleased: (v) => { step.uiScale = v; step.setShellKey("fontScale", Math.round(v) / 100); }
-            }
-
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: I18n.tr("If everything looks oversized, ease this down - the whole shell resizes as you let go.")
-                color: Tokens.inkFaint
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall
-                lineHeight: 1.25
-            }
-        }
 
         // --- Bar ---------------------------------------------------------
         Column {
@@ -161,26 +99,14 @@ Flickable {
 
             ChipRow {
                 width: parent.width
-                model: step.desktopShell === "desktop"
-                    ? [
-                        { "key": "top",    "label": I18n.tr("Top") },
-                        { "key": "bottom", "label": I18n.tr("Bottom") },
-                        { "key": "left",   "label": I18n.tr("Left") },
-                        { "key": "right",  "label": I18n.tr("Right") }
-                    ]
-                    : [
-                        { "key": "top",  "label": I18n.tr("Top") },
-                        { "key": "side", "label": I18n.tr("Side") }
-                    ]
-                current: step.desktopShell === "desktop" ? step.desktopBarEdge : step.barStyle
-                onSelected: (key) => {
-                    if (step.desktopShell === "desktop") {
-                        step.setDesktopBarEdge(key);
-                    } else {
-                        step.barStyle = key;
-                        step.setShellKey("barStyle", key);
-                    }
-                }
+                model: [
+                    { "key": "top",    "label": I18n.tr("Top") },
+                    { "key": "bottom", "label": I18n.tr("Bottom") },
+                    { "key": "left",   "label": I18n.tr("Left") },
+                    { "key": "right",  "label": I18n.tr("Right") }
+                ]
+                current: step.desktopBarEdge
+                onSelected: (key) => step.setDesktopBarEdge(key)
             }
 
             Row {
@@ -213,15 +139,9 @@ Flickable {
             GroupMark { width: parent.width; text: I18n.tr("Desktop widgets") }
 
             Repeater {
-                model: step.desktopShell === "desktop"
-                    ? [
-                        { "key": "clockEnabled",    "label": I18n.tr("Clock") }
-                    ]
-                    : [
-                        { "key": "clockEnabled",    "label": I18n.tr("Clock") },
-                        { "key": "calendarEnabled", "label": I18n.tr("Calendar") },
-                        { "key": "musicEnabled",    "label": I18n.tr("Music player") }
-                    ]
+                model: [
+                    { "key": "clockEnabled", "label": I18n.tr("Clock") }
+                ]
 
                 delegate: Row {
                     id: wr

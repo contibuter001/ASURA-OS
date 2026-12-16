@@ -538,7 +538,7 @@ if [ -d "$REPO_ROOT/session/greetd" ]; then
 	cp -r "$REPO_ROOT/session/greetd"/. "$INCLUDE_DIR/usr/share/toren/session/greetd/"
 fi
 cp -r "$REPO_ROOT/shell"/* "$INCLUDE_DIR/usr/share/toren/shell/"
-# The desktop, the default shell (org.toren.shell desktop-shell = desktop).
+# The desktop shell.
 mkdir -p "$INCLUDE_DIR/usr/share/toren/shell-desktop"
 cp -r "$REPO_ROOT/shell-desktop"/* "$INCLUDE_DIR/usr/share/toren/shell-desktop/"
 ln -sfn toren "$INCLUDE_DIR/usr/share/toren/shell-desktop/asura"

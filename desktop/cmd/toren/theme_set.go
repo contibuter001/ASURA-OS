@@ -29,7 +29,6 @@ var (
 	themeCatalog     = "/usr/share/toren/shell-desktop/toren/themes.json"
 	themeWallpapers  = "/usr/share/toren/backgrounds"
 	themeSwitcher    = "/usr/share/toren/shell-desktop/scripts/colors/switchwall.sh"
-	themeDesktop     = currentDesktopShell
 	themeRunSwitcher = func(args ...string) error {
 		cmd := exec.Command(themeSwitcher, args...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -82,17 +81,6 @@ func themeStateFile() string {
 	return filepath.Join(base, "toren", "theme")
 }
 
-func currentDesktopShell() string {
-	out, err := exec.Command("gsettings", "get", "org.toren.shell", "desktop-shell").Output()
-	if err != nil {
-		return "desktop"
-	}
-	if v := strings.Trim(strings.TrimSpace(string(out)), "'"); v != "" {
-		return v
-	}
-	return "desktop"
-}
-
 // themeSet is `toren theme set [NAME]`.
 func themeSet(args []string) int {
 	themes, err := loadNamedThemes(themeCatalog)
@@ -135,10 +123,6 @@ func themeSet(args []string) int {
 	}
 	if err := validateNamedTheme(*chosen); err != nil {
 		fmt.Fprintln(os.Stderr, "toren theme set:", err)
-		return exitFail
-	}
-	if shell := themeDesktop(); shell != "desktop" {
-		fmt.Fprintf(os.Stderr, "toren theme set: looks are for the desktop shell; this machine runs %q (toren theme generate IMAGE colours ASURA's shell)\n", shell)
 		return exitFail
 	}
 	wall := filepath.Join(themeWallpapers, chosen.Wallpaper)

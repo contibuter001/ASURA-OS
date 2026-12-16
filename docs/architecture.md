@@ -147,7 +147,7 @@ belongs under `/usr/share/toren/` with a registration pointing at it.
 
 The list used to carry `/usr/bin/toren-shell` and dropped it, because no such executable
 existed: the shell is a QML configuration read by Quickshell, started by the user-level
-runit supervisor as `quickshell -p /usr/share/toren/shell-desktop` by default (`/usr/share/toren/shell` only when `org.toren.shell` `desktop-shell` is `toren`), and the binary that runs
+runit supervisor as `quickshell -p /usr/share/toren/shell-desktop`, and the binary that runs
 it is Quickshell's. The name has since been given to something real. `/usr/bin/toren-shell` is
 the shell's Go daemon and its command line, covered by the `toren-*` entry above; it is not
 the executable that runs the QML. See [the shell](#the-shell).
@@ -463,8 +463,7 @@ to the shell's Go daemon. `/usr/bin/toren-shell` is that binary: `~/.config/serv
 runs `toren-shell daemon`, and every other `toren-shell <verb>` (`lock`, `hub open`,
 `reload`, `icons`) is a client that sends one line to it. The default shell directory is
 `/usr/share/toren/shell-desktop/`, read by `quickshell -p /usr/share/toren/shell-desktop`
-from `system/runit/user-services/quickshell/run`. `/usr/share/toren/shell/` is used only when
-`org.toren.shell` `desktop-shell` is `toren` and `shell.qml` is present. So `toren-shell`
+from `system/runit/user-services/quickshell/run`; it is the only desktop shell. So `toren-shell`
 serves the shell's state and Quickshell is the engine that draws it. The Void manifest
 (`system/packages-void.yaml`) lists only repository packages, and `system/verify-packages.py`
 checks every one of them resolves in the configured XBPS repositories.

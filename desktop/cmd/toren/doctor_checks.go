@@ -804,40 +804,20 @@ func reportHardwarePower(root string, fix bool) int {
 	return exitOK
 }
 
-// reportDesktopShell checks the desktop shell the session will start: which
-// one org.toren.shell desktop-shell picks, that its tree is installed, and,
-// for the desktop, what its look depends on (matugen, a generated palette, the
+// reportDesktopShell checks the desktop the session will start: that its tree
+// is installed, what its look depends on (matugen, a generated palette, the
 // compositor look) and whether it is crashing in a loop.
 func reportDesktopShell(root string, run runner.Func) int {
 	fmt.Println()
 	fmt.Println("Desktop shell")
 	problems := 0
 
-	choice := os.Getenv("ASURA_DESKTOP_SHELL")
-	if choice == "" && root == "" {
-		if out, err := run("gsettings", "get", "org.toren.shell", "desktop-shell"); err == nil {
-			choice = strings.Trim(strings.TrimSpace(out), "'")
-		}
-	}
-	if choice == "" {
-		choice = "desktop"
-	}
-	dir := "/usr/share/toren/shell"
-	if choice == "desktop" {
-		dir = "/usr/share/toren/shell-desktop"
-	}
-	fmt.Printf("  %-18s %s (org.toren.shell desktop-shell)\n", "chosen", choice)
+	dir := "/usr/share/toren/shell-desktop"
 	if _, err := os.Stat(filepath.Join(root, dir, "shell.qml")); err != nil {
 		problems++
 		fmt.Printf("  %-18s %s/shell.qml is missing; the desktop cannot start (toren update --force)\n", "installed", dir)
 	} else {
 		fmt.Printf("  %-18s %s\n", "installed", dir)
-	}
-	if choice != "desktop" {
-		if problems > 0 {
-			return exitFail
-		}
-		return exitOK
 	}
 
 	for _, f := range []string{"toren/TorenBridge.qml", "toren/first-run.sh", "toren/hyprland.conf", "matugen/config.toml"} {

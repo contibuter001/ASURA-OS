@@ -31,59 +31,5 @@ var rows = [
         "caps": "liveConfigEval",
         "label": "Low power mode",
         "desc": "Turns every effect switch here on at once"
-    },
-    {
-        "tab": "",
-        "group": "MOTION",
-        "key": "liveWallpaper60",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "60fps live wallpaper",
-        "desc": "Smoother video wallpaper, at a decode cost"
-    },
-    {
-        "tab": "",
-        "group": "MOTION",
-        "key": "pauseLiveWallpaperWhenFullscreen",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "Pause video wallpaper",
-        "desc": "Stops the video behind a fullscreen window"
-    },
-    {
-        "tab": "",
-        "group": "MEMORY",
-        "key": "unloadWidgetsWhenCovered",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "Hide covered widgets",
-        "desc": "Parks widgets while every monitor is covered"
-    },
-    {
-        "tab": "",
-        "group": "MEMORY",
-        "key": "unloadVisualizerWhenSilent",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "Unload the visualiser",
-        "desc": "Frees ~250 MB after 30s of silence"
-    },
-    {
-        "tab": "",
-        "group": "MEMORY",
-        "key": "unloadLauncherWhenIdle",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "Unload the launcher",
-        "desc": "Frees ~250 MB a minute after closing"
-    },
-    {
-        "tab": "",
-        "group": "MEMORY",
-        "key": "unloadOverviewWhenIdle",
-        "ctl": "sw",
-        "src": "performance.json",
-        "label": "Unload the overview",
-        "desc": "Frees ~250 MB a minute after Super+Tab closes"
     }
 ];

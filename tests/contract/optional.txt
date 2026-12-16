@@ -26,7 +26,7 @@ makoctl                # Mako notification daemon fallback in qsbar
 matugen                # Material theme generator fallback in schemes.go
 nautilus               # GNOME Files fallback in CapturePopout.qml and Remotes.qml
 nvibrant               # NVIDIA digital vibrance tool in Devices.qml
-nvidia-smi             # NVIDIA System Management Interface in StatsFeed/LiveStats/GpuPage
+nvidia-smi             # NVIDIA System Management Interface in StatsFeed/GpuPage
 openssl                # SSL/TLS toolkit in localsend.sh
 pavucontrol            # PulseAudio/PipeWire volume control GUI fallback in VolumePanel.qml
 plymouth               # boot splash daemon, gated by command -v in session/toren-session

@@ -11,7 +11,6 @@ func TestSettingsSectionRoutesStoreCategories(t *testing.T) {
 		"rices":     "appearance",
 		"plugins":   "addons",
 		"bundles":   "addons",
-		"barstyles": "bar-studio",
 		"fastfetch": "fastfetch",
 	}
 	for category, want := range cases {
@@ -30,7 +29,7 @@ func TestSettingsSectionRoutesStoreCategories(t *testing.T) {
 }
 
 func TestStoreSectionIncludesShowroomRoutesAndEveryCategory(t *testing.T) {
-	for _, section := range []string{"discover", "library", "rices", "lockscreens", "barstyles", "fastfetch", "plugins", "bundles", "toren-tunes-skins"} {
+	for _, section := range []string{"discover", "library", "rices", "lockscreens", "fastfetch", "plugins", "bundles", "toren-tunes-skins"} {
 		if !storeSection(section) {
 			t.Fatalf("storeSection(%q) = false", section)
 		}

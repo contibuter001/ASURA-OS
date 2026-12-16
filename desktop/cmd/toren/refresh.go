@@ -266,14 +266,8 @@ func writeShellLook(run runner.Func) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	shell := os.Getenv("ASURA_DESKTOP_SHELL")
-	if shell == "" {
-		if got, err := run("gsettings", "get", "org.toren.shell", "desktop-shell"); err == nil {
-			shell = strings.Trim(strings.TrimSpace(got), "'")
-		}
-	}
 	text := "# Written by toren-session at login; do not edit.\n"
-	if (shell == "" || shell == "desktop") && fileExists(refreshShellLook) {
+	if fileExists(refreshShellLook) {
 		text += "source = " + refreshShellLook + "\n"
 	}
 	return os.WriteFile(filepath.Join(dir, "shell.conf"), []byte(text), 0o644)

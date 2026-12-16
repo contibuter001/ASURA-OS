@@ -21,21 +21,11 @@ Hyprland and its libraries are not in Void: they come from Toren's stack
 repository (`toren-linux.github.io/void-packages`), listed with Toren's own
 in `/etc/xbps.d/toren.conf`; `xbps-query -R hyprland` shows which one.
 
-## Which desktop is running
+## The desktop
 
-The desktop shell is chosen by one setting:
-
-```sh
-gsettings get org.toren.shell desktop-shell     # 'desktop' (default) or 'toren'
-```
-
-- **`desktop`** (the default): Toren's primary Quickshell desktop, shipped at
-  `/usr/share/toren/shell-desktop/`. Read [`desktop.md`](desktop.md).
-- **`toren`**: Toren's own shell at `/usr/share/toren/shell/`. Only then do
-  [`bar.md`](bar.md), [`gui.md`](gui.md) and [`plugins.md`](plugins.md) apply.
-
-Check this before changing anything about the bar, dock or panels: the two
-desktops have different files and settings.
+Toren has one desktop shell: the Quickshell desktop shipped at
+`/usr/share/toren/shell-desktop/`. Read [`desktop.md`](desktop.md) before
+changing anything about the bar, dock or panels.
 
 ## Rules
 
@@ -70,11 +60,11 @@ desktops have different files and settings.
 | [`desktop.md`](desktop.md)                                         | The default desktop: bar, dock, workspaces, sidebars, overview, settings, Hyprland look, keybind functions, and how Toren manages overlays.       |
 | [`commands.md`](commands.md)                                       | Every `toren` command in one table: layouts, power and charge limit, GPU, kernels, services, packages, repair. |
 | [`update.md`](update.md)                                           | `toren update`: how a machine follows dev-unstable, the CI gate, `--check`/`--wait`/`--force`, system packages, refreshing the desktop, rollback. |
-| [`store.md`](store.md)                                             | Installing and removing apps, themes, bar styles and plugins with `toren-store`.                                                                  |
+| [`store.md`](store.md)                                             | Installing and removing apps, themes and plugins with `toren-store`.                                                                  |
 | [`diagnostics.md`](diagnostics.md)                                 | Something is broken: `toren doctor` (and `--json`), logs, services, a desktop that will not load.                                                 |
 | [`prowl.md`](prowl.md)                                             | `toren-prowl`: project search for coding agents, with secrets masked, over the CLI and MCP. |
 | [`create-skills.md`](create-skills.md)                             | Making something new (an app, a plugin, a look, an agent skill): points to the `toren-create` and `skill-creator` skills.                        |
-| [`bar.md`](bar.md), [`gui.md`](gui.md), [`plugins.md`](plugins.md) | Only when `desktop-shell` is `toren`: Toren's own shell.                                                                                          |
+| [`plugins.md`](plugins.md)                                         | Shell plugins (`toren plugin`, Store plugins). The desktop has no plugin host yet: read its first note.                                           |
 
 ## First look at a machine
 
@@ -88,6 +78,5 @@ cat ~/.local/share/toren/machine/README.md
 toren doctor --json          # every check, machine-readable
 toren version -v             # edition and the dev-unstable commit applied
 toren update --check         # is a newer Toren available?
-gsettings get org.toren.shell desktop-shell
 tail -n 50 ~/.local/state/toren/quickshell.log
 ```

@@ -59,14 +59,6 @@ var Pages = []Page{
 			"org.toren.desktop.idle-suspend-seconds",
 		},
 	},
-	{
-		Slug:    "desktop",
-		Title:   "Desktop",
-		Summary: "Which desktop shell runs",
-		Keys: []string{
-			"org.toren.shell.desktop-shell",
-		},
-	},
 }
 
 // Unread lists the settings that have a command and no page, because nothing in

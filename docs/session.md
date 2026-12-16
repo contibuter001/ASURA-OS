@@ -162,9 +162,7 @@ The user services are:
 
 The runit service scripts (`system/runit/user-services/*/run`) are the units. Whichever
 daemon each one runs is fixed by its `run` script. The `quickshell` service runs
-`quickshell -p /usr/share/toren/shell-desktop` by default, and
-`quickshell -p /usr/share/toren/shell` only when `org.toren.shell` `desktop-shell` is
-`toren` and `/usr/share/toren/shell/shell.qml` exists.
+`quickshell -p /usr/share/toren/shell-desktop` (or `TOREN_SHELL_DIR` when set).
 
 The daemon listens on a Unix socket at `$XDG_RUNTIME_DIR/toren-shell.sock` and speaks
 `toren-shell/1` over it — line-framed, one JSON document per line. The socket lives in the

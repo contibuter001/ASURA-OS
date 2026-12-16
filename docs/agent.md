@@ -55,8 +55,8 @@ and the pluggable ACP engine config at `~/.config/toren/agent/config.json`.
 
 ### The shell panels (`ask`, `chat`)
 
-Toren's own shell has a quick-ask panel and a chat panel that run `toren-agent ask` and
-`toren-agent chat`. Toren does not ship a resident assistant, so these hand the question to
+`toren-agent ask` and `toren-agent chat` were written for the quick-ask and chat panels
+of Toren's older shell, which has been removed. Toren does not ship a resident assistant, so they hand the question to
 OpenCode in a terminal (`toren-app terminal -- opencode`) and answer in the panels' line
 protocols (`@answer {json}` for ask; JSON lines ending in `{"type":"done"}` for chat), instead of
 failing. `toren-agent chat --skills` lists the wired skills.
@@ -95,7 +95,7 @@ installed systems) expose deep OS integration to coding agents:
   - `store.md`: installing apps, themes and plugins with `toren-store`.
   - `diagnostics.md`: `toren doctor --json`, logs, runit services, a desktop that will not load.
   - `prowl.md`: `toren-prowl` and the masked project search the session wires into coding tools.
-  - `bar.md`, `gui.md`, `plugins.md`: Toren's own shell (`desktop-shell` = `toren`) only.
+  - `plugins.md`: shell plugins; the desktop has no plugin host yet.
 - **`toren-create`**: making something new on the machine: a desktop app, a shell plugin, a look
   (theme, colours, wallpaper) or an agent skill (through `skill-creator`).
 - **`skill-creator`**: Anthropic's skill for drafting, testing and improving skills; its

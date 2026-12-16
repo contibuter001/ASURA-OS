@@ -122,8 +122,12 @@ func TestConfigValuesIsJSONTheShellCanRead(t *testing.T) {
 	}
 
 	// An enum is a number, because the shell compares it against a number.
-	if _, ok := shell["desktopShell"].(float64); !ok {
-		t.Errorf("desktopShell is %T, want a number", shell["desktopShell"])
+	if scheme := values["org.toren.desktop"]["colorScheme"]; scheme != nil {
+		if _, ok := scheme.(float64); !ok {
+			t.Errorf("colorScheme is %T, want a number", scheme)
+		}
+	} else {
+		t.Errorf("no org.toren.desktop colorScheme in the output: %v", values["org.toren.desktop"])
 	}
 	// A string stays a string.
 	if _, ok := shell["wallpaperPathDark"].(string); !ok {

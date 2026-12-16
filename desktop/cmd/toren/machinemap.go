@@ -134,12 +134,8 @@ func (m machineMap) readme() string {
 	row("Channel", m.cmd("toren", "channel", "get"))
 	row("Toren commit", m.cmd("toren", "version", "--commit"))
 	row("Kernel", m.cmd("uname", "-r"))
-	shell := strings.Trim(m.cmd("gsettings", "get", "org.toren.shell", "desktop-shell"), "'")
-	switch shell {
-	case "desktop":
-		row("Desktop", "the default desktop (`/usr/share/toren/shell-desktop`)")
-	case "toren":
-		row("Desktop", "Toren's own shell (`/usr/share/toren/shell`)")
+	if _, err := os.Stat(filepath.Join(m.sys, "usr/share/toren/shell-desktop/shell.qml")); err == nil {
+		row("Desktop", "the Toren desktop (`/usr/share/toren/shell-desktop`)")
 	}
 	if v := m.cmd("hyprctl", "version", "-j"); v != "" {
 		var hv struct {

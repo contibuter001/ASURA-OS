@@ -153,7 +153,7 @@ Singleton {
                 property string bluetooth: "toren-shell hub open connections"
                 property string changePassword: "toren-app terminal -- passwd"
                 property string network: "toren-shell hub open connections"
-                property string manageUser: "toren-shell hub open profile"
+                property string manageUser: "toren-shell hub open global"
                 property string networkEthernet: "toren-shell hub open connections"
                 property string taskManager: "toren-app terminal -- btop"
                 property string terminal: "toren-app terminal" // This is only for shell actions

@@ -20,7 +20,7 @@ const items = [...groupsBlock.matchAll(/\{\s*key:\s*"([^"]+)",\s*name:\s*"([^"]+
     .map(m => ({ key: m[1], name: m[2] }));
 
 test("rail names are unique and keys are unique", () => {
-    assert.ok(items.length >= 20, `expected the full catalogue, parsed ${items.length}`);
+    assert.ok(items.length >= 15, `expected the full catalogue, parsed ${items.length}`);
     const dup = (list) => list.filter((v, i) => list.indexOf(v) !== i);
     assert.deepEqual(dup(items.map(i => i.name)), [], "duplicate rail names");
     assert.deepEqual(dup(items.map(i => i.key)), [], "duplicate rail keys");

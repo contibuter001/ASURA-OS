@@ -6,7 +6,8 @@ import QtQuick.Layouts
 // Toren: The bar's resources,
 // at the right end of the bar. CPU and RAM are always shown, swap only while
 // it is in use, each as a labelled readout (Resource.qml). Hovering shows
-// the detailed popup.
+// the detailed popup; a click keeps it open until a click outside it (or on
+// this again).
 MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
@@ -47,5 +48,6 @@ MouseArea {
     ResourcesPopup {
         hoverTarget: root
         forceOpen: root.pinnedOpen
+        onDismissed: root.pinnedOpen = false
     }
 }

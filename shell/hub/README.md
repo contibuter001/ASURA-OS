@@ -11,7 +11,7 @@ and reaches the window as `ASURA_HUB_PAGE`. A running Hub is steered with
 The export-driven Toren page described below (`TorenPage.qml`, `PageView.qml`, `Editor.qml`,
 `Controls/`, `Toren.qml`, `GVariant.qml`) is routed as the `toren` section (`Hub.qml`'s `groups`
 list and `pageFile()` special case; `session/toren-hub toren` opens it). It is the only page for
-the GSettings keys the Go registry owns — today the `desktop-shell` choice and the idle
+the GSettings keys the Go registry owns — today the idle
 timeouts. The idle timeouts also have editors on the Lockscreen page, which writes the same
 keys; the Toren page remains the registry's own surface, and its edits apply at once rather
 than through the Hub's action bar, so it is full-bleed and has no FILES entry. Its editors
@@ -34,7 +34,7 @@ A Quickshell configuration's root is the directory of the file it is started on,
 
 Hub pages edit `shell.json` through the daemon and the compositor files through `toren-hubd`.
 The Toren page's store is the other one: GSettings, written only through `toren config set`. The
-export puts a control only for a setting something reads (today the idle timeouts and the `desktop-shell` choice); the rest are on the `Unread`
+export puts a control only for a setting something reads (today the idle timeouts); the rest are on the `Unread`
 list in `desktop/internal/hub`, with the reason, and come off it when something starts reading them.
 
 ## Where the Toren pages come from

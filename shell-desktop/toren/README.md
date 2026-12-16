@@ -1,20 +1,14 @@
 # The Quickshell desktop
 
-`shell-desktop/` is Toren's default desktop, a complete Quickshell configuration: bar,
+`shell-desktop/` is Toren's desktop, a complete Quickshell configuration: bar,
 vertical bar, dock, right sidebar, overview and search, notifications, OSD, media controls,
 cheatsheet, lock screen, session menu, region selector, screen corners, overlay widgets and
-wallpaper selector. It runs when `org.toren.shell desktop-shell` is `desktop`, the default.
+wallpaper selector. It is the only desktop shell Toren ships.
 It is Toren's own code to change: edit any file directly.
 
-## Switching
+## Crashes
 
-```bash
-gsettings set org.toren.shell desktop-shell toren     # Toren's minimal shell
-gsettings set org.toren.shell desktop-shell desktop   # this desktop (the default)
-```
-
-Then log out and back in. If the desktop exits within 15 seconds three times in a row, it is
-restarted after a pause (never replaced by the minimal shell) and
+If the desktop exits within 15 seconds three times in a row, it is restarted after a pause and
 `~/.local/state/toren/quickshell.log` says why.
 
 ## Keyboard shortcuts

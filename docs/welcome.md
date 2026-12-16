@@ -29,13 +29,10 @@ The default desktop has a second greeting. `shell-desktop/shell.qml` calls
 `${Directories.state}/user/first_run.txt` is missing. That window's title is translated
 (`Toren Linux Welcome`) and it does not use `welcome-done`.
 
-On the `shell/welcome.qml` tour, the Interface scale slider writes `fontScale` and the
-bar control writes `barStyle`, both through `toren-shell call settings.patch` into
-`~/.config/toren/shell.json` (`shell/welcome/StepCustomize.qml`). The desktop-widget
-toggles write `~/.config/toren/widgets.json`. The Hub's Widgets page writes that file
-when `desktop-shell` is `toren`. The page titled Desktop for the default shell
-(`shell/hub/pages/DesktopShellPage.qml`, shown when `desktop-shell` is `desktop`)
-writes the clock into the same file. The toren shell's own Desktop page does not.
+On the `shell/welcome.qml` tour (`shell/welcome/StepCustomize.qml`), the bar control
+writes the bar's edge into `~/.config/toren/desktop/config.json` and the clock toggle
+writes `~/.config/toren/widgets.json`, the file the Hub's Desktop page
+(`shell/hub/pages/DesktopShellPage.qml`) writes the clock into too.
 The key list in step 2 is hardcoded in `shell/welcome/StepBasics.qml`. It is not read
 from `session/hyprland/binds.lua`. Super+S is described there as a feature sidebar;
 the bind is `toggleSurface stash`, which the default desktop ignores. Super+Escape is

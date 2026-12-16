@@ -1,7 +1,7 @@
-# Installing apps, themes, bar styles and plugins
+# Installing apps, themes and plugins
 
 `toren-store` is Toren's store, with a window and a command line. It installs
-Void packages (XBPS), Flatpaks, and Toren catalogue items (themes, bar styles,
+Void packages (XBPS), Flatpaks, and Toren catalogue items (themes and
 plugins).
 
 ## Commands
@@ -56,6 +56,6 @@ snapshot first, so a bad install can be undone with
 
 ## Afterwards
 
-A new app appears in the launcher at once. A theme or bar style may need
+A new app appears in the launcher at once. A theme may need
 `toren refresh` (or a logout) to take effect. A desktop that misbehaves after
 an install: see [`diagnostics.md`](diagnostics.md).

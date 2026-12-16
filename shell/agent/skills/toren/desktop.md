@@ -1,7 +1,6 @@
 # The default desktop (shell-desktop)
 
-When `gsettings get org.toren.shell desktop-shell` is `'desktop'` (the default),
-the desktop is Toren's Quickshell desktop, shipped at
+The desktop is Toren's Quickshell desktop, shipped at
 `/usr/share/toren/shell-desktop/` and started by the runit user service
 `~/.config/service/quickshell` (`quickshell -p /usr/share/toren/shell-desktop`).
 

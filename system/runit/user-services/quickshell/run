@@ -90,19 +90,14 @@ if [ -n "$LOG_DIR" ]; then
 	exec >>"$LOG_DIR/quickshell.log" 2>&1
 fi
 
-# Which desktop shell: org.toren.shell desktop-shell picks Toren's own shell
-# (toren) or the desktop shell (desktop). TOREN_DESKTOP_SHELL
-# overrides it for a test run, and TOREN_SHELL_DIR overrides the directory.
-DESKTOP_SHELL="${TOREN_DESKTOP_SHELL:-${ASURA_DESKTOP_SHELL:-$(gsettings get org.toren.shell desktop-shell 2>/dev/null | tr -d "'")}}"
-DESKTOP_SHELL="${DESKTOP_SHELL:-desktop}"
-
-# The desktop is the default shell. Toren's own shell runs only when the user chooses it
-# (org.toren.shell desktop-shell = toren); it is never switched to on its own.
+# Toren has one desktop shell, /usr/share/toren/shell-desktop; TOREN_SHELL_DIR
+# overrides the directory for a test run.
+#
 # When the desktop exits within 15 seconds three times in a row, it is restarted
 # after a pause instead, so a crash loop does not spin the CPU, and the user
 # is told once where the log is.
 CRASHES="$LOG_DIR/desktop-quick-exits"
-if [ "$DESKTOP_SHELL" = "desktop" ] && [ -n "$LOG_DIR" ]; then
+if [ -n "$LOG_DIR" ]; then
 	now=$(date +%s)
 	last=$(cat "$LOG_DIR/desktop-last-start" 2>/dev/null || echo 0)
 	count=$(cat "$CRASHES" 2>/dev/null || echo 0)
@@ -123,9 +118,6 @@ if [ "$DESKTOP_SHELL" = "desktop" ] && [ -n "$LOG_DIR" ]; then
 fi
 
 DEFAULT_DIR=/usr/share/toren/shell-desktop
-if [ "$DESKTOP_SHELL" != "desktop" ] && [ -f "/usr/share/toren/shell/shell.qml" ]; then
-	DEFAULT_DIR=/usr/share/toren/shell
-fi
 SHELL_DIR="${TOREN_SHELL_DIR:-${ASURA_SHELL_DIR:-$DEFAULT_DIR}}"
 if [ ! -f "$SHELL_DIR/shell.qml" ]; then
 	echo "quickshell: $SHELL_DIR/shell.qml is missing; reinstall with: toren update --force" >&2
@@ -149,7 +141,7 @@ if [ -n "${XDG_DATA_DIRS:-}" ]; then
 	IFS=$_oldifs
 fi
 
-echo "quickshell: starting the $DESKTOP_SHELL desktop from $SHELL_DIR"
+echo "quickshell: starting the desktop from $SHELL_DIR"
 
 if ! command -v quickshell >/dev/null 2>&1 && [ ! -x /usr/bin/quickshell ]; then
 	echo "quickshell: binary not found; desktop shell unavailable" >&2
