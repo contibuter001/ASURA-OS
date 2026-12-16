@@ -2,7 +2,9 @@ pragma Singleton
 
 import qs.modules.common
 import qs.modules.common.functions
+import QtQuick
 import Quickshell
+import Quickshell.Io
 
 /**
  * - Eases fuzzy searching for applications by name
@@ -47,16 +49,91 @@ Singleton {
         }
     ]
 
+    // DesktopEntries.applications is a constant property, so a binding that
+    // only reads it keeps the list from startup. A new app's .desktop file
+    // still updates Quickshell; this generation is what makes the launcher
+    // rebuild. Bump it when that scan finishes.
+    property int desktopGeneration: 0
+
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() {
+            root.desktopGeneration++;
+        }
+    }
+
+    // Quickshell watches an applications directory only if it already exists
+    // at startup, and it never adds one created later (the first Flatpak, or
+    // ~/.local/share/applications). Creating or removing a file in
+    // ~/.local/share is enough to wake a scan of every applications directory.
+    function nudgeDesktopEntries() {
+        Quickshell.execDetached(["bash", "-c", `
+data="\${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$data/applications"
+for f in "$data/.toren-launcher-sync" "$data/applications/.toren-launcher-sync"; do
+    rm -f "$f"
+    : > "$f"
+    rm -f "$f"
+done
+`]);
+    }
+
+    Process {
+        id: desktopEntryWatch
+        running: true
+        command: ["bash", "-c", `
+set -eu
+data_home="\${XDG_DATA_HOME:-$HOME/.local/share}"
+paths="$data_home/applications
+$data_home/flatpak/exports/share/applications"
+if [ -n "\${XDG_DATA_DIRS:-}" ]; then
+    oldifs=$IFS
+    IFS=:
+    for d in $XDG_DATA_DIRS; do
+        paths="$paths
+$d/applications"
+    done
+    IFS=$oldifs
+else
+    paths="$paths
+/usr/local/share/applications
+/usr/share/applications"
+fi
+signature() {
+    printf '%s\\n' "$paths" | while IFS= read -r dir; do
+        [ -n "$dir" ] && [ -d "$dir" ] || continue
+        find "$dir" -name '*.desktop' -printf '%p %s %T@\\n' 2>/dev/null
+    done | sort
+}
+prev=$(signature)
+while true; do
+    sleep 1
+    cur=$(signature)
+    if [ "$cur" != "$prev" ]; then
+        prev=$cur
+        printf 'changed\\n'
+    fi
+done
+`]
+        stdout: SplitParser {
+            onRead: () => root.nudgeDesktopEntries()
+        }
+    }
+
     // Deduped list to fix double icons and filter out removed packages (such as zed)
-    readonly property list<DesktopEntry> list: Array.from(DesktopEntries.applications.values)
-        .filter((app, index, self) => 
-            app && app.id && app.name &&
-            !app.id.toLowerCase().includes("zed") &&
-            !app.name.toLowerCase().includes("zed") &&
-            index === self.findIndex((t) => (
-                t.id === app.id
-            ))
-    )
+    readonly property list<DesktopEntry> list: {
+        const generation = root.desktopGeneration;
+        void generation;
+        return Array.from(DesktopEntries.applications.values)
+            .filter((app, index, self) =>
+                app && app.id && app.name &&
+                !app.id.toLowerCase().includes("zed") &&
+                !app.name.toLowerCase().includes("zed") &&
+                index === self.findIndex((t) => (
+                    t.id === app.id
+                ))
+            );
+    }
     
     readonly property var preppedNames: list.map(a => ({
         name: Fuzzy.prepare(`${a.name} `),

@@ -132,6 +132,23 @@ if [ ! -f "$SHELL_DIR/shell.qml" ]; then
 	sleep 10
 	exit 1
 fi
+# Quickshell watches an applications directory only when the directory
+# already exists. A first install (Flatpak creates its export folder, or
+# nothing has written ~/.local/share/applications yet) would otherwise stay
+# invisible until the shell is restarted. Create the user-owned ones first.
+_data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$_data_home/applications" "$_data_home/flatpak/exports/share/applications" 2>/dev/null || true
+if [ -n "${XDG_DATA_DIRS:-}" ]; then
+	_oldifs=$IFS
+	IFS=:
+	for _d in $XDG_DATA_DIRS; do
+		case "$_d" in
+			"$HOME"/*) mkdir -p "$_d/applications" 2>/dev/null || true ;;
+		esac
+	done
+	IFS=$_oldifs
+fi
+
 echo "quickshell: starting the $DESKTOP_SHELL desktop from $SHELL_DIR"
 
 if ! command -v quickshell >/dev/null 2>&1 && [ ! -x /usr/bin/quickshell ]; then
