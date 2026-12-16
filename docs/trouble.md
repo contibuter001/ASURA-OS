@@ -46,6 +46,16 @@ sv restart ~/.config/service/quickshell
 Use `sudo vsv <service>` to edit a system service's run script under
 `/etc/sv/<service>/`, then `sudo sv restart <service>` to apply the change.
 
+If the desktop service exits immediately and its log is empty or missing, the
+state directory may belong to root — an earlier `sudo toren update` created it
+before your own services ever wrote there. The desktop now starts anyway and
+logs to `${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/toren/quickshell.log`, but hand
+the directory back so the normal log works again:
+
+```sh
+sudo chown -R "$USER:$USER" ~/.local/state/toren
+```
+
 ---
 
 ## 2. Guided Recovery: `toren recovery`

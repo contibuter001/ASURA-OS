@@ -56,8 +56,19 @@ for _ in $(seq 1 50); do
 done
 
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/toren"
-mkdir -p "$LOG_DIR"
-exec >>"$LOG_DIR/quickshell.log" 2>&1
+# touch, not `: >>`: dash exits on a redirection error from a special builtin,
+# and a failed log open would then take the desktop down with it.
+if ! mkdir -p "$LOG_DIR" 2>/dev/null || ! touch "$LOG_DIR/quickshell.log" 2>/dev/null; then
+	# A state directory owned by root — which a root `toren update` can create —
+	# must not stop the desktop. Fall back to the runtime directory, and failing
+	# that, to the supervisor's own log.
+	LOG_DIR="$RUNTIME_DIR/toren"
+	mkdir -p "$LOG_DIR" 2>/dev/null
+	touch "$LOG_DIR/quickshell.log" 2>/dev/null || LOG_DIR=""
+fi
+if [ -n "$LOG_DIR" ]; then
+	exec >>"$LOG_DIR/quickshell.log" 2>&1
+fi
 
 # Which desktop shell: org.toren.shell desktop-shell picks Toren's own shell
 # (toren) or the desktop shell (desktop). TOREN_DESKTOP_SHELL
@@ -71,7 +82,7 @@ DESKTOP_SHELL="${DESKTOP_SHELL:-desktop}"
 # after a pause instead, so a crash loop does not spin the CPU, and the user
 # is told once where the log is.
 CRASHES="$LOG_DIR/desktop-quick-exits"
-if [ "$DESKTOP_SHELL" = "desktop" ]; then
+if [ "$DESKTOP_SHELL" = "desktop" ] && [ -n "$LOG_DIR" ]; then
 	now=$(date +%s)
 	last=$(cat "$LOG_DIR/desktop-last-start" 2>/dev/null || echo 0)
 	count=$(cat "$CRASHES" 2>/dev/null || echo 0)

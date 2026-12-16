@@ -68,7 +68,9 @@ chmod +x "$STAGE/usr/bin/toren" "$STAGE/usr/bin/toren-session" \
 printf 'Window { }\n' > "$STAGE/usr/share/toren/shell-desktop/shell.qml"
 printf 'exec=hyprland\n' > "$STAGE/usr/share/toren/hyprland/hyprland.conf"
 printf '# hyprland.lua\n' > "$STAGE/usr/share/toren/hyprland/hyprland.lua"
-printf '# migrations\n' > "$STAGE/usr/share/toren/migrations"
+# An empty migrations directory: build-repo.sh requires it to exist. Writing
+# the directory's name as a file (as this test used to) made the stage
+# unbuildable, and a script inside would be executed by the update below.
 
 # --- 3. build and sign the repository --------------------------------------
 log "building and signing the repository (XBPS_SIGNING_KEY set)"

@@ -157,10 +157,24 @@ jobs:
             ghcr.io/void-linux/void-glibc-full:latest sh -euc '
               xbps-install -Syu xbps >/dev/null && xbps-install -yu >/dev/null
               # Both repositories, as /etc/xbps.d/toren.conf lists them.
-              printf "y\ny\n" | xbps-install -Sy \
-                --repository=/repo \
-                --repository="$STACK_REPO" \
-                toren
+              # GitHub Pages, which serves the stack repository, answers 503s
+              # occasionally; a download that dies mid-transaction is infra,
+              # not this change, so retry before failing.
+              installed=0
+              attempt=1
+              while [ "$attempt" -le 3 ]; do
+                if printf "y\ny\n" | xbps-install -Sy \
+                  --repository=/repo \
+                  --repository="$STACK_REPO" \
+                  toren; then
+                  installed=1
+                  break
+                fi
+                echo "toren install attempt $attempt failed; retrying" >&2
+                attempt=$((attempt + 1))
+                sleep 10
+              done
+              [ "$installed" -eq 1 ]
               Hyprland --version | head -n1
               xbps-query toren | sed -n "s/^pkgver: //p"
               test -x /usr/bin/toren

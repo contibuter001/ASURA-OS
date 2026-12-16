@@ -147,7 +147,9 @@ if [ "$MODE" = luks ]; then
 	# Verify greetd session & Plymouth handling on the installed rootfs
 	[ -L "$TARGET_MNT/etc/runit/runsvdir/default/greetd" ] || { echo "::error::missing greetd service link" >&2; exit 1; }
 	[ -f "$TARGET_MNT/etc/greetd/config.toml" ] || { echo "::error::missing greetd config.toml" >&2; exit 1; }
-	[ -f "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" ] || { echo "::error::missing greeter sudoers drop-in" >&2; exit 1; }
+	# /etc/sudoers.d is 0750 root:root, so an unprivileged test cannot even
+	# stat inside it; ask root, which is who sudo consults.
+	sudo test -f "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" || { echo "::error::missing greeter sudoers drop-in" >&2; exit 1; }
 	grep -q 'plymouth' "$TARGET_MNT/etc/rc.shutdown" || { echo "::error::missing plymouth splash in rc.shutdown" >&2; exit 1; }
 	grep -q '^\[initial_session\]' "$TARGET_MNT/etc/greetd/config.toml" || { echo "::error::missing greetd initial_session for luks install" >&2; exit 1; }
 	grep -q '^command = "/usr/share/toren/session/toren-session"' "$TARGET_MNT/etc/greetd/config.toml" || { echo "::error::missing toren-session initial command" >&2; exit 1; }
@@ -171,7 +173,8 @@ sudo test -s "$GRUB_CFG" || { echo "::error::no grub.cfg on the installed disk";
 # Verify greetd session & Plymouth handling on the installed rootfs
 [ -L "$TARGET_MNT/etc/runit/runsvdir/default/greetd" ] || { echo "::error::missing greetd service link" >&2; exit 1; }
 [ -f "$TARGET_MNT/etc/greetd/config.toml" ] || { echo "::error::missing greetd config.toml" >&2; exit 1; }
-[ -f "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" ] || { echo "::error::missing greeter sudoers drop-in" >&2; exit 1; }
+# /etc/sudoers.d is 0750 root:root; stat as root, as sudo would.
+sudo test -f "$TARGET_MNT/etc/sudoers.d/zz-toren-greeter" || { echo "::error::missing greeter sudoers drop-in" >&2; exit 1; }
 grep -q 'plymouth' "$TARGET_MNT/etc/rc.shutdown" || { echo "::error::missing plymouth splash in rc.shutdown" >&2; exit 1; }
 ! grep -q '^\[initial_session\]' "$TARGET_MNT/etc/greetd/config.toml" || { echo "::error::unexpected greetd initial_session on plain install" >&2; exit 1; }
 

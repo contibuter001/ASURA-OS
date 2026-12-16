@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -416,23 +417,27 @@ func pruneRevisions(paths Paths, keep int) error {
 	return nil
 }
 
-// giveToStateOwner chowns the given paths (recursively) to the owner of the
-// state directory when running as root and that owner is not root. Anything
-// else is a no-op.
+// giveToStateOwner chowns the state directory (recursively) to the user it
+// belongs to when running as root. Anything else is a no-op.
+//
+// The user is normally the directory's own owner. When the directory does not
+// exist yet, or a root update created it, there is no owner to read from the
+// filesystem; then the user who invoked sudo owns it. Leaving it root-owned is
+// not cosmetic: the user's services write their logs under it, so a root update
+// that ran before the user's own shell ever created the directory used to break
+// the desktop until someone chowned it by hand.
 func giveToStateOwner(state string, paths ...string) error {
 	if os.Geteuid() != 0 {
 		return nil
 	}
-	info, err := os.Stat(state)
-	if err != nil {
+	uid, gid, ok := stateOwner(state)
+	if !ok {
 		return nil
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid == 0 {
-		return nil
-	}
-	uid, gid := int(st.Uid), int(st.Gid)
-	for _, root := range paths {
+	// Walk the state directory itself, so the directory is handed over too,
+	// not just the files under it.
+	roots := append([]string{state}, paths...)
+	for _, root := range roots {
 		err := filepath.Walk(root, func(path string, _ os.FileInfo, err error) error {
 			if err != nil {
 				return err
@@ -443,9 +448,21 @@ func giveToStateOwner(state string, paths ...string) error {
 			return fmt.Errorf("update: giving %s to its owner: %w", root, err)
 		}
 	}
-	// The current-revision pointer sits at the state root.
-	for _, entry := range []string{revisionFile} {
-		_ = os.Lchown(filepath.Join(state, entry), uid, gid)
-	}
 	return nil
+}
+
+// stateOwner is the uid and gid the state directory belongs to: its own owner
+// when that is a user, otherwise the account that invoked sudo.
+func stateOwner(state string) (int, int, bool) {
+	if info, err := os.Stat(state); err == nil {
+		if st, ok := info.Sys().(*syscall.Stat_t); ok && st.Uid != 0 {
+			return int(st.Uid), int(st.Gid), true
+		}
+	}
+	uid, uidErr := strconv.Atoi(os.Getenv("SUDO_UID"))
+	gid, gidErr := strconv.Atoi(os.Getenv("SUDO_GID"))
+	if uidErr == nil && gidErr == nil && uid != 0 && gid != 0 {
+		return uid, gid, true
+	}
+	return 0, 0, false
 }
