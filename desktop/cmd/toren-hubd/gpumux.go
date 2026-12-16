@@ -28,11 +28,32 @@ func runGpuMux(args []string) error {
 		if len(args) < 2 {
 			return fmt.Errorf("gpu mux set needs hybrid|discrete")
 		}
-		cmd := exec.Command(bin, "mux", "set", args[1])
+		cmd := muxSetCommand(bin, args[1])
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	default:
 		return fmt.Errorf("unknown gpu mux command: %s", args[0])
 	}
+}
+
+// muxSetCommand builds the MUX write. The MUX node in sysfs is root's, and the
+// Hub runs as the user, so a plain call failed with "permission denied writing
+// to MUX node". The write goes through pkexec, which asks for the password the
+// way the charge limit does (pkexec toren power threshold); pkexec needs the
+// helper's absolute path. Root, or a helper named by ASURA_GPU_BIN (tests and
+// development), runs it directly.
+func muxSetCommand(bin, mode string) *exec.Cmd {
+	if os.Geteuid() == 0 || os.Getenv("ASURA_GPU_BIN") != "" {
+		return exec.Command(bin, "mux", "set", mode)
+	}
+	pkexec, err := exec.LookPath("pkexec")
+	if err != nil {
+		return exec.Command(bin, "mux", "set", mode)
+	}
+	abs, err := exec.LookPath(bin)
+	if err != nil {
+		abs = bin
+	}
+	return exec.Command(pkexec, abs, "mux", "set", mode)
 }
