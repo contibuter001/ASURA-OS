@@ -49,7 +49,7 @@ DialogListItem {
                     Layout.fillWidth: true
                     color: Appearance.colors.colOnSurfaceVariant
                     elide: Text.ElideRight
-                    text: root.device?.name || Translation.tr("Unknown device")
+                    text: BluetoothStatus.displayName(root.device) || Translation.tr("Unknown device")
                     textFormat: Text.PlainText
                 }
                 StyledText {

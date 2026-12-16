@@ -73,7 +73,7 @@ Singleton {
 
     // BlueZ Device1.Pair/Connect register no agent, so pairing or connecting
     // an unpaired/stale-bond device fails with br-connection-canceled or
-    // authorization errors. Drive bluetoothctl with NoInputNoOutput agent,
+    // authorization errors. Drive bluetoothctl with a KeyboardDisplay agent,
     // holding a scan during pairing, trusting, and retrying connect for HID/audio.
     function connectDevice(device) {
         if (!device || !device.address || isBusy(device) || linkProc.running || device.connected)
@@ -128,20 +128,27 @@ ensure_visible() {
     bluetoothctl scan off >/dev/null 2>&1 || true
 }
 
-# Interactive KeyboardDisplay + default-agent + trust-before-pair:
-# BLE HID devices (e.g. Logitech MX Master 2S) reject --agent NoInputNoOutput
-# with org.bluez.Error.AuthenticationFailed, and Intel AX201 drops SMP when
-# scanning concurrently. Keep one interactive bluetoothctl session open and
-# auto-confirm any (yes/no) prompt until pairing finishes.
+# One interactive bluetoothctl owns the agent for the whole bond.
+# It registers a KeyboardDisplay agent on startup, and "agent off" returns
+# as soon as UnregisterAgent is sent. The commands written behind it,
+# including pair, then run while that unregister is still in flight, so the
+# agent is already gone when the bond starts. BlueZ answers
+# "Failed to request default agent: org.bluez.Error.DoesNotExist" and the
+# device returns AuthenticationFailed. Leave the agent registered. Wait
+# until it is registered and is the default, then trust and pair.
+# stdbuf line-buffers stdout: bluetoothctl fully buffers a pipe, and the
+# next command must wait for the reply. BLE HID rejects NoInputNoOutput,
+# and Intel AX201 drops SMP while a scan is running, so discovery is stopped
+# first and any (yes/no) prompt is confirmed.
 do_pair() {
     ensure_visible
-    local d bp line clean out="" rc=1
+    local d bp line clean out="" rc=1 phase=waitagent tries=0
     d=$(mktemp -d)
     mkfifo "$d/in" "$d/out"
-    timeout 30 bluetoothctl <"$d/in" >"$d/out" 2>&1 &
+    timeout 30 stdbuf -oL -eL bluetoothctl --agent KeyboardDisplay <"$d/in" >"$d/out" 2>&1 &
     bp=$!
     exec 3>"$d/in"
-    printf 'power on\\npairable on\\nagent off\\nagent KeyboardDisplay\\ndefault-agent\\ntrust %s\\npair %s\\n' "$mac" "$mac" >&3
+    printf 'power on\\npairable on\\n' >&3
     while IFS= read -r line; do
         clean=$(printf '%s' "$line" | sed -E 's/\\x1B\\[[0-9;]*[A-Za-z]//g' | tr -d '\\r')
         out="$out$clean"'
@@ -149,6 +156,29 @@ do_pair() {
         case "$clean" in
             *"(yes/no)"*)
                 printf 'yes\\n' >&3
+                ;;
+            *"Agent registered"*|*"Agent is already registered"*)
+                if [ "$phase" = waitagent ]; then
+                    phase=waitdefault
+                    printf 'default-agent\\n' >&3
+                fi
+                ;;
+            *"Default agent request successful"*)
+                if [ "$phase" != pairing ]; then
+                    phase=pairing
+                    printf 'trust %s\\npair %s\\n' "$mac" "$mac" >&3
+                fi
+                ;;
+            *"No agent is registered"*|*"Failed to register agent"*|*"Failed to request default agent"*)
+                if [ "$phase" != pairing ] && [ "$tries" -lt 1 ]; then
+                    tries=$((tries + 1))
+                    phase=waitagent
+                    printf 'agent KeyboardDisplay\\n' >&3
+                elif [ "$phase" != pairing ]; then
+                    rc=1
+                    printf 'quit\\n' >&3
+                    break
+                fi
                 ;;
             *"Pairing successful"*|*"AlreadyExists"*|*"already paired"*|*"Paired: yes"*)
                 rc=0
@@ -270,17 +300,35 @@ exit 2
         }
     }
 
+    // BlueZ leaves Alias — Quickshell's `name` — equal to the device address,
+    // dashed or colon-separated, until a name is learned. The name the device
+    // itself reports is `deviceName`. A real alias wins; otherwise show that
+    // reported name, and only then the address.
+    function looksLikeAddress(value) {
+        return /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(value || "").trim());
+    }
+
+    function displayName(device) {
+        if (!device)
+            return "";
+        const alias = String(device.name || "");
+        if (alias.length > 0 && !looksLikeAddress(alias))
+            return alias;
+        const reported = String(device.deviceName || "");
+        if (reported.length > 0)
+            return reported;
+        if (alias.length > 0)
+            return alias;
+        return String(device.address || "");
+    }
+
     function sortFunction(a, b) {
-        // Ones with meaningful names before MAC addresses
-        const macRegex = /^([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}$/;
-        const aName = a?.name || "";
-        const bName = b?.name || "";
-        const aIsMac = macRegex.test(aName);
-        const bIsMac = macRegex.test(bName);
+        const aName = displayName(a);
+        const bName = displayName(b);
+        const aIsMac = looksLikeAddress(aName);
+        const bIsMac = looksLikeAddress(bName);
         if (aIsMac !== bIsMac)
             return aIsMac ? 1 : -1;
-
-        // Alphabetical by name
         return aName.localeCompare(bName);
     }
     property list<var> connectedDevices: Bluetooth.devices.values.filter(d => d.connected).sort(sortFunction)
