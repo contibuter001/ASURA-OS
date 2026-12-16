@@ -20,6 +20,12 @@ GREETD="$REPO_ROOT/session/greetd"
 SURFACE="$REPO_ROOT/session/greeter"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+# Keep the greeter's private runtime directories inside the test directory
+# instead of polluting the real /tmp.
+TMPDIR="$WORK/tmp"
+export TMPDIR
+mkdir -p "$TMPDIR"
+TEST_UID=$(/usr/bin/id -u)
 
 fail=0
 check() {
@@ -240,17 +246,37 @@ check "with no plymouthd running the greeter does not call sudo" $rc
 echo
 echo "checking the runtime directory fallback"
 
-mkdir -p "$WORK/tmp"
-export STUB_UID=4242
 export XDG_RUNTIME_DIR="$WORK/does-not-exist"
-export TMPDIR="$WORK/tmp"
 run_greeter >/dev/null
-unset STUB_UID XDG_RUNTIME_DIR TMPDIR
-expected="$WORK/tmp/toren-greeter.4242"
+unset XDG_RUNTIME_DIR
+expected="$TMPDIR/toren-greeter.$TEST_UID"
 rc=0; [ "$(cat "$WORK/runtime")" = "$expected" ] || rc=1
 check "without a runtime directory the greeter makes a private one under TMPDIR" $rc
 rc=0; [ "$(stat -c %a "$expected" 2>/dev/null || echo bad)" = "700" ] || rc=1
 check "the fallback runtime directory is private to the greeter user" $rc
+
+# The bug this guards against: at boot elogind's /run/user/$UID can exist and be
+# writable when the greeter checks it, then be replaced/hidden by a later mount
+# before Weston opens its socket. The private directory under TMPDIR must win
+# even when the inherited runtime directory is a perfectly good writable one.
+mkdir -m 700 "$WORK/inherited-runtime"
+export XDG_RUNTIME_DIR="$WORK/inherited-runtime"
+run_greeter >/dev/null
+unset XDG_RUNTIME_DIR
+rc=0; [ "$(cat "$WORK/runtime")" = "$expected" ] || rc=1
+check "the private TMPDIR runtime directory is preferred to an inherited one" $rc
+
+# Another user can pre-create the predictable path in /tmp. A symlink there
+# must never be followed as the runtime directory.
+rm -rf "$expected"
+mkdir -m 700 "$WORK/decoy-runtime"
+ln -s "$WORK/decoy-runtime" "$expected"
+export XDG_RUNTIME_DIR="$WORK/inherited-runtime"
+run_greeter >/dev/null
+unset XDG_RUNTIME_DIR
+rc=0; [ "$(cat "$WORK/runtime")" = "$WORK/inherited-runtime" ] || rc=1
+check "the greeter refuses a symlink at the private runtime path" $rc
+rm -f "$expected"
 
 # ----------------------------------------------------------------- the keymap
 echo

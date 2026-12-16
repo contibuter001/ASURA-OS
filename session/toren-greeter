@@ -16,17 +16,41 @@
 # screen is a machine nobody can get into.
 set -eu
 
-# greetd opens a PAM session and elogind creates XDG_RUNTIME_DIR, but the login
-# screen must come up even when that coordination failed: Weston needs a
-# private runtime directory for its socket.
-if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
-    _uid=$(id -u)
-    for _dir in "/run/user/$_uid" "${TMPDIR:-/tmp}/toren-greeter.$_uid"; do
-        if mkdir -p "$_dir" 2>/dev/null && chmod 0700 "$_dir" 2>/dev/null && [ -w "$_dir" ]; then
-            export XDG_RUNTIME_DIR="$_dir"
+# greetd opens a PAM session and elogind creates XDG_RUNTIME_DIR, but that path
+# cannot be trusted at boot: elogind can mount or replace /run/user after the
+# greeter starts, so /run/user/$UID may exist when checked and vanish before
+# Weston opens its socket. Always give the greeter a private directory under
+# TMPDIR first; only fall back to an inherited or /run/user directory if that
+# cannot be made. Weston needs the directory and its socket to stay on one
+# writable filesystem.
+_uid=$(id -u)
+_runtime=""
+_private="${TMPDIR:-/tmp}/toren-greeter.$_uid"
+_use_runtime() {
+    [ -n "$1" ] || return 1
+    [ ! -L "$1" ] || return 1
+    [ -d "$1" ] || return 1
+    _owner=$(stat -c %u "$1" 2>/dev/null || true)
+    [ "$_owner" = "$_uid" ] || return 1
+    chmod 0700 "$1" 2>/dev/null || return 1
+    _probe="$1/.toren-greeter-probe.$$"
+    (umask 077; : > "$_probe") 2>/dev/null || return 1
+    rm -f "$_probe" 2>/dev/null || true
+    return 0
+}
+if [ ! -L "$_private" ] && mkdir -p "$_private" 2>/dev/null; then
+    _use_runtime "$_private" && _runtime=$_private
+fi
+if [ -z "$_runtime" ]; then
+    for _dir in "${XDG_RUNTIME_DIR:-}" "/run/user/$_uid"; do
+        if [ "$_dir" != "$_private" ] && _use_runtime "$_dir"; then
+            _runtime=$_dir
             break
         fi
     done
+fi
+if [ -n "$_runtime" ]; then
+    export XDG_RUNTIME_DIR="$_runtime"
 fi
 
 # Keep a readable log of the current greeter attempt so diagnostics do not
