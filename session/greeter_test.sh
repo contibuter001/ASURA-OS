@@ -267,16 +267,46 @@ rc=0; [ "$(cat "$WORK/runtime")" = "$expected" ] || rc=1
 check "the private TMPDIR runtime directory is preferred to an inherited one" $rc
 
 # Another user can pre-create the predictable path in /tmp. A symlink there
-# must never be followed as the runtime directory.
+# must never be followed as the runtime directory, and the greeter must not
+# fall back to the inherited (/run/user) directory either: that is the race.
+# It makes a fresh private directory beside the fixed one instead.
 rm -rf "$expected"
 mkdir -m 700 "$WORK/decoy-runtime"
 ln -s "$WORK/decoy-runtime" "$expected"
 export XDG_RUNTIME_DIR="$WORK/inherited-runtime"
 run_greeter >/dev/null
 unset XDG_RUNTIME_DIR
-rc=0; [ "$(cat "$WORK/runtime")" = "$WORK/inherited-runtime" ] || rc=1
-check "the greeter refuses a symlink at the private runtime path" $rc
+got=$(cat "$WORK/runtime")
+rc=0
+case "$got" in
+    "$expected".??????) [ -d "$got" ] && [ ! -L "$got" ] && [ "$(stat -c %a "$got")" = 700 ] || rc=1 ;;
+    *) rc=1 ;;
+esac
+check "a symlink at the private path gives a fresh private directory, not the inherited one" $rc
 rm -f "$expected"
+rm -rf "$expected".??????
+
+# TMPDIR pointing under /run/user (the tree elogind remounts) is not used.
+mkdir -p "$WORK/runuser"
+TMPDIR=/run/user/$TEST_UID run_greeter >/dev/null
+rc=0; case "$(cat "$WORK/runtime")" in /run/user/*) rc=1 ;; esac
+check "a TMPDIR under /run/user is not used for the runtime directory" $rc
+rmdir "/tmp/toren-greeter.$TEST_UID" 2>/dev/null || true
+
+# ------------------------------------------------------------- the log history
+echo
+echo "checking that earlier greeter logs are kept"
+
+rm -f "$WORK/hist.log" "$WORK/hist.log".*
+for i in 1 2 3 4 5 6 7; do
+    ASURA_GREETER_LOG="$WORK/hist.log" run_greeter >/dev/null
+    printf 'attempt %s\n' "$i" >> "$WORK/hist.log"
+done
+ASURA_GREETER_LOG="$WORK/hist.log" run_greeter >/dev/null
+rc=0; grep -q '^attempt 7$' "$WORK/hist.log.1" && grep -q '^attempt 3$' "$WORK/hist.log.5" || rc=1
+check "a new start keeps the last attempts as greeter.log.1 to .5" $rc
+rc=0; [ ! -e "$WORK/hist.log.6" ] && ! grep -q '^attempt' "$WORK/hist.log" || rc=1
+check "no more than five old logs are kept, and the new log starts empty" $rc
 
 # ----------------------------------------------------------------- the keymap
 echo

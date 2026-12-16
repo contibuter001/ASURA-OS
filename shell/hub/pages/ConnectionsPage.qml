@@ -1184,17 +1184,30 @@ Item {
 
         // BlueZ hands the cache out unordered. connected first, then paired,
         // then named, nameless MACs last; a scan shouldn't churn useful rows.
+        // "Named" is the shared resolver's view (BtName): an alias that is only
+        // the address does not count, the name the device reports does.
+        function hasName(d) { return !!d && !BtName.looksLikeAddress(BtName.label(d)); }
         readonly property var devicesSorted: devices.slice().sort(function(a, b) {
             function rank(d) {
                 if (!d) return 3;
                 if (d.connected) return 0;
                 if (d.paired) return 1;
-                return (d.name && d.name.length) ? 2 : 3;
+                return bt.hasName(d) ? 2 : 3;
             }
             var r = rank(a) - rank(b);
             if (r !== 0) return r;
-            return String((a && a.name) || "").localeCompare(String((b && b.name) || ""));
+            return BtName.label(a).localeCompare(BtName.label(b));
         })
+        // Nearby devices that send no name show only an address. Most rotate a
+        // random private one (first byte 40-7F) for privacy -- phones, laptops,
+        // watches -- and cannot be told apart, so they are folded away until
+        // asked for. Headphones in pairing mode send their name and show.
+        property bool showUnnamed: false
+        readonly property var unnamedDevices: devicesSorted.filter(function(d) {
+            return d && !d.connected && !d.paired && !bt.hasName(d);
+        })
+        readonly property var devicesShown: showUnnamed ? devicesSorted
+            : devicesSorted.filter(function(d) { return unnamedDevices.indexOf(d) < 0; })
 
         property string pairingAddress: ""
         property string failedAddress: ""
@@ -1507,7 +1520,7 @@ Item {
                         spacing: Tokens.s2
 
                         Repeater {
-                            model: bt.devicesSorted
+                            model: bt.devicesShown
 
                             delegate: Column {
                                 id: dev
@@ -1646,6 +1659,14 @@ Item {
                                     text: I18n.tr("Pairing failed")
                                 }
                             }
+                        }
+
+                        Btn {
+                            visible: bt.unnamedDevices.length > 0
+                            text: bt.showUnnamed
+                                ? I18n.tr("Hide unnamed devices")
+                                : I18n.tr("Show %1 unnamed devices").arg(bt.unnamedDevices.length)
+                            onAct: bt.showUnnamed = !bt.showUnnamed
                         }
                     }
                 }

@@ -85,14 +85,16 @@ Scope {
                 }
             }
 
-            // Super+Tab: all workspaces and their windows (live previews).
+            // Super+Tab: the current workspace's windows, live, in a grid that
+            // fits the screen (ExposeWidget). OverviewWidget, the workspace
+            // filmstrip, is kept but not used here.
             Loader {
                 id: windowsLoader
                 anchors.centerIn: parent
                 active: columnLayout.windowsMode && GlobalStates.overviewOpen
                 visible: active
                 focus: active
-                sourceComponent: OverviewWidget {
+                sourceComponent: ExposeWidget {
                     screen: panelWindow.screen
                 }
             }

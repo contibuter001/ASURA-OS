@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
@@ -106,11 +107,32 @@ Item {
             Rectangle {
                 id: layoutCard
                 Layout.fillWidth: true
-                radius: 0
+                // The same raised card as the quick settings above it: 12px
+                // corners, a hairline edge and two-stop elevation.
+                radius: 12
                 color: Appearance.colors.colLayer1
                 border.width: 1
                 border.color: Appearance.colors.colOutlineVariant
-                implicitHeight: layoutCol.implicitHeight + 16
+                implicitHeight: layoutCol.implicitHeight + 24
+
+                RectangularShadow { // ambient
+                    z: -1
+                    anchors.fill: parent
+                    radius: layoutCard.radius
+                    blur: 24
+                    offset: Qt.vector2d(0, 8)
+                    color: Qt.rgba(0, 0, 0, 0.18)
+                    cached: true
+                }
+                RectangularShadow { // contact
+                    z: -1
+                    anchors.fill: parent
+                    radius: layoutCard.radius
+                    blur: 4
+                    offset: Qt.vector2d(0, 1)
+                    color: Qt.rgba(0, 0, 0, 0.22)
+                    cached: true
+                }
 
                 readonly property int workspaceId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 0
                 property var layouts: ({})
@@ -134,8 +156,8 @@ Item {
                 ColumnLayout {
                     id: layoutCol
                     anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 6
+                    anchors.margins: 12
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -153,7 +175,7 @@ Item {
                                 }
                             }
                             iconSize: 18
-                            color: Appearance.colors.colPrimary
+                            color: Appearance.colors.colOnLayer1
                         }
 
                         StyledText {
@@ -188,7 +210,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: -1 // joined segments: neighbouring borders overlap
+                        spacing: 6
 
                         Repeater {
                             model: [
@@ -198,39 +220,48 @@ Item {
                                 { id: "monocle", icon: "crop_square", label: Translation.tr("Monocle") },
                                 { id: "float", icon: "filter_none", label: Translation.tr("Float") }
                             ]
+                            // Toren monochrome tiles, as the quick settings: the
+                            // chosen layout is solid ink with paper text, the
+                            // others quiet tiles with a hairline edge.
                             delegate: Rectangle {
                                 id: btn
                                 required property var modelData
                                 required property int index
                                 Layout.fillWidth: true
-                                implicitHeight: 30
-                                radius: 0
-                                z: isSelected ? 1 : 0 // the accent border sits above its neighbours
+                                Layout.preferredWidth: 1 // equal widths
+                                implicitHeight: 48
+                                radius: 10
                                 readonly property bool isSelected: layoutCard.current === modelData.id || (layoutCard.current === "default" && modelData.id === "tile")
+                                readonly property color colInk: Appearance.colors.colOnLayer2
+                                readonly property color colPaper: Appearance.m3colors.m3surface
+                                readonly property color colText: isSelected ? colPaper : colInk
 
                                 color: isSelected
-                                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                                    : (btnMouse.containsMouse ? Appearance.colors.colLayer2 : "transparent")
-                                border.width: 1
-                                border.color: isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                                    ? (btnMouse.containsMouse ? ColorUtils.mix(colInk, colPaper, 0.9) : colInk)
+                                    : (btnMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2)
+                                border.width: isSelected ? 0 : 1
+                                border.color: Appearance.colors.colOutlineVariant
 
                                 Behavior on color {
                                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                                 }
 
-                                RowLayout {
+                                ColumnLayout {
                                     anchors.centerIn: parent
-                                    spacing: 3
+                                    spacing: 2
                                     MaterialSymbol {
+                                        Layout.alignment: Qt.AlignHCenter
                                         text: modelData.icon
-                                        iconSize: 15
-                                        color: btn.isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                        iconSize: 18
+                                        fill: btn.isSelected ? 1 : 0
+                                        color: btn.colText
                                     }
                                     StyledText {
+                                        Layout.alignment: Qt.AlignHCenter
                                         text: modelData.label
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: btn.isSelected ? Font.Bold : Font.Normal
-                                        color: btn.isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        font.weight: btn.isSelected ? Font.DemiBold : Font.Normal
+                                        color: btn.colText
                                     }
                                 }
 
