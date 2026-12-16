@@ -8,18 +8,10 @@ the compositor's window rule matches. `PAGE` is a navigation key (`displays`, `k
 and reaches the window as `ASURA_HUB_PAGE`. A running Hub is steered with
 `quickshell ipc -p .../hub.qml call nav open KEY` and closed with `call hub close`.
 
-The export-driven Toren page described below (`TorenPage.qml`, `PageView.qml`, `Editor.qml`,
-`Controls/`, `Toren.qml`, `GVariant.qml`) is routed as the `toren` section (`Hub.qml`'s `groups`
-list and `pageFile()` special case; `session/toren-hub toren` opens it). It is the only page for
-the GSettings keys the Go registry owns — today the idle
-timeouts. The idle timeouts also have editors on the Lockscreen page, which writes the same
-keys; the Toren page remains the registry's own surface, and its edits apply at once rather
-than through the Hub's action bar, so it is full-bleed and has no FILES entry. Its editors
-(`Editor.qml`, `Controls/`) draw with the Ui kit's `Tokens`, like every other page here —
-they previously read a `Theme` token API (`inkPrimary`, `space1`, `radiusPill`, …) that no
-singleton in the tree defines any more, which is why the page could not load. The settings
-window is sharp-edged throughout: `hub.qml` binds `Tokens.radiusOverride`/`radiusCardOverride`
-to 0 for its own process (true circles — switch knobs, status dots — stay round).
+The idle timeouts (`org.toren.desktop.idle-*`) are edited on the Lockscreen page; the old
+`toren` section, which showed only those, now opens it. The settings window is sharp-edged
+throughout: `hub.qml` binds `Tokens.radiusOverride`/`radiusCardOverride` to 0 for its own
+process (true circles — switch knobs, status dots — stay round).
 
 A Quickshell configuration's root is the directory of the file it is started on, so the entry file,
 `../hub.qml`, is at the shell's root, where `qs.*` resolves. Everything else is here.
@@ -30,123 +22,10 @@ A Quickshell configuration's root is the directory of the file it is started on,
 | The pages                                       | `pages/` (one file per rail entry), their rows in `schema/`                                        |
 | Page chrome shared by them                      | `SchemaPage.qml`, `SettingsSheet.qml`, `Combos.js`, `fuzzy.js`                                     |
 | The daemon, as the Hub sees it                  | `Singletons/` (`Settings.qml` is the `toren-shell` socket)                                         |
-| The Toren page (the `toren` section)            | `TorenPage.qml`, drawn with `PageView.qml`, `Editor.qml`, `Controls/`, `Toren.qml`, `GVariant.qml` |
 
 Hub pages edit `shell.json` through the daemon and the compositor files through `toren-hubd`.
-The Toren page's store is the other one: GSettings, written only through `toren config set`. The
-export puts a control only for a setting something reads (today the idle timeouts); the rest are on the `Unread`
+GSettings is written only through `toren config set`. `toren config export` puts a control only for a setting something reads (today the idle timeouts); the rest are on the `Unread`
 list in `desktop/internal/hub`, with the reason, and come off it when something starts reading them.
-
-## Where the Toren pages come from
-
-Nowhere in this directory. `TorenPage.qml` runs `toren config export`, which writes the page registry
-as JSON, and draws what it is given: the pages, the keys on each page, the type of each key, the
-permitted values of an enum, the range of a number, and the current value of everything.
-
-That is the whole design. A Hub whose QML lists its own pages is a second copy of the registry, and
-a second copy agrees with the first until somebody edits one of them — after which a page shows
-settings it does not own, or a setting has no page at all, which is the exact fault the invariant
-in `desktop/internal/hub` reports. Adding a setting to the Hub means adding a key to a schema and
-putting it on a page in Go. Nothing in this directory has to be touched.
-
-The registry is read once, when the page is first opened, and not watched. It changes when the package is upgraded,
-and a settings window that has to be told about it is a settings window that can be running against
-a stale list.
-
-## The control API
-
-An editor is an item with one required property:
-
-```qml
-Editor {
-    required property var key
-}
-```
-
-`key` is one entry of the export:
-
-| Field                            | What it is                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| `schema`, `name`                 | The setting's identity, as the tool names it.                                        |
-| `type`                           | The GVariant type: `s`, `i`, `b`, `as`, or the name of an enum.                      |
-| `control`                        | Which editor the setting is edited with: `switch`, `spin`, `choice`, `list`, `text`. |
-| `value`                          | The current value, as a GVariant literal in text form.                               |
-| `default`                        | The schema's default, in the same spelling.                                          |
-| `summary`                        | One line describing the setting.                                                     |
-| `minimum`, `maximum`, `hasRange` | The bounds of a number, when the schema declares them.                               |
-| `choices`                        | The nicks of an enum, in the schema's order.                                         |
-
-The editor is given its key as it is loaded:
-
-```qml
-Loader {
-    id: control
-    Component.onCompleted: control.setSource(
-        view.editorFor(row.modelData),
-        { key: row.modelData })
-}
-```
-
-That is not a style. A required property has to be initialised while the object that declares it is
-being created, and setting the key after the load is too late: the editor has already failed to be
-created by then, and the loader ends in `Loader.Error` with nothing in it. The page gives the key
-over at creation, so every binding in the editor is right from the first frame.
-
-## The editors
-
-Five, one for each kind of setting the schemas use. Each is an `Editor` with a name of its own, and
-each says the same thing the tool would say if it were asked.
-
-| Editor          | What it edits                                                                                             | What it will not do                                                                                                                                                                                      |
-| --------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SwitchControl` | A boolean. A track that is an outline over a well when the setting is off and a filled bar when it is on. | It will not read a boolean as `'true'`. The export writes a boolean bare, and a switch that looked for the quotes would show every boolean in the desktop as off.                                        |
-| `SpinControl`   | An integer, with a field and two buttons.                                                                 | It will not invent a range. A key that declares bounds is stepped between them and says so; a key that declares none is given none, and the tool decides what the schema accepts.                        |
-| `ChoiceControl` | An enum, as a list of the schema's own nicks.                                                             | It will not show the first choice when the stored value is not one of them. It says what the value is instead, because a control that shows a value the setting does not have is showing a lie.          |
-| `TextControl`   | A string, as a field.                                                                                     | It will not write what it was given. A GVariant string is quoted on the way in and on the way out, and a path that names a file that is not there says so under the field.                               |
-| `ListControl`   | A list of strings, as a row per item.                                                                     | It will not split the list on commas. A GVariant tuple is parsed and written by the dialect, so an item with a comma in it and an item with an apostrophe in it both come back as the item that went in. |
-
-## The dialect
-
-Every value is a GVariant literal in text form, and the two directions do not spell the same value
-the same way.
-
-| Type    | The export writes                                  | The tool takes |
-| ------- | -------------------------------------------------- | -------------- |
-| `s`     | `'file:///usr/share/toren/backgrounds/wallhaven-jeeq.png'` | the same       |
-| `i`     | `32`                                               | the same       |
-| `b`     | `true`                                             | the same       |
-| `as`    | `['workspaces', 'clock']`                          | the same       |
-| an enum | `'top'`                                            | `top`          |
-
-The enum is the exception, and it is the one that matters. The export quotes the nick because that
-is how GVariant spells a string, and the tool compares what it is given against the schema's nicks,
-so a quoted nick is not a nick and the write is refused. Every enum write failed until the control
-was changed to send the bare one.
-
-`GVariant.qml` is where that rule lives, along with the quoting and the parsing. The list is parsed
-rather than split, because a comma inside a quoted element belongs to the element and an apostrophe
-inside one belongs to the element: a list edited as one line of comma-separated text cannot say
-where one item ends and the next begins, and the mangled list is what gets written back.
-
-## The write path
-
-One writer: `Toren.set(key, value)`, which runs `toren config set` and nothing else. The editors
-never touch dconf.
-
-The writes are queued and run one at a time. A process that is given a second command while it is
-running belongs to neither write, and the value on screen would be one of two.
-
-Each write reports back, and the report is what the editor acts on:
-
-- **Refused.** The tool's own message is shown under the control, and the editor goes back to the
-  value the tool last accepted. A value on screen is a claim about the setting, and a refused write
-  did not change the setting.
-- **Accepted.** The value becomes the one the editor falls back to.
-
-A write that failed quietly is a setting that looks changed and is not, and the tool's refusal is a
-line on stderr that nobody reads. That is the whole reason the outcome is published rather than
-thrown: a QML exception in a settings window takes the window down, and the user who just changed
-a setting is left with no way to find out why it did not change.
 
 ## How it is drawn
 
@@ -168,8 +47,7 @@ setting, which turns a page into a page of boxes and makes the eye find the left
 row.
 
 **The token set, and only the token set.** Every colour, radius and size comes from this shell's
-own theme: the page through the kit's `Appearance`, which is the bridge onto `Theme`, and the editors
-through `Theme` itself. The bridge is the same ink, the same surfaces and the same radius scale
+own theme, through the kit's `Appearance`, which is the bridge onto `Theme`. The bridge is the same ink, the same surfaces and the same radius scale
 under the names the vendored components already use, so the two are one vocabulary and not two. A
 literal in this directory is a colour that survives a theme change without being noticed.
 

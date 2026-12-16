@@ -40,6 +40,8 @@ func normalizeSection(section string) string {
 	switch section {
 	case "bar", "frame", "bar-studio", "desktop", "widgets", "launcher", "profile", "recording":
 		return "desktop-shell"
+	case "toren": // held only the idle timeouts, which Lockscreen edits
+		return "lockscreen"
 	}
 	return section
 }

@@ -152,7 +152,7 @@ func setPowerProfile(profile string) int {
 		governor = "performance"
 		epp = "performance"
 		platformProfile = "performance"
-	case "battery", "bat", "powersave":
+	case "battery", "bat", "powersave", "power-saver", "eco":
 		governor = "powersave"
 		epp = "power"
 		platformProfile = "quiet"
@@ -199,8 +199,8 @@ func setPowerProfile(profile string) int {
 		return exitOK
 	}
 
-	fmt.Printf("Power profile requested: %s (requires toren-sysd or root privileges)\n", profile)
-	return exitOK
+	fmt.Fprintf(os.Stderr, "toren power profile: could not apply %s: toren-sysd is not running and this needs root\n", profile)
+	return exitFail
 }
 
 func getBatteryThreshold() int {

@@ -113,7 +113,7 @@ Item {
                 color: Appearance.colors.colLayer1
                 border.width: 1
                 border.color: Appearance.colors.colOutlineVariant
-                implicitHeight: layoutCol.implicitHeight + 16
+                implicitHeight: layoutCol.implicitHeight + 10
 
                 RectangularShadow { // ambient
                     z: -1
@@ -153,141 +153,74 @@ Item {
                     onLoadFailed: layoutCard.layouts = {}
                 }
 
-                ColumnLayout {
+                // One slim line: the label, then one icon per layout. The name
+                // and the workspace it applies to are in each button's tooltip.
+                RowLayout {
                     id: layoutCol
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
-                    spacing: 6
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 6
+                    anchors.topMargin: 5
+                    anchors.bottomMargin: 5
+                    spacing: 4
 
-                    RowLayout {
+                    StyledText {
                         Layout.fillWidth: true
-                        spacing: 6
-
-                        MaterialSymbol {
-                            text: {
-                                switch (layoutCard.current) {
-                                    case "tile": return "dashboard";
-                                    case "scroll": return "view_week";
-                                    case "master": return "view_quilt";
-                                    case "monocle": return "crop_square";
-                                    case "float": return "filter_none";
-                                    default: return "dashboard";
-                                }
-                            }
-                            iconSize: 18
-                            color: Appearance.colors.colOnLayer1
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: Translation.tr("Window layout")
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer1
-                        }
-
-                        StyledText {
-                            text: Translation.tr("Workspace %1 ·").arg(layoutCard.workspaceId)
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
-
-                        StyledText {
-                            text: {
-                                switch (layoutCard.current) {
-                                    case "tile": return Translation.tr("Tiling");
-                                    case "scroll": return Translation.tr("Scrolling");
-                                    case "master": return Translation.tr("Master");
-                                    case "monocle": return Translation.tr("Monocle");
-                                    case "float": return Translation.tr("Floating");
-                                    default: return Translation.tr("Default");
-                                }
-                            }
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
+                        Layout.alignment: Qt.AlignVCenter
+                        text: Translation.tr("Layout")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer1
+                        elide: Text.ElideRight
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
+                    Repeater {
+                        model: [
+                            { id: "tile", icon: "dashboard", label: Translation.tr("Tile") },
+                            { id: "scroll", icon: "view_week", label: Translation.tr("Scroll") },
+                            { id: "master", icon: "view_quilt", label: Translation.tr("Master") },
+                            { id: "monocle", icon: "crop_square", label: Translation.tr("Monocle") },
+                            { id: "float", icon: "filter_none", label: Translation.tr("Float") }
+                        ]
+                        // the chosen layout is solid ink, the others flat until hovered
+                        delegate: Rectangle {
+                            id: btn
+                            required property var modelData
+                            required property int index
+                            implicitWidth: 34
+                            implicitHeight: 24
+                            radius: 7
+                            readonly property bool isSelected: layoutCard.current === modelData.id || (layoutCard.current === "default" && modelData.id === "tile")
+                            readonly property color colInk: Appearance.colors.colOnLayer2
+                            readonly property color colPaper: Appearance.m3colors.m3surface
 
-                        Repeater {
-                            model: [
-                                { id: "tile", icon: "dashboard", label: Translation.tr("Tile") },
-                                { id: "scroll", icon: "view_week", label: Translation.tr("Scroll") },
-                                { id: "master", icon: "view_quilt", label: Translation.tr("Master") },
-                                { id: "monocle", icon: "crop_square", label: Translation.tr("Monocle") },
-                                { id: "float", icon: "filter_none", label: Translation.tr("Float") }
-                            ]
-                            // Toren monochrome tiles, as the quick settings: the
-                            // chosen layout is solid ink with paper text, the
-                            // others quiet tiles with a hairline edge.
-                            delegate: Rectangle {
-                                id: btn
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1 // equal widths
-                                // one slim line: icon and name side by side
-                                implicitHeight: 30
-                                radius: 8
-                                readonly property bool isSelected: layoutCard.current === modelData.id || (layoutCard.current === "default" && modelData.id === "tile")
-                                readonly property color colInk: Appearance.colors.colOnLayer2
-                                readonly property color colPaper: Appearance.m3colors.m3surface
-                                readonly property color colText: isSelected ? colPaper : colInk
+                            color: isSelected
+                                ? (btnMouse.containsMouse ? ColorUtils.mix(colInk, colPaper, 0.9) : colInk)
+                                : (btnMouse.containsMouse ? Appearance.colors.colLayer2Hover : "transparent")
 
-                                color: isSelected
-                                    ? (btnMouse.containsMouse ? ColorUtils.mix(colInk, colPaper, 0.9) : colInk)
-                                    : (btnMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2)
-                                border.width: isSelected ? 0 : 1
-                                border.color: Appearance.colors.colOutlineVariant
+                            Behavior on color {
+                                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                            }
 
-                                Behavior on color {
-                                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                                }
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: btn.modelData.icon
+                                iconSize: 16
+                                fill: btn.isSelected ? 1 : 0
+                                color: btn.isSelected ? btn.colPaper : btn.colInk
+                            }
 
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    width: Math.min(implicitWidth, btn.width - 8)
-                                    spacing: 4
-                                    MaterialSymbol {
-                                        Layout.alignment: Qt.AlignVCenter
-                                        text: modelData.icon
-                                        iconSize: 15
-                                        fill: btn.isSelected ? 1 : 0
-                                        color: btn.colText
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignVCenter
-                                        Layout.fillWidth: true
-                                        // only the icon when the tile is too narrow for both
-                                        visible: btn.width >= 64
-                                        elide: Text.ElideRight
-                                        text: modelData.label
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
-                                        font.weight: btn.isSelected ? Font.DemiBold : Font.Normal
-                                        color: btn.colText
-                                    }
-                                }
+                            MouseArea {
+                                id: btnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Quickshell.execDetached(["toren", "layout", "set", btn.modelData.id])
+                            }
 
-                                MouseArea {
-                                    id: btnMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Quickshell.execDetached(["toren", "layout", "set", modelData.id]);
-                                    }
-                                }
-
-                                StyledToolTip {
-                                    extraVisibleCondition: btnMouse.containsMouse
-                                    text: modelData.label
-                                }
+                            StyledToolTip {
+                                extraVisibleCondition: btnMouse.containsMouse
+                                text: Translation.tr("%1 · workspace %2").arg(btn.modelData.label).arg(layoutCard.workspaceId)
                             }
                         }
                     }
