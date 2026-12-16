@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
@@ -17,10 +18,12 @@ PanelWindow {
     color: "transparent"
     visible: false
 
-    // Super+Tab opens the same grid but leaves it up: arrows or Tab move,
-    // Enter or a click goes to the window, Escape or Super+Tab closes it.
+    // Super+Tab opens the same grid on the next window; each Super+Tab (or
+    // arrow) moves along, letting go of Super goes to the chosen window, and
+    // Enter or a click does too. Escape closes it and stays put.
     // Alt+Tab focuses on each step and hides once Alt is let go.
     property bool sticky: false
+    property bool chooseWhenLoaded: false
     WlrLayershell.keyboardFocus: switcher.visible && switcher.sticky
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -51,8 +54,11 @@ PanelWindow {
                 const last = switcher.windows.length - 1;
                 switcher.selected = switcher.selected < 0 ? last : Math.min(switcher.selected, last);
                 switcher.token = "";
-                if (switcher.sticky)
+                if (switcher.sticky) {
+                    if (switcher.chooseWhenLoaded)
+                        switcher.choose();
                     return;
+                }
                 dwell.restart();
                 switcher.focusSelected();
             }
@@ -116,18 +122,20 @@ PanelWindow {
         dwell.stop();
         switcher.visible = false;
         switcher.sticky = false;
+        switcher.chooseWhenLoaded = false;
     }
 
-    // Super+Tab: open the grid and leave it up, on the current window.
+    // Super+Tab: open the grid on the next window, or move along if it is up.
     function toggleOverview(): void {
         if (switcher.visible) {
-            switcher.dismiss();
+            switcher.step(1);
             return;
         }
         dwell.stop();
         switcher.sticky = true;
+        switcher.chooseWhenLoaded = false;
         switcher.windows = [];
-        switcher.selected = 0;
+        switcher.selected = 1;
         switcher.token = "";
         switcher.token = String(Date.now());
         switcher.visible = true;
@@ -139,6 +147,11 @@ PanelWindow {
             switcher.selected = (switcher.selected + direction + switcher.windows.length) % switcher.windows.length;
     }
     function choose(): void {
+        if (switcher.windows.length === 0) {
+            // Super let go before the list arrived: go once it has
+            switcher.chooseWhenLoaded = true;
+            return;
+        }
         switcher.focusSelected();
         switcher.dismiss();
     }
@@ -172,6 +185,15 @@ PanelWindow {
                 return;
             }
             event.accepted = true;
+        }
+        // letting go of Super goes to the chosen window
+        Keys.onReleased: event => {
+            if (!switcher.sticky)
+                return;
+            if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Meta) {
+                switcher.choose();
+                event.accepted = true;
+            }
         }
     }
 
