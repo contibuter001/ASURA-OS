@@ -1043,9 +1043,10 @@ var hexColour = regexp.MustCompile(`"#[0-9a-fA-F]{6}"`)
 // colourExemptions are the files allowed to name a colour, and why.
 //
 // Theme.qml is where colours come from, so naming one there is the definition
-// rather than a departure from it. IdleOverlay.qml is a scrim: it darkens
-// whatever is behind it, so it has to be black regardless of the palette, and a
-// scrim tinted by the palette would tint the wallpaper along with the desktop.
+// rather than a departure from it. screensaver.qml is the idle curtain (it took
+// over from the old shell's IdleOverlay.qml scrim): it covers the screen in
+// black whatever the theme is, with its clock in fixed greys on that black, and
+// a curtain tinted by the palette would be a light screen in light mode.
 //
 // The file is not called Palette.qml because `Palette` is a name QML already
 // has: a file of that name in the shell's own directory is shadowed by it, and
@@ -1054,7 +1055,7 @@ var hexColour = regexp.MustCompile(`"#[0-9a-fA-F]{6}"`)
 // about what the shell can call its own things.
 var colourExemptions = map[string]string{
 	"Theme.qml":       "the theme itself",
-	"IdleOverlay.qml": "a scrim, which has to be black whatever the theme is",
+	"screensaver.qml": "the idle curtain, which has to be black whatever the theme is",
 }
 
 // checkHardcodedColours asserts that no surface names a colour of its own.
