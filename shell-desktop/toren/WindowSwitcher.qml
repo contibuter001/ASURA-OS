@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
@@ -98,113 +99,185 @@ PanelWindow {
         switcher.visible = false;
     }
 
+    // ── Alt+Tab as a grid of live windows that fits the screen ──────────
+    // Every window `toren windows` lists, in its order, drawn live
+    // (ScreencopyView) and kept to its own shape, laid out in rows. The row
+    // count that makes the windows largest is chosen, and no window is drawn
+    // larger than it is, so everything fits inside the screen.
+
+    // the toplevel behind each window, for its live picture
+    function toplevelFor(address: string): var {
+        const tops = ToplevelManager.toplevels.values;
+        for (let i = 0; i < tops.length; i++)
+            if (`0x${tops[i].HyprlandToplevel?.address}` === address)
+                return tops[i];
+        return null;
+    }
+    function sizeFor(w: var): var {
+        const d = HyprlandData.windowByAddress[w?.address] ?? w;
+        return {
+            width: Math.max(1, d?.size?.[0] ?? 16),
+            height: Math.max(1, d?.size?.[1] ?? 9)
+        };
+    }
+
+    readonly property real outerMargin: 64
+    readonly property real gap: 20
+    readonly property real titleSpace: 28
+    readonly property real areaWidth: Math.max(100, switcher.width - outerMargin * 2)
+    readonly property real areaHeight: Math.max(100, switcher.height - outerMargin * 2)
+
+    readonly property var cells: {
+        const items = switcher.windows.map(w => switcher.sizeFor(w));
+        const n = items.length;
+        if (n === 0)
+            return [];
+        let maxNatural = 0;
+        for (const it of items)
+            maxNatural = Math.max(maxNatural, it.height);
+        let best = { rows: [], height: -1 };
+        for (let r = 1; r <= n; r++) {
+            const perRow = Math.ceil(n / r);
+            const rows = [];
+            for (let s = 0; s < n; s += perRow) {
+                const row = [];
+                for (let j = s; j < Math.min(n, s + perRow); j++)
+                    row.push(j);
+                rows.push(row);
+            }
+            let h = (areaHeight - gap * (rows.length - 1)) / rows.length - titleSpace;
+            for (const row of rows) {
+                let aspect = 0;
+                for (const j of row)
+                    aspect += items[j].width / items[j].height;
+                h = Math.min(h, (areaWidth - gap * (row.length - 1)) / aspect);
+            }
+            h = Math.min(h, maxNatural);
+            if (h > best.height)
+                best = { rows: rows, height: h };
+        }
+        const out = new Array(n);
+        const rowBlock = best.height + titleSpace;
+        const total = best.rows.length * rowBlock + (best.rows.length - 1) * gap;
+        let y = outerMargin + (areaHeight - total) / 2;
+        for (const row of best.rows) {
+            let rowWidth = gap * (row.length - 1);
+            for (const j of row)
+                rowWidth += items[j].width / items[j].height * best.height;
+            let x = outerMargin + (areaWidth - rowWidth) / 2;
+            for (const j of row) {
+                const w = items[j].width / items[j].height * best.height;
+                out[j] = { x: x, y: y, width: w, height: best.height };
+                x += w + gap;
+            }
+            y += rowBlock + gap;
+        }
+        return out;
+    }
+
+    // a light dim behind the windows
     Rectangle {
-        id: card
-        anchors.centerIn: parent
-        readonly property int tileW: 108
-        readonly property int tileH: 112
-        readonly property int gap: 8
-        readonly property int pad: 16
-        readonly property int maxCols: Math.max(1, Math.floor((switcher.width - 80 - pad * 2 + gap) / (tileW + gap)))
-        readonly property int cols: Math.max(1, Math.min(switcher.windows.length, maxCols))
-        readonly property int rows: Math.max(1, Math.ceil(switcher.windows.length / cols))
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.35)
+    }
 
-        width: cols * tileW + Math.max(0, cols - 1) * gap + pad * 2
-        height: Math.min(rows * tileH + Math.max(0, rows - 1) * gap + pad * 2, switcher.height - 80)
-        radius: 16
-        color: Appearance.colors.colLayer0
-        border.width: 1
-        border.color: Appearance.colors.colLayer0Border
+    Repeater {
+        model: switcher.windows
 
-        Flow {
-            anchors.centerIn: parent
-            width: card.cols * card.tileW + Math.max(0, card.cols - 1) * card.gap
-            spacing: card.gap
+        delegate: Item {
+            id: cell
+            required property var modelData
+            required property int index
+            readonly property var rect: switcher.cells[index] ?? ({ x: 0, y: 0, width: 0, height: 0 })
+            readonly property bool picked: index === switcher.selected
+            readonly property string cls: modelData["class"] || ""
+            readonly property string wsName: (modelData.workspace ?? {}).name ?? ""
 
-            Repeater {
-                model: switcher.windows
+            x: rect.x
+            y: rect.y
+            width: rect.width
+            height: rect.height + switcher.titleSpace
 
+            // the live window, rounded
+            Rectangle {
+                id: frame
+                width: cell.width
+                height: cell.rect.height
+                radius: 10
+                clip: true
+                color: Appearance.colors.colLayer1
+
+                // the app icon while the picture arrives, or if it cannot
+                IconImage {
+                    anchors.centerIn: parent
+                    implicitSize: Math.min(48, frame.height / 3)
+                    source: switcher.iconFor(cell.cls)
+                }
+                ScreencopyView {
+                    anchors.fill: parent
+                    captureSource: switcher.visible ? switcher.toplevelFor(cell.modelData.address) : null
+                    live: true
+                }
+
+                // its workspace, in the corner
                 Rectangle {
-                    id: tile
-                    required property var modelData
-                    required property int index
-
-                    width: card.tileW
-                    height: card.tileH
-                    radius: 12
-
-                    readonly property string cls: modelData["class"] || ""
-                    readonly property string appLabel: cls || modelData.title || ""
-                    readonly property string iconSource: switcher.iconFor(cls)
-                    readonly property string wsName: (modelData.workspace ?? {}).name ?? ""
-                    readonly property bool picked: index === switcher.selected
-
-                    color: picked ? Appearance.colors.colSecondaryContainer : "transparent"
-                    border.width: picked ? 2 : 0
-                    border.color: Appearance.colors.colPrimary
-
-                    Rectangle {
-                        visible: tile.wsName !== ""
-                        anchors.top: parent.top
-                        anchors.right: parent.right
-                        anchors.topMargin: 6
-                        anchors.rightMargin: 6
-                        width: Math.max(18, wsText.implicitWidth + 8)
-                        height: 18
-                        radius: 9
-                        color: tile.picked ? Appearance.colors.colPrimary : Appearance.colors.colLayer1
-
-                        Text {
-                            id: wsText
-                            anchors.centerIn: parent
-                            text: tile.wsName
-                            color: tile.picked ? Appearance.m3colors.m3onPrimary : Appearance.colors.colSubtext
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    IconImage {
-                        id: appIcon
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: 18
-                        implicitSize: 48
-                        source: tile.iconSource
-                        visible: source !== "" && status === Image.Ready
-                    }
-
-                    Rectangle {
-                        anchors.centerIn: appIcon
-                        width: 44
-                        height: 44
-                        radius: 10
-                        visible: !appIcon.visible
-                        color: Appearance.colors.colLayer1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: (tile.appLabel || "?").slice(0, 1).toUpperCase()
-                            color: Appearance.colors.colOnLayer0
-                            font.pixelSize: 20
-                            font.weight: Font.Bold
-                        }
-                    }
-
+                    visible: cell.wsName !== ""
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 8
+                    width: Math.max(22, wsText.implicitWidth + 12)
+                    height: 22
+                    radius: 6
+                    color: cell.picked ? Appearance.colors.colOnLayer0 : Appearance.colors.colLayer0
                     Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        anchors.bottomMargin: 10
-                        text: tile.appLabel
-                        color: tile.picked ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
-                        font.pixelSize: 12
-                        font.weight: tile.picked ? Font.DemiBold : Font.Normal
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
+                        id: wsText
+                        anchors.centerIn: parent
+                        text: cell.wsName
+                        color: cell.picked ? Appearance.m3colors.m3surface : Appearance.colors.colOnLayer0
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
                     }
+                }
+            }
+            // the chosen window: an ink ring, no colour
+            Rectangle {
+                anchors.fill: frame
+                anchors.margins: -4
+                radius: 14
+                color: "transparent"
+                border.width: cell.picked ? 2 : 0
+                border.color: Appearance.colors.colOnLayer0
+            }
+
+            // icon and title under it
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: cell.rect.height + 8
+                spacing: 6
+                IconImage {
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitSize: 16
+                    source: switcher.iconFor(cell.cls)
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, cell.width - 22)
+                    elide: Text.ElideRight
+                    text: cell.modelData.title || cell.cls
+                    color: cell.picked ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                    font.pixelSize: 12
+                    font.weight: cell.picked ? Font.DemiBold : Font.Normal
+                }
+            }
+
+            MouseArea {
+                width: cell.width
+                height: cell.rect.height
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    switcher.selected = cell.index;
+                    switcher.focusSelected();
+                    switcher.dismiss();
                 }
             }
         }
