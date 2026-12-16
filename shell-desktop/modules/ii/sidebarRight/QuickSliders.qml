@@ -17,16 +17,17 @@ Rectangle {
 
     implicitWidth: contentItem.implicitWidth + root.horizontalPadding * 2
     implicitHeight: contentItem.implicitHeight + root.verticalPadding * 2
-    radius: 0
+    // The same card as the quick settings above it (AbstractQuickPanel).
+    radius: 12
     border.width: 1
     border.color: Appearance.colors.colOutlineVariant
     color: Appearance.colors.colLayer1
-    property real verticalPadding: 6
-    property real horizontalPadding: 10
+    property real verticalPadding: 12
+    property real horizontalPadding: 12
 
     Column {
         id: contentItem
-        spacing: 4
+        spacing: 8
         anchors {
             fill: parent
             leftMargin: root.horizontalPadding
@@ -104,12 +105,19 @@ Rectangle {
 
     component QuickSlider: StyledSlider { 
         id: quickSlider
-        trackRadius: 0
-        unsharpenRadius: 0
+        // Monochrome: the filled part is ink, the rest a quiet track, and the
+        // icon flips to paper where it sits on the ink.
+        trackRadius: 8
+        unsharpenRadius: 2
+        highlightColor: Appearance.colors.colOnLayer2
+        handleColor: Appearance.colors.colOnLayer2
+        trackColor: Appearance.colors.colLayer2
+        dotColor: Appearance.colors.colOnLayer2
+        dotColorHighlighted: Appearance.m3colors.m3surface
         required property string materialSymbol
         property string secondaryMaterialSymbol
-        configuration: StyledSlider.Configuration.S
-        implicitHeight: 26
+        configuration: StyledSlider.Configuration.M
+        implicitHeight: 36 // the M handle is 36px tall
         stopIndicatorValues: []
         dividerValues: secondaryMaterialSymbol.length > 0 ? [secondaryIcon.iconLocation] : []
         
@@ -122,7 +130,7 @@ Rectangle {
                 rightMargin: nearFull ? 12 : 8
             }
             iconSize: 16
-            color: nearFull ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+            color: nearFull ? Appearance.m3colors.m3surface : Appearance.colors.colOnLayer2
             text: quickSlider.materialSymbol
 
             Behavior on color {
@@ -144,7 +152,7 @@ Rectangle {
                 rightMargin: nearIcon ? 12 : (1 - iconLocation) * quickSlider.effectiveDraggingWidth + quickSlider.rightPadding + 8
             }
             iconSize: 16
-            color: quickSlider.value >= iconLocation - 0.1 ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+            color: quickSlider.value >= iconLocation - 0.1 ? Appearance.m3colors.m3surface : Appearance.colors.colOnLayer2
             text: secondaryMaterialSymbol
 
             Behavior on color {

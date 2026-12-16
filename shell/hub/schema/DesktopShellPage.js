@@ -1292,7 +1292,7 @@ var rows = [
         "ctl": "sw",
         "label": "Quick sliders",
         "desc": "Volume and brightness sliders in the right sidebar",
-        "def": false
+        "def": true
     },
     {
         "tab": "Tools",
