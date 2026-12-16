@@ -16,6 +16,8 @@ import Quickshell.Hyprland
 WindowDialog {
     id: root
     backgroundHeight: 600
+    // Devices with no name (only an address) are folded away until asked for.
+    property bool showUnnamed: false
 
     WindowDialogTitle {
         text: Translation.tr("Bluetooth devices")
@@ -44,7 +46,9 @@ WindowDialog {
         animateAppearance: false
 
         model: ScriptModel {
-            values: BluetoothStatus.friendlyDeviceList
+            values: root.showUnnamed
+                ? BluetoothStatus.friendlyDeviceList.concat(BluetoothStatus.unnamedDevices)
+                : BluetoothStatus.friendlyDeviceList
         }
         delegate: BluetoothDeviceItem {
             required property BluetoothDevice modelData
@@ -67,6 +71,14 @@ WindowDialog {
 
         Item {
             Layout.fillWidth: true
+        }
+
+        DialogButton {
+            visible: BluetoothStatus.unnamedDevices.length > 0
+            buttonText: root.showUnnamed
+                ? Translation.tr("Hide unnamed")
+                : Translation.tr("Show %1 unnamed").arg(BluetoothStatus.unnamedDevices.length)
+            onClicked: root.showUnnamed = !root.showUnnamed
         }
 
         DialogButton {
