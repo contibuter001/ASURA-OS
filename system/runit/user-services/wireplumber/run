@@ -14,4 +14,16 @@ else
 fi
 # Give pipewire a brief instant if starting concurrently
 sleep 0.1
+
+# Toren's Bluetooth audio preferences live under the user's toren/apps tree;
+# WirePlumber reads only ~/.config/wireplumber/wireplumber.conf.d. Link the
+# file in unless the user already has one at that name.
+_cfg_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+_src="$_cfg_home/toren/apps/wireplumber/wireplumber.conf.d/51-toren-bluetooth.conf"
+[ -r "$_src" ] || _src="/usr/share/toren/apps/wireplumber/wireplumber.conf.d/51-toren-bluetooth.conf"
+_dst="$_cfg_home/wireplumber/wireplumber.conf.d/51-toren-bluetooth.conf"
+if [ -r "$_src" ] && [ ! -e "$_dst" ] && [ ! -L "$_dst" ]; then
+	mkdir -p "${_dst%/*}" 2>/dev/null && ln -s "$_src" "$_dst" 2>/dev/null || true
+fi
+
 exec wireplumber

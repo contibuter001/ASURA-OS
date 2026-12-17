@@ -227,6 +227,10 @@ graphics-and-media:
     - vulkan-loader
     - pipewire
     - wireplumber
+    # PipeWire's BlueZ backend (libspa-bluez5). WirePlumber's run_depends omit
+    # it, so without this package a Bluetooth headset pairs and connects, then
+    # drops: no audio device or profile can be created and the headset retries.
+    - libspa-bluetooth
     - pavucontrol
     - alsa-utils
     - alsa-plugins

@@ -220,13 +220,18 @@ fi
 btc 10 trust "$mac" >/dev/null 2>&1
 cout=$(connect_try) && exit 0
 
-# Existing bond failed (e.g. device forgot keys): clear and re-bond once.
-bluetoothctl remove "$mac" >/dev/null 2>&1
-sleep 1
-pout=$(do_pair)
-paired_ok "$pout" || { reason "$pout"; exit 1; }
-btc 10 trust "$mac" >/dev/null 2>&1
-cout=$(connect_try) && exit 0
+# Existing bond failed. Retry from scratch only when BlueZ says the key is
+# stale; a headset that is off or out of range reports "not available" or a
+# timeout, and removing its bond then would drop it from the device list.
+if grep -qiE 'AuthenticationFailed|AuthenticationRejected|AuthenticationCanceled|key-missing|br-connection-key|Not paired' <<<"$cout"; then
+    bluetoothctl remove "$mac" >/dev/null 2>&1
+    sleep 1
+    pout=$(do_pair)
+    paired_ok "$pout" || { reason "$pout"; exit 1; }
+    btc 10 trust "$mac" >/dev/null 2>&1
+    cout=$(connect_try) && exit 0
+fi
+
 reason "$cout"
 exit 2
 `;
