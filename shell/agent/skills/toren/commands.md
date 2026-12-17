@@ -9,7 +9,7 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | Command | What it does |
 | --- | --- |
 | `toren layout [status]` | The current workspace's layout. |
-| `toren layout set tile\|scroll\|master\|monocle\|float\|default [--workspace ID]` | Set one workspace's layout (`default` follows Settings → Window Manager → Layout). Also in the power menu and on the bar's layout mark. |
+| `toren layout set tile\|scroll\|master\|monocle\|float\|default [--workspace ID]` | Set one workspace's layout (`default` follows Settings → Window Manager → Layout). With `--workspace all` it sets every workspace. Also in the power menu and on the bar's layout mark. |
 | `toren layout next\|prev` | Cycle the current workspace's layout. |
 | `toren theme set [NAME]` | Switch to a named look (wallpaper, light or dark, colours); no NAME lists them. |
 | `toren theme current` | The palette in use. |

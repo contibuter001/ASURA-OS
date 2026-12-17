@@ -153,8 +153,9 @@ Item {
                     onLoadFailed: layoutCard.layouts = {}
                 }
 
-                // One slim line: the label, then one icon per layout. The name
-                // and the workspace it applies to are in each button's tooltip.
+                // One slim line: the label, then one icon per layout. The
+                // chosen one is solid ink; clicking sets it for every
+                // workspace.
                 RowLayout {
                     id: layoutCol
                     anchors.fill: parent
@@ -215,12 +216,12 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Quickshell.execDetached(["toren", "layout", "set", btn.modelData.id])
+                                onClicked: Quickshell.execDetached(["toren", "layout", "set", btn.modelData.id, "--workspace", "all"])
                             }
 
                             StyledToolTip {
                                 extraVisibleCondition: btnMouse.containsMouse
-                                text: Translation.tr("%1 · workspace %2").arg(btn.modelData.label).arg(layoutCard.workspaceId)
+                                text: btn.modelData.label
                             }
                         }
                     }

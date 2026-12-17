@@ -29,7 +29,9 @@ Window Manager → Layout). Change it with `toren layout set NAME` (or
 after the bar's workspaces. The choice is kept in
 `~/.config/toren/layouts.json` and written to
 `~/.config/toren/hyprland/layouts.lua`; float floats the workspace's windows
-and switching away tiles back the ones it floated.
+and switching away tiles back the ones it floated. The quick settings'
+layout row passes `--workspace all`, so its pick sets the layout for every
+workspace.
 
 ## The settings window
 

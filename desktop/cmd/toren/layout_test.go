@@ -161,3 +161,50 @@ func TestLayoutRejectsUnknown(t *testing.T) {
 		t.Errorf("set spiral = %d, want %d", code, exitUsage)
 	}
 }
+
+func TestLayoutSetAllWorkspaces(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+
+	fake := runnertest.New().
+		Out("hyprctl workspaces -j", `[{"id":1,"name":"1"},{"id":2,"name":"2"}]`).
+		Out("hyprctl reload", "ok").
+		Out("hyprctl -r eval return true", "ok").
+		Out("notify-send -a Toren -r 47213 -t 1500 -i view-grid-symbolic Workspace 1: Tiling layout", "").
+		Out("notify-send -a Toren -r 47213 -t 1500 -i view-grid-symbolic Workspace 2: Tiling layout", "")
+	var out, errOut bytes.Buffer
+	if code := layoutMain([]string{"set", "tile", "--workspace", "all"}, &out, &errOut, fake.Run); code != exitOK {
+		t.Fatalf("set tile --workspace all = %d: %s", code, errOut.String())
+	}
+	st := loadLayoutState(layoutStatePath())
+	if st.Workspaces["1"] != "tile" || st.Workspaces["2"] != "tile" {
+		t.Errorf("state = %v, want both workspaces set to tile", st.Workspaces)
+	}
+}
+
+func TestLayoutSetAllWorkspacesFloat(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+
+	clients := `[{"address":"0xa","floating":false,"workspace":{"id":1}},{"address":"0xb","floating":true,"workspace":{"id":1}}]`
+	fake := runnertest.New().
+		Out("hyprctl workspaces -j", `[{"id":1,"name":"1"}]`).
+		Out("hyprctl reload", "ok").
+		Out("hyprctl -r eval return true", "ok").
+		Out("hyprctl -j clients", clients).
+		Out(`hyprctl dispatch hl.dsp.window.float({ action = "enable", window = "address:0xa" })`, "ok").
+		Out("notify-send -a Toren -r 47213 -t 1500 -i view-grid-symbolic Workspace 1: Floating layout", "")
+	var out, errOut bytes.Buffer
+	if code := layoutMain([]string{"set", "float", "--workspace", "all"}, &out, &errOut, fake.Run); code != exitOK {
+		t.Fatalf("set float --workspace all = %d: %s", code, errOut.String())
+	}
+	if !fake.Ran(`hyprctl dispatch hl.dsp.window.float({ action = "enable", window = "address:0xa" })`) {
+		t.Error("the tiled window was not floated")
+	}
+	st := loadLayoutState(layoutStatePath())
+	if st.Workspaces["1"] != "float" {
+		t.Errorf("state = %v, want workspace 1 float", st.Workspaces)
+	}
+}

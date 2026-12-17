@@ -30,7 +30,7 @@ import (
 )
 
 func init() {
-	register("layout", "the current workspace's layout: tile, scroll, master, monocle or float", torenLayout)
+	register("layout", "the current workspace's layout: tile, scroll, master, monocle or float; --workspace all applies to every workspace", torenLayout)
 }
 
 const layoutUsage = `Usage: toren layout [status]
@@ -38,7 +38,8 @@ const layoutUsage = `Usage: toren layout [status]
        toren layout next|prev|toggle-float [--workspace ID]
 
 Each workspace has its own layout. A workspace without one follows the default
-tiling layout (Settings -> Window Manager -> Layout).
+tiling layout (Settings -> Window Manager -> Layout). Pass --workspace all to
+apply the command to every workspace instead of the current one.
 
   tile     windows split the screen (dwindle)
   scroll   windows sit in a row wider than the screen; scroll through them
@@ -216,6 +217,25 @@ func activeWorkspaceID(run runner.Func) (string, error) {
 	return strconv.Itoa(ws.ID), nil
 }
 
+// allWorkspaces lists every workspace ID Hyprland knows about.
+func allWorkspaces(run runner.Func) ([]string, error) {
+	out, err := run("hyprctl", "workspaces", "-j")
+	if err != nil {
+		return nil, fmt.Errorf("cannot ask Hyprland for the workspaces: %s", runner.Reason(err))
+	}
+	var ws []struct {
+		ID int `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(out), &ws); err != nil {
+		return nil, fmt.Errorf("cannot read the workspace list: %s", err)
+	}
+	ids := make([]string, 0, len(ws))
+	for _, w := range ws {
+		ids = append(ids, strconv.Itoa(w.ID))
+	}
+	return ids, nil
+}
+
 // defaultTiling is Hyprland's general:layout, for status output.
 func defaultTiling(run runner.Func) string {
 	out, err := run("hyprctl", "-j", "getoption", "general:layout")
@@ -278,6 +298,26 @@ func layoutMain(args []string, out, errOut io.Writer, run runner.Func) int {
 		ws = id
 	}
 
+	if ws == "all" {
+		// --workspace all: the command applies to every workspace.
+		ids, err := allWorkspaces(run)
+		if err != nil {
+			fmt.Fprintln(errOut, "toren layout:", err)
+			return exitFail
+		}
+		for _, id := range ids {
+			if code := layoutOne(id, verb, rest, st, out, errOut, run); code != exitOK {
+				return code
+			}
+		}
+		return exitOK
+	}
+
+	return layoutOne(ws, verb, rest, st, out, errOut, run)
+}
+
+// layoutOne applies a verb to a single workspace.
+func layoutOne(ws, verb string, rest []string, st layoutState, out, errOut io.Writer, run runner.Func) int {
 	current, own := st.Workspaces[ws]
 	switch verb {
 	case "status":
