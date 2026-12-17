@@ -31,19 +31,19 @@ const (
 )
 
 type ShellConfig struct {
-	Theme        string `json:"theme"`
-	IconTheme    string `json:"icon_theme"`
+	Theme     string `json:"theme"`
+	IconTheme string `json:"icon_theme"`
 	// Modern font fields (preferred when set, written by Toren Settings UI)
-	FontFamily   string `json:"fontFamily"`
-	FontSize     int    `json:"fontSize"`
+	FontFamily string `json:"fontFamily"`
+	FontSize   int    `json:"fontSize"`
 	// Legacy fields for backward compatibility with older shell.json
-	FontName     string `json:"font_name"`
-	FontSizeLegacy int   `json:"font_size"`
-	DarkMode     bool   `json:"dark_mode"`
-	BorderRadius int    `json:"border_radius"`
-	GapsIn       int    `json:"gaps_in"`
-	GapsOut      int    `json:"gaps_out"`
-	PowerMode    string `json:"power_mode"`
+	FontName       string `json:"font_name"`
+	FontSizeLegacy int    `json:"font_size"`
+	DarkMode       bool   `json:"dark_mode"`
+	BorderRadius   int    `json:"border_radius"`
+	GapsIn         int    `json:"gaps_in"`
+	GapsOut        int    `json:"gaps_out"`
+	PowerMode      string `json:"power_mode"`
 }
 
 type UserIPCRequest struct {
