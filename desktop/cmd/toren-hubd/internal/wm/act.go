@@ -34,15 +34,14 @@ var capsManifest = []Capability{
 	CapTiledLayout,
 }
 
-// windowRuleActions are the neutral window-rule action ids genWindowRule and
-// genLayerRule accept, in the order the Hub offers them. It is the source the
-// window-rules editor reads, so a control is never shown for a property the
-// config writer would drop.
+// windowRuleActions are the neutral window-rule action ids genWindowRule accepts.
+// Layer-only actions (blur, noanim, blurpopups, xray, abovelock, ignorealpha,
+// dimaround) are handled by genLayerRule and are not window rules.
 var windowRuleActions = []string{
 	"float", "tile", "pin", "fullscreen", "maximize", "center", "immediate",
 	"pseudo", "norounding", "noborder", "opacity", "size", "move", "workspace",
-	"idleinhibit", "suppressevent", "blur", "noanim", "blurpopups", "xray",
-	"abovelock", "ignorealpha", "dimaround",
+	"idleinhibit", "suppressevent", "noanim", "nodim", "noblur", "noshadow",
+	"nofocus", "stayfocused", "keepaspectratio",
 }
 
 func hyprlandCaps() Caps {

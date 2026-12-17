@@ -52,12 +52,7 @@ Item {
         "autoPowerSaverOnBattery": true,
         "reduceMotion": false,
         "disableBlur": false,
-        "disableShadows": false,
-        "liveWallpaper60": false,
-        "pauseLiveWallpaperWhenFullscreen": true,
-        "unloadWidgetsWhenCovered": true,
-        "unloadLauncherWhenIdle": true,
-        "unloadOverviewWhenIdle": true
+        "disableShadows": false
     })
 
     // the keys the compositor itself reads; a Save touching one reloads it.
@@ -103,12 +98,7 @@ Item {
             "autoPowerSaverOnBattery": cfgA.autoPowerSaverOnBattery,
             "reduceMotion": cfgA.reduceMotion,
             "disableBlur": cfgA.disableBlur,
-            "disableShadows": cfgA.disableShadows,
-            "liveWallpaper60": cfgA.liveWallpaper60,
-            "pauseLiveWallpaperWhenFullscreen": cfgA.pauseLiveWallpaperWhenFullscreen,
-            "unloadWidgetsWhenCovered": cfgA.unloadWidgetsWhenCovered,
-            "unloadLauncherWhenIdle": cfgA.unloadLauncherWhenIdle,
-            "unloadOverviewWhenIdle": cfgA.unloadOverviewWhenIdle
+            "disableShadows": cfgA.disableShadows
         };
     }
 
@@ -194,11 +184,6 @@ Item {
             property bool reduceMotion: false
             property bool disableBlur: false
             property bool disableShadows: false
-            property bool liveWallpaper60: false
-            property bool pauseLiveWallpaperWhenFullscreen: true
-                property bool unloadWidgetsWhenCovered: true
-            property bool unloadLauncherWhenIdle: true
-            property bool unloadOverviewWhenIdle: true
         }
 
         Component.onCompleted: if (!cfg.text()) cfg.writeAdapter()

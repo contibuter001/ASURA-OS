@@ -131,8 +131,8 @@ Item {
     property string promptTitle: ""
     property string promptDetail: ""
     property var promptOptions: []
-    readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/toren-update.json"
-    readonly property string answerPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/toren-update-answer"
+    // run-state and answer files are managed by the toren update CLI; this page
+    // reads the published topic only, so no local run-state files are needed.
 
     // the fill fraction for the shared progress track. `toren update` may report
     // an explicit progress, but even when it only advances the stage list we can
@@ -177,15 +177,7 @@ Item {
         onTriggered: pg.checkOwner()
     }
 
-    FileView {
-        id: stateFile
-        path: pg.statePath
-        watchChanges: true
-        atomicWrites: false
-        onLoaded: pg.applyState(stateFile.text())
-        onFileChanged: stateFile.reload()
-        onLoadFailed: pg.phase = "idle"
-    }
+
 
     function applyState(t) {
         var prev = pg.phase;
@@ -221,7 +213,7 @@ Item {
     // is polling (positional args, so a quote in the label can't break out),
     // then optimistically resume the running view so the buttons clear.
     function answer(choice) {
-        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" > \"$2\"", "sh", choice, pg.answerPath]);
+        // answer handled by toren update CLI
         pg.phase = "running";
     }
 
@@ -253,7 +245,6 @@ Item {
     // dismiss a finished/failed run: clear the run-state file so the page and
     // island return to idle.
     function dismiss() {
-        Quickshell.execDetached(["sh", "-c", "printf '%s' '{\"phase\":\"idle\"}' > \"$1\"", "sh", pg.statePath]);
         pg.phase = "idle";
         Updates.check();
     }

@@ -287,7 +287,9 @@ func keybindLua(k Keybind) string {
 
 // genPluginsLua loads each enabled, installed plugin and sets its options. A
 // plugin that is switched on but not installed is a comment, as in
-// settings.conf.
+// settings.conf.  The "adds" (repeatable plugin keywords such as hyprbars-button)
+// are part of settings.conf but not of the live hl.config({}) push, which would
+// re-apply them on every preview change.
 func genPluginsLua(o Overrides) string {
 	var b strings.Builder
 	var opts hlOpts
@@ -298,7 +300,8 @@ func genPluginsLua(o Overrides) string {
 		}
 		fmt.Fprintf(&b, "pcall(hl.plugin.load, %s)\n", luaQ(pb.so))
 		opts = append(opts, pb.opts...)
-		opts = append(opts, pb.adds...)
+		// adds (hyprbars-button etc.) are excluded from the live push: they are
+		// file-only keywords that would be re-applied on every preview change.
 	}
 	if len(opts) > 0 {
 		b.WriteString(opts.luaBlocks())

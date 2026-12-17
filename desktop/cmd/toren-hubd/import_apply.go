@@ -96,12 +96,12 @@ func applyImport(dec decisions) (applyResult, error) {
 			if len(userConf) > 0 {
 				// user.conf is the user's own file and wins over the generated ones;
 				// the overlay copy keeps it across a materialize.
-				target := filepath.Join(wm.HyprConfigDir(), "user.conf")
+				target := filepath.Join(wm.HyprConfigDir(), "user.lua")
 				body := headerComment("#", ts, dec.Source) + strings.Join(userConf, "\n") + "\n"
 				content := upsertBlock(readFileOr(target), ts, body, "#")
 				writes = append(writes,
 					pendingWrite{path: target, content: []byte(content), confCheck: true},
-					pendingWrite{path: filepath.Join(wm.UserEditsHyprDir(), "user.conf"), content: []byte(content)})
+					pendingWrite{path: filepath.Join(wm.UserEditsHyprDir(), "user.lua"), content: []byte(content)})
 			}
 		}
 	}
@@ -110,7 +110,7 @@ func applyImport(dec decisions) (applyResult, error) {
 	if included(dec, "kitty") {
 		if p, ok := findConfig(dec.Source, "kitty", "kitty.conf"); ok {
 			body := headerComment("#", ts, dec.Source) + ensureTrailingNL(readFileOr(p))
-			writes = append(writes, layerWrite("kitty", "user.conf", "#", ts, body))
+			writes = append(writes, layerWrite("kitty", "user.lua", "#", ts, body))
 		}
 	}
 	if included(dec, "fish") {
@@ -136,7 +136,7 @@ func applyImport(dec decisions) (applyResult, error) {
 			parts = append(parts, fmt.Sprintf("# --- %s ---\n", it.Raw)+ensureTrailingNL(readFileOr(filepath.Join(ga.Path, it.Raw))))
 		}
 		body := headerComment("#", ts, dec.Source) + strings.Join(parts, "")
-		writes = append(writes, layerWrite(ga.ID, "user.conf", "#", ts, body))
+		writes = append(writes, layerWrite(ga.ID, "user.lua", "#", ts, body))
 	}
 
 	// --- persist the ingested binds/rules into desktop.json -------------------
@@ -535,7 +535,7 @@ func confContentOK(b []byte) bool {
 	if err != nil {
 		return true
 	}
-	f, err := os.CreateTemp("", "toren-import-*.conf")
+	f, err := os.CreateTemp("", "toren-import-*.lua")
 	if err != nil {
 		return true
 	}
