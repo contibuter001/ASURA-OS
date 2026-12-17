@@ -33,8 +33,12 @@ const (
 type ShellConfig struct {
 	Theme        string `json:"theme"`
 	IconTheme    string `json:"icon_theme"`
+	// Modern font fields (preferred when set, written by Toren Settings UI)
+	FontFamily   string `json:"fontFamily"`
+	FontSize     int    `json:"fontSize"`
+	// Legacy fields for backward compatibility with older shell.json
 	FontName     string `json:"font_name"`
-	FontSize     int    `json:"font_size"`
+	FontSizeLegacy int   `json:"font_size"`
 	DarkMode     bool   `json:"dark_mode"`
 	BorderRadius int    `json:"border_radius"`
 	GapsIn       int    `json:"gaps_in"`
@@ -158,9 +162,20 @@ func (d *UserDaemon) applyAllSettings() {
 	d.mu.RUnlock()
 
 	// 1. GTK 3 & GTK 4 settings.ini
+	// Prefer modern fontFamily/fontSize; fall back to legacy font_name/font_size
+	fontName := cfg.FontName
+	fontSize := cfg.FontSize
+	if cfg.FontFamily != "" {
+		fontName = cfg.FontFamily
+	}
+	if cfg.FontSize > 0 {
+		fontSize = cfg.FontSize
+	} else if cfg.FontSizeLegacy > 0 {
+		fontSize = cfg.FontSizeLegacy
+	}
 	home := os.Getenv("HOME")
 	gtkThemes := fmt.Sprintf("[Settings]\ngtk-theme-name=%s\ngtk-icon-theme-name=%s\ngtk-font-name=%s %d\ngtk-application-prefer-dark-theme=%d\n",
-		cfg.Theme, cfg.IconTheme, cfg.FontName, cfg.FontSize, boolToInt(cfg.DarkMode))
+		cfg.Theme, cfg.IconTheme, fontName, fontSize, boolToInt(cfg.DarkMode))
 
 	for _, dir := range []string{filepath.Join(home, ".config", "gtk-3.0"), filepath.Join(home, ".config", "gtk-4.0")} {
 		_ = os.MkdirAll(dir, 0755)
@@ -171,7 +186,18 @@ func (d *UserDaemon) applyAllSettings() {
 	if _, err := exec.LookPath("gsettings"); err == nil {
 		_ = exec.Command("gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", cfg.Theme).Run()
 		_ = exec.Command("gsettings", "set", "org.gnome.desktop.interface", "icon-theme", cfg.IconTheme).Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.desktop.interface", "font-name", fmt.Sprintf("%s %d", cfg.FontName, cfg.FontSize)).Run()
+		// Prefer modern fontFamily/fontSize; fall back to legacy font_name/font_size
+		fontName := cfg.FontName
+		fontSize := cfg.FontSize
+		if cfg.FontFamily != "" {
+			fontName = cfg.FontFamily
+		}
+		if cfg.FontSize > 0 {
+			fontSize = cfg.FontSize
+		} else if cfg.FontSizeLegacy > 0 {
+			fontSize = cfg.FontSizeLegacy
+		}
+		_ = exec.Command("gsettings", "set", "org.gnome.desktop.interface", "font-name", fmt.Sprintf("%s %d", fontName, fontSize)).Run()
 		if cfg.DarkMode {
 			_ = exec.Command("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark").Run()
 		} else {

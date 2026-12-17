@@ -633,6 +633,16 @@ func diffOptions(o Overrides, follow bool) hlOpts {
 		out.set("animations:enabled", false)
 	}
 	out = append(out, scrollingOptions(o)...)
+	// WobblyWindows and WindowStyle: written to settings.conf via diffOptions
+		if a.WobblyWindows {
+		out.set("animations:windows_move", 1)
+		}
+		switch a.WindowStyle {
+		case "slide", "gnomed":
+			out.set("animation:windowsIn", "1,2,default," + a.WindowStyle)
+			out.set("animation:windowsOut", "1,2,default," + a.WindowStyle)
+		default:
+		}
 	return out
 }
 
@@ -715,6 +725,16 @@ func fullOptions(o Overrides, follow bool) hlOpts {
 	out.set("gestures:workspace_swipe_create_new", in.SwipeCreateNew)
 	out.set("gestures:workspace_swipe_distance", in.SwipeDistance)
 	out.set("animations:enabled", a.Animations)
+	// WobblyWindows and WindowStyle: written to settings.conf via fullOptions
+		if a.WobblyWindows {
+		out.set("animations:windows_move", 1)
+		}
+		switch a.WindowStyle {
+		case "slide", "gnomed":
+			out.set("animation:windowsIn", "1,2,default," + a.WindowStyle)
+			out.set("animation:windowsOut", "1,2,default," + a.WindowStyle)
+		default:
+		}
 	out.set("dwindle:preserve_split", dw.PreserveSplit)
 	out.set("dwindle:smart_split", dw.SmartSplit)
 	out.set("dwindle:smart_resizing", dw.SmartResizing)
