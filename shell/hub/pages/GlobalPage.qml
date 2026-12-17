@@ -87,7 +87,8 @@ Item {
     }
     Process {
         id: shellRestart
-        command: ["sh", "-c", "toren-user-services restart quickshell 2>/dev/null || pkill -HUP toren-shell 2>/dev/null || true"]
+        // toren-shell reload restarts the quickshell user service (sv restart)
+        command: ["sh", "-c", "toren-shell reload 2>/dev/null || sv restart \"${SVDIR:-$HOME/.config/service}/quickshell\" 2>/dev/null || true"]
     }
     // set-timezone talks to systemd-timedated over D-Bus; the shipped polkit
     // rule authorises it for the active user, so no password prompt.

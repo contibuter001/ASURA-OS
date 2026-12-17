@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.Ui
 import qs.Ui.Singletons
 import "../Singletons"
+import qs.Services as Svc
 
 // Performance (DESIGN.md section 11, ADVANCED). The tweaks that trade a little
 // eye-candy, idle animation or resident memory for lower CPU, GPU and RAM use.
@@ -229,7 +230,12 @@ Item {
     // row, instead of drawing a switch nothing on this desktop reads.
     // Blur, shadows and motion are set on the Window Manager page; this page
     // only turns them down (low power, the power profile).
+    // The two POWER switches act on power-profiles-daemon's profile (the shell
+    // daemon watches it); with no such daemon running there is nothing for them
+    // to follow, so they stay out of the page.
+    readonly property var ppdRows: ["powerProfileEffects", "autoPowerSaverOnBattery"]
     readonly property var visibleSchema: pg.schema.filter(function (r) {
+        if (pg.ppdRows.indexOf(r.key) >= 0 && !Svc.PowerProfiles.available) return false;
         return Settings.supports(r.caps);
     })
 

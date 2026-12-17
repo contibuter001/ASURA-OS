@@ -163,17 +163,6 @@ var rows = [
     },
     {
         "tab": "Bar & dock",
-        "group": "WORKSPACES",
-        "key": "bar.workspaces.shown",
-        "ctl": "step",
-        "label": "Workspaces shown",
-        "desc": "How many workspaces the bar lists",
-        "def": 10,
-        "from": 1,
-        "to": 20
-    },
-    {
-        "tab": "Bar & dock",
         "group": "TRAY",
         "key": "tray.filterPassive",
         "ctl": "sw",
@@ -240,15 +229,6 @@ var rows = [
         "unit": "%",
         "from": 50,
         "to": 100
-    },
-    {
-        "tab": "Bar & dock",
-        "group": "INDICATORS",
-        "key": "bar.workspaces.monochromeIcons",
-        "ctl": "sw",
-        "label": "Monochrome workspace icons",
-        "desc": "Draws workspace icons in one colour",
-        "def": true
     },
     {
         "tab": "Bar & dock",

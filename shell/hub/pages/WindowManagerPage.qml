@@ -49,7 +49,6 @@ Item {
         case "desktop.appearance.blurVibrancyDarkness":
             return d["desktop.appearance.blurEnabled"] === true;
         case "desktop.appearance.shadowSharp": case "desktop.appearance.shadowScale": case "desktop.appearance.shadowColor":
-        case "desktop.appearance.shadowSpread": case "desktop.appearance.shadowOffsetX": case "desktop.appearance.shadowOffsetY":
             return d["desktop.appearance.shadowEnabled"] === true;
         }
         return true;
