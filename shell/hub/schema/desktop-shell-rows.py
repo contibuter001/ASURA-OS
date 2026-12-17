@@ -152,7 +152,6 @@ row("Bar & dock", "POSITION", "bar.vertical", "sw", "Vertical bar", "Stands the 
 row("Bar & dock", "SHAPE", "bar.showBackground", "sw", "Bar background", "Off leaves the bar's items floating on the wallpaper")
 row("Bar & dock", "POSITION", "bar.autoHide.pushWindows", "sw", "Make room for the hidden bar", "Windows move aside when the hidden bar comes back")
 row("Bar & dock", "POSITION", "bar.autoHide.showWhenPressingSuper.enable", "sw", "Show while holding Super", "The hidden bar comes back while the Super key is held")
-row("Bar & dock", "WORKSPACES", "bar.workspaces.shown", "step", "Workspaces shown", "How many workspaces the bar lists", **{"from": 1, "to": 20})
 row("Bar & dock", "TRAY", "tray.filterPassive", "sw", "Hide idle tray icons", "Hides tray icons of apps that say they have nothing to show")
 
 row("Look", "DESKTOP CLOCK", "widgets.clockEnabled", "sw", "Clock on the desktop", "The clock drawn on the wallpaper", store="widgets", **{"def": True})
@@ -194,7 +193,6 @@ row("Bar & dock", "POSITION", "bar.autoHide.showWhenPressingSuper.delay", "step"
 row("Bar & dock", "RESOURCES", "bar.resources.cpuWarningThreshold", "step", "CPU warning", "Warns in the resources popup above this load", unit="%", **{"from": 50, "to": 100})
 row("Bar & dock", "RESOURCES", "bar.resources.memoryWarningThreshold", "step", "Memory warning", "Warns in the resources popup above this use", unit="%", **{"from": 50, "to": 100})
 row("Bar & dock", "RESOURCES", "bar.resources.swapWarningThreshold", "step", "Swap warning", "Warns in the resources popup above this use", unit="%", **{"from": 50, "to": 100})
-row("Bar & dock", "INDICATORS", "bar.workspaces.monochromeIcons", "sw", "Monochrome workspace icons", "Draws workspace icons in one colour")
 row("Bar & dock", "TRAY", "tray.showItemId", "sw", "Show tray item ids", "Adds each tray item's id to its tooltip")
 row("Bar & dock", "TRAY", "tray.invertPinnedItems", "sw", "Invert pinned tray items", "Makes the pinned list a blocklist instead of a whitelist")
 
