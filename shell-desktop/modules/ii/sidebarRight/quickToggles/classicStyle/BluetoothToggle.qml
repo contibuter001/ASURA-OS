@@ -22,9 +22,6 @@ QuickToggleButton {
         GlobalStates.sidebarRightOpen = false
     }
     StyledToolTip {
-        text: Translation.tr("%1 | Right-click to configure").arg(
-            (BluetoothStatus.displayName(BluetoothStatus.firstActiveDevice) || Translation.tr("Bluetooth"))
-            + (BluetoothStatus.activeDeviceCount > 1 ? ` +${BluetoothStatus.activeDeviceCount - 1}` : "")
-            )
+        text: Translation.tr("%1 | Right-click to configure").arg(BluetoothStatus.toggleLabel)
     }
 }

@@ -18,6 +18,12 @@ Singleton {
     readonly property BluetoothDevice firstActiveDevice: Bluetooth.defaultAdapter?.devices.values.find(device => device.connected) ?? null
     readonly property int activeDeviceCount: Bluetooth.defaultAdapter?.devices.values.filter(device => device.connected).length ?? 0
     readonly property bool connected: Bluetooth.devices.values.some(d => d.connected)
+    readonly property string connectedLabel: activeDeviceCount > 1
+        ? Translation.tr("%1 devices connected").arg(activeDeviceCount)
+        : (displayName(firstActiveDevice) || Translation.tr("Not connected"))
+    readonly property string toggleLabel: activeDeviceCount > 1
+        ? Translation.tr("%1 devices connected").arg(activeDeviceCount)
+        : (displayName(firstActiveDevice) || Translation.tr("Bluetooth"))
 
     property string busyAddress: ""
     property string errorAddress: ""

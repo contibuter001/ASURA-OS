@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
+import qs.modules.common
 
 Singleton {
     id: root
@@ -14,6 +15,12 @@ Singleton {
     readonly property BluetoothDevice firstActiveDevice: Bluetooth.defaultAdapter?.devices.values.find(device => device.connected) ?? null
     readonly property int activeDeviceCount: Bluetooth.defaultAdapter?.devices.values.filter(device => device.connected).length ?? 0
     readonly property bool connected: Bluetooth.devices.values.some(d => d.connected)
+    readonly property string connectedLabel: activeDeviceCount > 1
+        ? Translation.tr("%1 devices connected").arg(activeDeviceCount)
+        : (firstActiveDevice?.name || Translation.tr("Not connected"))
+    readonly property string toggleLabel: activeDeviceCount > 1
+        ? Translation.tr("%1 devices connected").arg(activeDeviceCount)
+        : (firstActiveDevice?.name || Translation.tr("Bluetooth"))
 
     function sortFunction(a, b) {
         // Ones with meaningful names before MAC addresses
