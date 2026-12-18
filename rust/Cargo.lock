@@ -103,6 +103,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-hypr"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "toren-sysd"
 version = "0.1.0"
 dependencies = [
@@ -116,6 +124,23 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "toren-wallpaper"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "toren-wm"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toren-hypr",
 ]
 
 [[package]]

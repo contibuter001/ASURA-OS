@@ -6,4 +6,7 @@ members = [
     "crates/tpm",
     "crates/toren-agent",
     "crates/toren-hardware",
+    "crates/toren-hypr",
+    "crates/toren-wm",
+    "crates/toren-wallpaper",
 ]
