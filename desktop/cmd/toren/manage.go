@@ -194,6 +194,7 @@ func sessionChecks(root string, paths overlay.Paths, fix bool) []func() int {
 		func() int { return reportHyprlandVersion(root, fix) },
 		func() int { return reportHardwarePower(root, fix) },
 		func() int { return reportFingerprint(root) },
+		func() int { return reportPasskey(root) },
 		func() int { return reportHardwareQuirks(root) },
 		func() int { return reportBareMetalReadiness(root) },
 		func() int { return reportAdoption(root) },

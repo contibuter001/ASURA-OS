@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -42,7 +41,6 @@ const (
 	fprintBlockBegin = "# BEGIN ASURA FINGERPRINT"
 	fprintBlockLine  = "auth sufficient pam_fprintd.so"
 	fprintBlockEnd   = "# END ASURA FINGERPRINT"
-	fprintBlock      = fprintBlockBegin + "\n" + fprintBlockLine + "\n" + fprintBlockEnd + "\n"
 )
 
 const fingerprintUsage = `Usage: toren fingerprint [status | enroll | verify | enable | disable]
@@ -180,127 +178,28 @@ func isFingerprintEnrolled(user string) bool {
 // matches "@include common-auth", "auth include login", "auth include system-auth", "auth required pam_unix.so", etc.
 var pamPasswordLineRe = regexp.MustCompile(`(?m)^([ \t]*(?:auth\s+(?:(?:sufficient|required|requisite|include)\s+\S+|\[[^\]]+\]\s+pam_unix\.so)|@include\s+(?:common-auth|system-auth)).*)$`)
 
-// injectPamBlock inserts the fingerprint block above the existing password line.
-func injectPamBlock(content string) string {
-	if strings.Contains(content, fprintBlockBegin) {
-		return content // already injected
+// fprintPamBlock is the fingerprint line Toren adds to each PAM target.
+func fprintPamBlock() pamBlock {
+	return pamBlock{
+		begin:        fprintBlockBegin,
+		end:          fprintBlockEnd,
+		lines:        []string{fprintBlockLine},
+		backupSuffix: ".toren-fprint-bak",
+		privileged:   fprintPrivileged,
 	}
-
-	loc := pamPasswordLineRe.FindStringIndex(content)
-	if loc == nil {
-		// Fallback: prepend block to the file
-		return fprintBlock + content
-	}
-
-	// Insert immediately before the matched line
-	return content[:loc[0]] + fprintBlock + content[loc[0]:]
 }
+
+// injectPamBlock inserts the fingerprint block above the existing password line.
+func injectPamBlock(content string) string { return fprintPamBlock().inject(content) }
 
 // removePamBlock removes the marked block from the content.
-func removePamBlock(content string) string {
-	if !strings.Contains(content, fprintBlockBegin) {
-		return content
-	}
-
-	blockRe := regexp.MustCompile(`(?s)# BEGIN ASURA FINGERPRINT\r?\n.*?# END ASURA FINGERPRINT\r?\n?`)
-	return blockRe.ReplaceAllString(content, "")
-}
+func removePamBlock(content string) string { return fprintPamBlock().remove(content) }
 
 // applyPamToTarget modifies a single PAM file safely with backup.
-func applyPamToTarget(targetPath string) error {
-	data, err := os.ReadFile(targetPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil // optional file not present
-		}
-		return err
-	}
-
-	origContent := string(data)
-	if strings.Contains(origContent, fprintBlockBegin) {
-		return nil // already applied
-	}
-
-	tmpDir, err := os.MkdirTemp("", "toren-pam-*")
-	if err != nil {
-		return fmt.Errorf("creating staging dir: %w", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	backupPath := targetPath + ".toren-fprint-bak"
-	if _, err := os.Stat(backupPath); os.IsNotExist(err) {
-		if err := os.WriteFile(backupPath, data, 0644); err != nil {
-			// Try privileged if normal write fails
-			tmpBak := filepath.Join(tmpDir, filepath.Base(backupPath))
-			if errWrite := os.WriteFile(tmpBak, data, 0600); errWrite == nil {
-				_ = fprintPrivileged("cp", tmpBak, backupPath)
-			}
-		}
-	}
-
-	newContent := injectPamBlock(origContent)
-	tmpFile := filepath.Join(tmpDir, filepath.Base(targetPath))
-	if err := os.WriteFile(tmpFile, []byte(newContent), 0600); err != nil {
-		return fmt.Errorf("writing temp PAM file: %w", err)
-	}
-
-	if err := fprintPrivileged("cp", tmpFile, targetPath); err != nil {
-		return fmt.Errorf("updating %s: %w", targetPath, err)
-	}
-	return nil
-}
+func applyPamToTarget(targetPath string) error { return fprintPamBlock().apply(targetPath) }
 
 // revertPamFromTarget removes the marked block and restores from backup if identical.
-func revertPamFromTarget(targetPath string) error {
-	data, err := os.ReadFile(targetPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-
-	origContent := string(data)
-	if !strings.Contains(origContent, fprintBlockBegin) {
-		return nil // nothing to revert
-	}
-
-	cleanedContent := removePamBlock(origContent)
-
-	backupPath := targetPath + ".toren-fprint-bak"
-	backupData, bakErr := os.ReadFile(backupPath)
-
-	// If cleaned content equals backup, we have a byte-for-byte restoration
-	if bakErr == nil && bytes.Equal([]byte(cleanedContent), backupData) {
-		// Restore exact backup file
-		if err := fprintPrivileged("cp", backupPath, targetPath); err != nil {
-			return fmt.Errorf("restoring %s from backup: %w", targetPath, err)
-		}
-		_ = fprintPrivileged("rm", "-f", backupPath)
-		return nil
-	}
-
-	// Write cleaned content via a private 0700 staging directory
-	tmpDir, err := os.MkdirTemp("", "toren-pam-*")
-	if err != nil {
-		return fmt.Errorf("creating staging dir: %w", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	tmpFile := filepath.Join(tmpDir, filepath.Base(targetPath))
-	if err := os.WriteFile(tmpFile, []byte(cleanedContent), 0600); err != nil {
-		return err
-	}
-
-	if err := fprintPrivileged("cp", tmpFile, targetPath); err != nil {
-		return fmt.Errorf("updating %s: %w", targetPath, err)
-	}
-
-	if bakErr == nil {
-		_ = fprintPrivileged("rm", "-f", backupPath)
-	}
-	return nil
-}
+func revertPamFromTarget(targetPath string) error { return fprintPamBlock().revert(targetPath) }
 
 // targetPamFiles returns the list of PAM targets for fingerprint auth.
 // Crucial: sudo, hyprlock, polkit-1 only. NEVER login greeter (greetd/login).

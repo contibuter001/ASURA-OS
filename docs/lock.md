@@ -105,6 +105,14 @@ own delay anyway.
   shell lock's own fingerprint reader is a separate `PamContext` configured in
   `shell-desktop/modules/common/panels/lock/pam/`; do not enable both readers for
   the same prompt.
+- Security keys (`toren passkey add`, or Settings > Lockscreen > Security key)
+  record a FIDO2 key in `~/.config/Yubico/u2f_keys` and add
+  `auth sufficient pam_u2f.so cue nouserok` above the password line in
+  `/etc/pam.d/sudo` and `/etc/pam.d/polkit-1` (and `/etc/pam.d/greetd` with
+  `--login`), backed up and restored byte for byte by `toren passkey disable`.
+  Both lock screens use their own `pam/u2f.conf` and wait for a touch while
+  passkey sign-in is on; the password field keeps working alongside it. A key
+  that asks for a PIN is not supported on the lock screen.
 - The hyprlock fallback draws the `~/.config/toren/current/background` link,
   which `switchwall.sh` keeps pointing at the current wallpaper, including a
   video. hyprlock cannot draw a video, so in that case it falls back to the solid

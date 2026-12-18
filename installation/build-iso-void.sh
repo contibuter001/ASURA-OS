@@ -339,6 +339,16 @@ if [ -d "$REPO_ROOT/session/toren-lock" ]; then
 	done
 	install -m 0755 "$REPO_ROOT/session/toren-lock/run" \
 		"$INCLUDE_DIR/usr/share/toren/session/toren-lock/run"
+	# pam_u2f's file for unlocking with a security key (toren passkey).
+	if [ -d "$REPO_ROOT/session/toren-lock/pam" ]; then
+		mkdir -p "$INCLUDE_DIR/usr/share/toren/session/toren-lock/pam"
+		cp "$REPO_ROOT/session/toren-lock/pam/"* "$INCLUDE_DIR/usr/share/toren/session/toren-lock/pam/"
+	fi
+	# pam_u2f's file for unlocking with a security key (toren passkey).
+	if [ -d "$REPO_ROOT/session/toren-lock/pam" ]; then
+		mkdir -p "$INCLUDE_DIR/usr/share/toren/session/toren-lock/pam"
+		cp "$REPO_ROOT/session/toren-lock/pam/"* "$INCLUDE_DIR/usr/share/toren/session/toren-lock/pam/"
+	fi
 	install -m 0755 "$REPO_ROOT/session/toren-lock/run" "$INCLUDE_DIR/usr/bin/toren-lock"
 fi
 
