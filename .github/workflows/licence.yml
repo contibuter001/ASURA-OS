@@ -16,9 +16,9 @@ name: licence
 
 on:
   push:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
   pull_request:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
   workflow_dispatch:
 
 # Read-only. This workflow only reads bytes.

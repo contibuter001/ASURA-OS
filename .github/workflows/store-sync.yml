@@ -15,7 +15,7 @@ name: store-sync
 
 on:
   push:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
     paths:
       - "desktop/cmd/toren-store/**"
       - "shell/store/**"
@@ -23,7 +23,7 @@ on:
       - "desktop/catalog/**"
       - ".github/workflows/store-sync.yml"
   pull_request:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
     paths:
       - "desktop/cmd/toren-store/**"
       - "shell/store/**"

@@ -1,9 +1,10 @@
 # Operating-system CI.
 #
-# Everything gated here is an artefact of the distribution: two Go modules, three
-# shell suites, the .deb and its repository, the base-layer manifest, and the
-# checked-in branding assets. Documentation is not tested. It is reviewed, and a
-# gate that lints prose is a gate whose failures people learn to ignore.
+# Everything gated here is an artefact of the distribution: two Go modules, the
+# Rust workspace, three shell suites, the .deb and its repository, the base-layer
+# manifest, and the checked-in branding assets. Documentation is not tested. It is
+# reviewed, and a gate that lints prose is a gate whose failures people learn to
+# ignore.
 #
 # Jobs split by what they cost. `unit-*` is offline and finishes in seconds.
 # `package` builds the distribution, signs a repository and resolves the base
@@ -14,9 +15,9 @@ name: ci
 
 on:
   push:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
   pull_request:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
   workflow_dispatch:
 
 # Read-only. This workflow compiles, packages and verifies. It never publishes,
@@ -84,6 +85,37 @@ jobs:
       - name: go test
         working-directory: desktop
         run: go test -v -count=1 ./...
+
+  # ==========================================================================
+  # PART 1b: Rust workspace
+  # ==========================================================================
+  rust:
+    name: Rust — workspace
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pkg-config libgdk-pixbuf-2.0-dev zlib1g-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+      - name: cargo check and test
+        working-directory: rust
+        run: |
+          cargo check --workspace --all-targets --locked
+          cargo test --workspace --locked
 
   # ==========================================================================
   # PART 2: Go module version agreement
@@ -449,6 +481,7 @@ jobs:
         go-hardware,
         go-desktop,
         go-version-check,
+        rust,
         cli-smoke,
         session-tests,
         hyprland-config,

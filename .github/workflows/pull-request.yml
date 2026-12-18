@@ -17,7 +17,7 @@ name: pull-request
 
 on:
   pull_request:
-    branches: [main, dev-unstable]
+    branches: [main, dev-unstable, gotorust]
     types: [opened, synchronize, reopened, ready_for_review]
 
 # Read-only. Neither job writes anything, and neither needs to resolve secrets.
