@@ -9,4 +9,5 @@ members = [
     "crates/toren-hypr",
     "crates/toren-wm",
     "crates/toren-wallpaper",
+    "crates/toren-theme",
 ]
