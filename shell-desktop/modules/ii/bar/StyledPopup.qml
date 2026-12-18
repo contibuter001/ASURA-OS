@@ -53,8 +53,10 @@ LazyLoader {
         bridgeHovered = false;
     }
 
-    Timer {
-        id: hoverGraceTimer
+    // A property, not a plain child: LazyLoader's default property is its
+    // component, so a bare Timer child is never created in this scope and
+    // every hoverGraceTimer reference above threw a ReferenceError.
+    property Timer hoverGraceTimer: Timer {
         // room to move from the bar onto the pop-up; 260ms closed it on a
         // slow or diagonal move
         interval: 450

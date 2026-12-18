@@ -75,7 +75,7 @@ const (
 	// cannot live in a user's home: greetd's _greeter account may not be able
 	// to read one. The chosen picture is copied into a root-owned, world-
 	// readable directory and /etc names the copy.
-	greeterDefaultWallpaper = "/usr/share/toren/backgrounds/eva-berserk.jpg"
+	greeterDefaultWallpaper = "/usr/share/toren/backgrounds/forest.png"
 	greeterWallpaperState   = "/etc/toren/greeter-wallpaper"
 	greeterWallpaperMode    = "/etc/toren/greeter-wallpaper.mode"
 	greeterWallpaperSource  = "/etc/toren/greeter-wallpaper.source"

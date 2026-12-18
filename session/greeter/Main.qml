@@ -20,7 +20,7 @@ Rectangle {
     // A file:// URL. shell.qml turns the administrator's choice in /etc into
     // this; the default is the picture the package ships. The property, not a
     // hard-coded path, is what `toren greeter wallpaper` changes.
-    property string wallpaper: "file:///usr/share/toren/backgrounds/eva-berserk.jpg"
+    property string wallpaper: "file:///usr/share/toren/backgrounds/forest.png"
     property var users: []                  // [{ name, label, face }]
     property var sessions: []               // [{ name, file, argv }], Toren first
     property int selectedSession: 0
@@ -147,7 +147,7 @@ Rectangle {
         anchors.fill: parent
         // The binding follows the chosen picture; a bad file falls back to the
         // shipped one instead of painting the bare window colour.
-        property string fallback: "file:///usr/share/toren/backgrounds/eva-berserk.jpg"
+        property string fallback: "file:///usr/share/toren/backgrounds/forest.png"
         property string shown: root.wallpaper
         source: shown
         fillMode: Image.PreserveAspectCrop

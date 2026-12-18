@@ -20,7 +20,7 @@ import qs.modules.common
 Item {
     id: root
 
-    readonly property string fallbackPath: "/usr/share/toren/backgrounds/eva-berserk.jpg"
+    readonly property string fallbackPath: "/usr/share/toren/backgrounds/forest.png"
     readonly property string mode: Config.options.lock.wallpaper.mode
     readonly property string customPath: Config.options.lock.wallpaper.path
     readonly property string desktopPath: Config.options.background.wallpaperPath

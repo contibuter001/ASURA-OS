@@ -77,7 +77,7 @@ func TestThemeSetRefusesUnknownLooks(t *testing.T) {
 	if code := themeSet([]string{"neon"}); code != exitUsage {
 		t.Fatalf("unknown: %d", code)
 	}
-	if code := themeSet([]string{"kaiju"}); code != exitFail {
+	if code := themeSet([]string{"ink"}); code != exitFail {
 		t.Fatalf("a missing wallpaper must fail: %d", code)
 	}
 }

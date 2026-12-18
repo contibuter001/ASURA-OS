@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -21,6 +22,13 @@ func TestMain(m *testing.M) {
 		holdLockForever(path)
 		return
 	}
+	// No test may lock the real screen. Every locker defaults to "not
+	// there"; the lock tests install their own fakes over these.
+	lockShellCall = func(string) (string, error) { return "", errors.New("no shell in tests") }
+	torenLockRunning = func() bool { return false }
+	torenLockStarter = func() error { return errors.New("toren-lock is not available in tests") }
+	lockProcessRunning = func() bool { return false }
+	lockStarter = func() error { return errors.New("hyprlock is not available in tests") }
 	os.Exit(m.Run())
 }
 

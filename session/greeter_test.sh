@@ -348,7 +348,7 @@ echo "checking the login wallpaper"
 # thing that must never depend on a user's home being readable.
 : > "$WORK/sudo"
 run_greeter >/dev/null
-rc=0; grep -qx '/usr/share/toren/backgrounds/eva-berserk.jpg' "$WORK/wallpaper" || rc=$?
+rc=0; grep -qx '/usr/share/toren/backgrounds/forest.png' "$WORK/wallpaper" || rc=$?
 check "the shipped still is the default login wallpaper" $rc
 
 rc=0; grep -qx -- '-n /usr/bin/toren greeter wallpaper follow' "$WORK/sudo" || rc=$?
@@ -380,7 +380,7 @@ grep -q 'property string wallpaper' "$SURFACE/Main.qml" &&
     grep -q 'Image.Error' "$SURFACE/Main.qml" || rc=1
 check "the surface falls back when the picture cannot be read" $rc
 
-rc=0; [ -f "$REPO_ROOT/public/wallpapers/eva-berserk.jpg" ] || rc=$?
+rc=0; [ -f "$REPO_ROOT/public/wallpapers/forest.png" ] || rc=$?
 check "the default picture is in the repository" $rc
 
 # --------------------------------------------------------------- the greetd side

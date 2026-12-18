@@ -134,7 +134,7 @@ row("Lock screen", "WALLPAPER", "lock.wallpaper.mode", "seg", "Lock screen wallp
     opts=["Desktop", "Custom"], map={"Desktop": "desktop", "Custom": "custom"})
 row("Lock screen", "WALLPAPER", "lock.wallpaper.path", "text", "Custom lock wallpaper",
     "Absolute path to a PNG, JPEG, WebP, GIF or BMP; used when the lock screen wallpaper is Custom",
-    eg="/usr/share/toren/backgrounds/eva-berserk.jpg")
+    eg="/usr/share/toren/backgrounds/forest.png")
 
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.enable", "sw", "One screen only", "Shows notifications on the screen named below")
 row("System", "NOTIFICATIONS", "notifications.forceMonitor.name", "text", "Screen", "The screen's name, as Displays lists it", eg="eDP-1")
