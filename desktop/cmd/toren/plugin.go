@@ -43,11 +43,16 @@ const pluginUsageText = `Usage: toren plugin <command> [flags]
   install <git-url|dir> [--bar] [--yes] [--allow-findings]
                                      fetch, audit and install a plugin; --bar also
                                      puts it on the bar (alias: add)
-  enable <id> [--bar|--desktop|--popout]
+  enable <id> [--bar|--desktop|--popout|--slot S|--panel|--overlay]
                                      turn an installed plugin on
   disable <id>                       turn it off, keeping its placement
   remove <id>                        uninstall it and drop its placement
   list [--json]                      installed plugins and their placement
+  catalog [--json] [--slot S]       built-in and third-party plugins
+  clone <id|git-url> [--to DIR] [--id NEW]
+                                     copy a plugin (a built-in included) to
+                                     the user's toren-plugins folder as a new id
+  update [<id>] | --all           git pull installed plugins and re-audit them
 
 A plugin runs unsandboxed inside the shell with your permissions: install only
 what you trust. See docs/plugins.md.
@@ -65,6 +70,9 @@ var pluginSubcommands = map[string]pluginHandler{
 	"disable":  pluginCmdDisable,
 	"remove":   pluginCmdRemove,
 	"list":     pluginCmdList,
+	"catalog":  pluginCmdCatalog,
+	"clone":    pluginCmdClone,
+	"update":   pluginCmdUpdate,
 }
 
 func torenPlugin(args []string) int {
@@ -119,7 +127,6 @@ func pluginFail(pio pluginIO, verb string, err error) int {
 
 // pluginKnownHosts is the set a manifest may declare (docs/plugins.md). A
 // manifest naming any other host is rejected.
-var pluginKnownHosts = map[string]bool{"framePopout": true, "desktopWidget": true, "topbarGlyph": true}
 
 // pluginIDRe is the id grammar discover.sh enforces: lowercase alphanumerics
 // and dashes, not starting with a dash.
@@ -162,6 +169,9 @@ func pluginCataloguePath() string {
 // widgets from the catalogue, or the fixed built-in set when it is absent.
 func pluginReservedIDs() map[string]bool {
 	reserved := map[string]bool{}
+	for _, builtin := range pluginBuiltinList {
+		reserved[builtin.ID] = true
+	}
 	if body, err := os.ReadFile(pluginCataloguePath()); err == nil {
 		var catalogue []struct {
 			ID string `json:"id"`
@@ -174,10 +184,8 @@ func pluginReservedIDs() map[string]bool {
 			}
 		}
 	}
-	if len(reserved) == 0 {
-		for _, id := range pluginBuiltinIDs {
-			reserved[id] = true
-		}
+	for _, id := range pluginBuiltinIDs {
+		reserved[id] = true
 	}
 	return reserved
 }
@@ -200,6 +208,7 @@ type pluginRawManifest struct {
 		Main    string `json:"main"`
 		Content string `json:"content"`
 	} `json:"entryPoints"`
+	Interfaces map[string]string `json:"interfaces"`
 }
 
 // pluginSafeRel reports whether p is a relative path that stays inside its
@@ -210,6 +219,17 @@ func pluginSafeRel(p string) bool {
 	}
 	clean := filepath.Clean(p)
 	return clean != ".." && !strings.HasPrefix(clean, ".."+string(os.PathSeparator))
+}
+
+// pluginSamePath reports whether two paths point at the same directory,
+// without requiring either to be absolute.
+func pluginSamePath(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return filepath.Clean(absA) == filepath.Clean(absB)
 }
 
 // pluginValidateManifest reads and checks <dir>/manifest.json against the
@@ -227,7 +247,11 @@ func pluginValidateManifest(dir string, reserved map[string]bool) (pluginManifes
 		return pluginManifest{}, fmt.Errorf("manifest id %q must be lowercase letters, digits and dashes", raw.ID)
 	}
 	if reserved[raw.ID] {
-		return pluginManifest{}, fmt.Errorf("%q is a reserved built-in widget id", raw.ID)
+		// a built-in plugin folder is the shipped copy of its own id, so it
+		// may audit clean; a user's copy may not claim a reserved id.
+		if _, isBuiltin := pluginBuiltinByID(raw.ID); !isBuiltin || !pluginSamePath(dir, filepath.Join(pluginBuiltinRoot(), raw.ID)) {
+			return pluginManifest{}, fmt.Errorf("%q is a reserved built-in widget id", raw.ID)
+		}
 	}
 	if strings.TrimSpace(raw.Name) == "" {
 		return pluginManifest{}, errors.New("manifest is missing a name")
@@ -240,7 +264,10 @@ func pluginValidateManifest(dir string, reserved map[string]bool) (pluginManifes
 	}
 	for _, host := range raw.Hosts {
 		if !pluginKnownHosts[host] {
-			return pluginManifest{}, fmt.Errorf("unknown host %q (allowed: framePopout, desktopWidget, topbarGlyph)", host)
+			return pluginManifest{}, fmt.Errorf("unknown host %q (allowed: framePopout, desktopWidget, topbarGlyph, slot:bar, slot:background, slot:lock, slot:launcher, slot:notifications, slot:osd, slot:session, panel, overlay)", host)
+		}
+		if pluginHostKinds(host) != "legacy" && raw.Interfaces[host] == "" {
+			return pluginManifest{}, fmt.Errorf("host %s needs an interfaces entry with a version", host)
 		}
 	}
 	for label, p := range map[string]string{"entryPoints.main": raw.EntryPoints.Main, "entryPoints.content": raw.EntryPoints.Content} {
@@ -605,6 +632,9 @@ Turns an installed plugin on. Without a host flag it goes where its manifest
 defaults say.
 
   --bar | --desktop | --popout   where to put it (a host the plugin declares)
+  --slot S                     put it on a desktop-piece slot
+  --panel                      put it on the panel host
+  --overlay                    put it on the overlay host
 `
 
 func pluginCmdEnable(args []string, pio pluginIO) int {
@@ -612,6 +642,9 @@ func pluginCmdEnable(args []string, pio pluginIO) int {
 	bar := set.Bool("bar", false, "turn it on as a bar glyph")
 	desktop := set.Bool("desktop", false, "turn it on as a desktop widget")
 	popout := set.Bool("popout", false, "turn it on as a frame popout")
+	slot := set.String("slot", "", "turn it on on this slot (slot:bar, ...)")
+	panel := set.Bool("panel", false, "turn it on as a panel")
+	overlay := set.Bool("overlay", false, "turn it on as an overlay")
 	positional, code, ok := pluginParse(set, args)
 	if !ok {
 		return code
@@ -625,18 +658,37 @@ func pluginCmdEnable(args []string, pio pluginIO) int {
 		fmt.Fprintf(pio.err, "toren plugin enable: %v\n", err)
 		return exitUsage
 	}
-	row, found := pluginFindRow(positional[0])
+	switch {
+	case *slot != "":
+		host = *slot
+	case *panel:
+		host = "panel"
+	case *overlay:
+		host = "overlay"
+	}
+	row, _, found := pluginFindPlugin(positional[0])
 	if !found {
 		return pluginFail(pio, "enable", fmt.Errorf("plugin %q is not installed (toren plugin list)", positional[0]))
 	}
 	if host != "" && !pluginContains(row.Hosts, host) {
 		return pluginFail(pio, "enable", fmt.Errorf("%s does not declare the %s host (it declares: %s)", row.ID, host, strings.Join(row.Hosts, ", ")))
 	}
-	if err := pluginPlace(row.ID, "enabled", "true"); err != nil {
-		return pluginFail(pio, "enable", err)
+	if row.Source != "builtin" {
+		if dir := row.Dir; dir != "" {
+			if _, err := pluginValidateManifest(dir, pluginReservedIDs()); err != nil {
+				return pluginFail(pio, "enable", err)
+			}
+			if result := pluginAudit(dir, nil); len(result.Blocking) > 0 {
+				return pluginFail(pio, "enable", fmt.Errorf("%d blocking audit finding(s); fix them or re-run with --allow-findings", len(result.Blocking)))
+			}
+		}
 	}
-	if host != "" {
-		if err := pluginPlace(row.ID, "host", host); err != nil {
+	if host != "" && pluginHostKinds(host) == "slot" {
+		if err := pluginSwapSlot(row.ID, host); err != nil {
+			return pluginFail(pio, "enable", err)
+		}
+	} else {
+		if err := pluginTurnOn(row.ID, host); err != nil {
 			return pluginFail(pio, "enable", err)
 		}
 	}
@@ -679,8 +731,8 @@ func pluginCmdDisable(args []string, pio pluginIO) int {
 		return exitUsage
 	}
 	id := positional[0]
-	_, installed := pluginFindRow(id)
-	if _, placed := pluginReadState()[id]; !installed && !placed {
+	_, _, found := pluginFindPlugin(id)
+	if !found {
 		return pluginFail(pio, "disable", fmt.Errorf("plugin %q is not installed or placed (toren plugin list)", id))
 	}
 	if err := pluginPlace(id, "enabled", "false"); err != nil {

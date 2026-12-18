@@ -219,7 +219,7 @@ Singleton {
         if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
             // Clipboard
             const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.clipboard);
-            return Cliphist.fuzzyQuery(searchString).map((entry, index, array) => {
+            const clipResults = Cliphist.fuzzyQuery(searchString).map((entry, index, array) => {
                 const mightBlurImage = Cliphist.entryIsImage(entry) && root.clipboardWorkSafetyActive;
                 let shouldBlurImage = mightBlurImage;
                 if (mightBlurImage) {
@@ -232,14 +232,21 @@ Singleton {
                     verb: "",
                     type: type,
                     execute: () => {
-                        Cliphist.copy(entry);
+                        Cliphist.copyAndPaste(entry);
                     },
                     actions: [resultComp.createObject(null, {
-                            name: Translation.tr("Copy"),
+                            name: Translation.tr("Copy only"),
                             iconName: "content_copy",
                             iconType: LauncherSearchResult.IconType.Material,
                             execute: () => {
                                 Cliphist.copy(entry);
+                            }
+                        }), resultComp.createObject(null, {
+                            name: Translation.tr("Pin"),
+                            iconName: "push_pin",
+                            iconType: LauncherSearchResult.IconType.Material,
+                            execute: () => {
+                                Cliphist.pinEntry(entry);
                             }
                         }), resultComp.createObject(null, {
                             name: Translation.tr("Delete"),
@@ -252,6 +259,15 @@ Singleton {
                     blurImage: shouldBlurImage
                 });
             }).filter(Boolean);
+            const clearAction = resultComp.createObject(null, {
+                name: Translation.tr("Clear clipboard history"),
+                verb: Translation.tr("Clear"),
+                type: Translation.tr("Action"),
+                iconName: "delete_sweep",
+                iconType: LauncherSearchResult.IconType.Material,
+                execute: () => { Cliphist.wipe(); }
+            });
+            return [clearAction, ...clipResults];
         } else if (root.query.startsWith(Config.options.search.prefix.emojis)) {
             // Clipboard
             const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.emojis);

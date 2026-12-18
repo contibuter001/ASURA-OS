@@ -77,7 +77,7 @@ toren <command> [flags]
 | Command   | Usage                                              | Description                                                                                      |
 | --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `theme`   | `toren theme set [NAME] \| generate IMAGE \| render \| current \| list \| check` | Sets a named look, or writes a palette from an image with matugen. `render` fills templates from a palette file. |
-| `plugin`  | `toren plugin new\|audit\|install\|enable\|disable\|remove\|list` | Manages shell plugins: scaffold, static audit, install, enable, disable, remove, and list. Plugins live in `~/.local/share/toren/plugins/`. |
+| `plugin`  | `toren plugin new\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Manages shell plugins: scaffold, static audit, install, enable, disable, remove, list, catalog, clone and update. Plugins live in `~/.local/share/toren/plugins/`. |
 | `pkg`     | `toren pkg [-flatpak\|-mise] [-repo URL] install\|remove\|search\|update\|upgrade\|hold\|unhold [NAME...]` / `toren pkg catalog` | Routes packages across XBPS, Flatpak, and mise. A reverse-DNS application id goes to Flatpak. `catalog` lists curated aliases. `update` and `upgrade` take no package names. |
 | `bundle`  | `toren bundle [list \| show NAME \| install NAME...]` | Installs a curated set of apps (`gaming`, `dev`, `editors`, `apps`, `creative`, `office`). `install` takes a system snapshot first. |
 | `hold`    | `toren hold [package...]`                          | Holds packages back from XBPS updates, or lists held packages when given no names.              |

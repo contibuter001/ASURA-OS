@@ -203,6 +203,42 @@
       "releaseAction": "closeSwitcher"
     },
     {
+      "id": "copy",
+      "category": "desktop",
+      "label": "Copy (universal, works in terminal too)",
+      "chord": "SUPER + C",
+      "kind": "app",
+      "action": "toren-clipkey",
+      "argument": "copy"
+    },
+    {
+      "id": "paste",
+      "category": "desktop",
+      "label": "Paste (universal, works in terminal too)",
+      "chord": "SUPER + V",
+      "kind": "app",
+      "action": "toren-clipkey",
+      "argument": "paste"
+    },
+    {
+      "id": "cut",
+      "category": "desktop",
+      "label": "Cut (universal)",
+      "chord": "SUPER + X",
+      "kind": "app",
+      "action": "toren-clipkey",
+      "argument": "cut"
+    },
+    {
+      "id": "select-all",
+      "category": "desktop",
+      "label": "Select all (universal; terminal uses its own action)",
+      "chord": "SUPER + A",
+      "kind": "app",
+      "action": "toren-clipkey",
+      "argument": "selectall"
+    },
+    {
       "id": "terminal",
       "category": "apps",
       "label": "Open a terminal",

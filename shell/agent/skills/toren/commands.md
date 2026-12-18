@@ -74,5 +74,5 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | `toren recovery` | A text menu for a TTY with no desktop: doctor, reset, reinstall, snapshots, safe mode, logs. |
 | `toren config list\|get\|set\|reset SCHEMA KEY [VALUE]` | Toren's own settings (gsettings schemas). |
 | `toren hook list\|run EVENT` | The user's hook scripts in `~/.config/toren/hooks/<event>/` (pre-update, post-update, post-theme, post-login). |
-| `toren plugin new\|audit\|install\|enable ...` | Toren shell plugins: [`plugins.md`](plugins.md). |
+| `toren plugin new\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Toren shell plugins: [`plugins.md`](plugins.md). |
 | `toren manual` | The user manual. |

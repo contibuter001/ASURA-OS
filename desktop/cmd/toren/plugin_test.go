@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -234,5 +237,160 @@ func TestPluginListDevShadowsInstalled(t *testing.T) {
 	rows := pluginListRows()
 	if len(rows) != 1 || rows[0].Source != "dev" || rows[0].Version != "2.0.0" {
 		t.Fatalf("dev override must win: %+v", rows)
+	}
+}
+
+func pluginTestGitEnv() []string {
+	return append(os.Environ(),
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+}
+
+func pluginTestRun(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	command.Env = pluginTestGitEnv()
+	out, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+	return string(out)
+}
+
+func pluginTestManifest(id, name string) string {
+	return `{
+  "id": "` + id + `",
+  "name": "` + name + `",
+  "version": "1.0.0",
+  "hosts": ["desktopWidget"],
+  "entryPoints": {"main": "main/Main.qml", "content": "content/Widget.qml"}
+}
+`
+}
+
+// pluginTestSetupRepo creates a git repo with one commit containing the given
+// manifest plus the entry point files.
+func pluginTestSetupRepo(t *testing.T, dir, manifest string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"main/Main.qml", "content/Widget.qml"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("import QtQuick\nItem { }\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pluginTestRun(t, dir, "init", "-q")
+	pluginTestRun(t, dir, "add", ".")
+	pluginTestRun(t, dir, "commit", "-q", "-m", "init")
+	return dir
+}
+
+func TestPluginUpdatePullsAndReaudits(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("HOME", root)
+	dataRoot := filepath.Join(data, "toren", "plugins")
+	if err := os.MkdirAll(dataRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origin := pluginTestSetupRepo(t, filepath.Join(root, "origin"), pluginTestManifest("up-test", "Up v1"))
+	pluginDir := filepath.Join(dataRoot, "up-test")
+	if out, err := exec.Command("git", "clone", "-q", origin, pluginDir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v: %s", err, out)
+	}
+	out := &bytes.Buffer{}
+	pio := pluginIO{out: out}
+	if err := pluginUpdatePlugin(pio, "up-test"); err != nil {
+		t.Fatalf("update: %v (out: %s)", err, out.String())
+	}
+	if !strings.Contains(out.String(), "updated") {
+		t.Fatalf("update output missing updated: %s", out.String())
+	}
+	if err := os.WriteFile(filepath.Join(origin, "manifest.json"), []byte(pluginTestManifest("up-test", "Up v2")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pluginTestRun(t, origin, "add", ".")
+	pluginTestRun(t, origin, "commit", "-q", "-m", "v2")
+	if err := pluginUpdatePlugin(pio, "up-test"); err != nil {
+		t.Fatalf("update2: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(pluginDir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(body, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.Name != "Up v2" {
+		t.Fatalf("manifest name = %q, want Up v2", man.Name)
+	}
+}
+
+func TestPluginUpdateRollsBackOnInvalidManifest(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("HOME", root)
+	dataRoot := filepath.Join(data, "toren", "plugins")
+	if err := os.MkdirAll(dataRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origin := pluginTestSetupRepo(t, filepath.Join(root, "origin"), pluginTestManifest("up-bad", "Up v1"))
+	pluginDir := filepath.Join(dataRoot, "up-bad")
+	if out, err := exec.Command("git", "clone", "-q", origin, pluginDir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v: %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(origin, "manifest.json"), []byte(`{"id":"up-bad","version":"1.0.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pluginTestRun(t, origin, "add", ".")
+	pluginTestRun(t, origin, "commit", "-q", "-m", "bad")
+	out := &bytes.Buffer{}
+	pio := pluginIO{out: out}
+	if err := pluginUpdatePlugin(pio, "up-bad"); err == nil {
+		t.Fatal("update should fail on an invalid manifest")
+	}
+	body, err := os.ReadFile(filepath.Join(pluginDir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Up v1") {
+		t.Fatalf("rollback did not restore the manifest: %s", body)
+	}
+}
+
+func TestPluginUpdateCommandTarget(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("HOME", root)
+	dataRoot := filepath.Join(data, "toren", "plugins")
+	if err := os.MkdirAll(dataRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origin := pluginTestSetupRepo(t, filepath.Join(root, "origin"), pluginTestManifest("up-cmd", "Up"))
+	pluginDir := filepath.Join(dataRoot, "up-cmd")
+	if out, err := exec.Command("git", "clone", "-q", origin, pluginDir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v: %s", err, out)
+	}
+	out := &bytes.Buffer{}
+	pio := pluginIO{out: out, err: &bytes.Buffer{}}
+	code := pluginDispatch([]string{"update", "up-cmd"}, pio)
+	if code != exitOK {
+		t.Fatalf("update exit %d: %s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "updated") {
+		t.Fatalf("update output: %s", out.String())
 	}
 }

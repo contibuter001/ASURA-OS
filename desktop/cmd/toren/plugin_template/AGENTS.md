@@ -65,6 +65,17 @@ position doing the work a colour would. Draw with the kit's `Theme` tokens
 (`import qs.PluginKit.Singletons`) and never hard-code a colour, a font or a
 radius. The one colour a plugin may add is an error or warning state.
 
+## Desktop pieces, slots and built-ins
+
+Besides the legacy hosts, a manifest may declare `slot:bar`, `slot:background`,
+`slot:lock`, `slot:launcher`, `slot:notifications`, `slot:osd`,
+`slot:session`, `panel` and `overlay`. A slot holds one plugin; `panel` and
+`overlay` can run alongside others. Each new host needs an
+`"interfaces": {"<host>": "1.0"}` entry. The versioned interface is exposed
+only through `qs.PluginKit` (for example `import qs.PluginKit` and use
+`SlotBar`, `Panel`, or `Overlay`). Built-in desktop pieces are plugins under
+`shell-desktop/plugins/`. See `docs/plugins.md`.
+
 ## The workflow
 
 1. `toren plugin new <id>` scaffolds this folder (already done).

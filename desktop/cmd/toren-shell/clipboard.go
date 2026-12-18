@@ -126,6 +126,10 @@ func (d *daemon) startClipboard() {
 		return nil, s.star(a.Entry, a.Starred)
 	})
 
+	d.registerCall("clipboard.list", func(json.RawMessage) (any, error) {
+		return s.list(), nil
+	})
+
 	d.registerCall("clipboard.stats", func(json.RawMessage) (any, error) {
 		return s.stats(), nil
 	})
@@ -876,6 +880,16 @@ func (d *daemon) clipIngest(cmd string, r *bufio.Reader) string {
 	}
 	d.clip.ingest(fields[1], buf)
 	return "ok"
+}
+
+// list returns a snapshot of the history, newest first. The slice is always
+// non-nil so JSON callers see [] rather than null.
+func (s *clipState) list() []*clipEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*clipEntry, len(s.entries))
+	copy(out, s.entries)
+	return out
 }
 
 // clipStats is the storage report of the whole history: how much it occupies,

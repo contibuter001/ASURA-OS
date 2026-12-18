@@ -76,6 +76,106 @@ install` fills) or `/usr/share/toren/` (the shipped shell). _Why:_ those trees
 
 ---
 
+## Desktop pieces, slots and built-ins
+
+The desktop is also a plugin host. Besides the legacy `framePopout`,
+`desktopWidget` and `topbarGlyph` hosts, a manifest may declare the
+desktop-piece hosts:
+
+- `slot:bar`, `slot:background`, `slot:lock`, `slot:launcher`,
+  `slot:notifications`, `slot:osd`, `slot:session`
+- `panel`
+- `overlay`
+
+A **slot** holds exactly one plugin at a time. `toren plugin enable <id>
+--slot <slot>` swaps the current plugin for that slot; `toren plugin disable
+<id>` takes a slot back to its built-in default. `panel` and `overlay` can
+run alongside other pieces.
+
+Every new host needs an `interfaces` entry in `manifest.json`, for example:
+
+```json
+"hosts": ["slot:bar"],
+"interfaces": { "slot:bar": "1.0" }
+```
+
+The versioned interface is exposed only through `qs.PluginKit`; a plugin
+never imports shell internals. The interface files live in the kit (mirrored
+under `shell-desktop/PluginKit/` and `shell/PluginKit/`):
+
+| host | interface file | properties | signal |
+| --- | --- | --- | --- |
+| `slot:bar` | `SlotBar.qml` | `s`, `active`, `widthBudget`, `density`, `pluginApi` | `pluginActivated()` |
+| `slot:background` | `SlotBackground.qml` | same | `pluginActivated()` |
+| `slot:lock` | `SlotLock.qml` | same | `pluginActivated()` |
+| `slot:launcher` | `SlotLauncher.qml` | same | `pluginActivated()` |
+| `slot:notifications` | `SlotNotifications.qml` | same | `pluginActivated()` |
+| `slot:osd` | `SlotOsd.qml` | same | `pluginActivated()` |
+| `slot:session` | `SlotSession.qml` | same | `pluginActivated()` |
+| `panel` | `Panel.qml` | same | `pluginActivated()` |
+| `overlay` | `Overlay.qml` | same | `pluginActivated()` |
+
+Each interface version is `1.0` (declared in the manifest's `interfaces` map,
+e.g. `"interfaces": { "slot:bar": "1.0" }`). A plugin that declares a
+desktop-piece host must also declare the matching interface version.
+
+Built-in desktop pieces ship as plugins under `shell-desktop/plugins/<id>/`
+(for example `toren-bar-ii`, `toren-bar-waffle`, `toren-lock-ii`,
+`toren-background`). The shell loads the enabled plugin for each slot from
+`~/.config/toren/plugins.json`, or falls back to the built-in default when
+the state is empty, invalid or the plugin fails to load. The lock slot is
+never empty: if its plugin fails, the built-in lock is used and unlocking
+still goes through PAM.
+
+The CLI covers the new commands:
+
+```sh
+toren plugin catalog [--json] [--slot slot:bar]
+toren plugin clone <id|git-url> [--to DIR] [--id NEW]
+toren plugin enable <id> --slot slot:bar
+toren plugin update [<id>] | --all
+```
+
+`catalog` lists the built-in plugins and the third-party catalogue (the
+store's plugin index is reused). `clone` copies a built-in or git plugin to
+the user's `toren-plugins/` folder under a new id. `update` git-pulls
+installed plugins, re-audits them and rolls back on a failed audit.
+
+## Write your own bar (slot:bar)
+
+A bar is a **slot**: exactly one plugin at a time. To replace the built-in bar
+with your own:
+
+1. Scaffold a plugin, then edit `manifest.json` so it declares the slot:
+
+```sh
+toren plugin new my-bar
+```
+
+2. Edit `manifest.json`: set `"hosts": ["slot:bar"]` and add
+`"interfaces": { "slot:bar": "1.0" }`. Your `content/Widget.qml` imports only
+`qs.PluginKit` (for example `import qs.PluginKit`) and may use the
+`SlotBar` interface contract: the host gives the plugin `s`, `active`,
+`widthBudget` and `density`; the plugin may emit `pluginActivated()`.
+3. Audit and enable it on the slot:
+
+```sh
+toren plugin audit .
+toren plugin enable my-bar --slot slot:bar
+```
+
+`enable ... --slot slot:bar` swaps the slot's current plugin (the built-in
+bar goes away). `toren plugin disable my-bar` goes the slot back to the
+built-in default. To install your own copy instead of the built-in:
+
+```sh
+toren plugin clone my-bar --id my-bar
+toren plugin enable my-bar --slot slot:bar
+```
+
+The same recipe works for `slot:background`, `slot:lock`, `slot:launcher`,
+`slot:notifications`, `slot:osd`, `slot:session`, `panel` and `overlay`.
+
 ## The workflow
 
 Start to finish, a plugin is one command to scaffold, an edit loop, one command
@@ -139,11 +239,12 @@ bolted-on instead of native.
 
 ---
 
-## The three hosts a user can choose
+## The user-facing hosts a plugin can choose
 
-When a user enables your plugin they pick **one** of these in Toren Settings →
-Plugins. Your _same_ `content/Widget.qml` is used for all three - Toren just
-renders it differently.
+When a user enables your plugin they pick one of the legacy hosts below in
+Toren Settings → Plugins. Your _same_ `content/Widget.qml` is used for all
+of them - Toren just renders it differently. Desktop-piece hosts are covered
+separately in "Desktop pieces, slots and built-ins".
 
 ### 1. Desktop widget - a tile on the wallpaper
 
@@ -245,8 +346,9 @@ lists on the bar's Community page (any plugin whose manifest is not
 settings. `toren plugin list|enable|disable|remove|audit` manage it from a
 terminal.
 
-> Island and window hosts are planned but not built yet. Declare only
-> `framePopout`, `desktopWidget`, or `topbarGlyph` in your manifest today.
+> For the legacy hosts, declare only `framePopout`, `desktopWidget`, or
+> `topbarGlyph`. For desktop-piece hosts, see "Desktop pieces, slots and
+> built-ins".
 
 ---
 
@@ -473,7 +575,7 @@ value for it, and `undefined` must not become your poll interval.
 ```
 
 - `hosts` - declare **only the hosts you actually support and have tested**
-  (today: `framePopout`, `desktopWidget`, `topbarGlyph`). Don't list hosts that
+  (today: `framePopout`, `desktopWidget`, `topbarGlyph`, the seven `slot:*` hosts, `panel` and `overlay`). Don't list hosts that
   don't work.
 - `defaults` - _suggestions_. The user's choices in Settings always win. For
   `framePopout`, `align` is `start`, `center` or `end`, and `edge: "center"`

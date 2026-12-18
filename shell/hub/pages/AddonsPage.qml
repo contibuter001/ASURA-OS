@@ -20,7 +20,11 @@ Item {
 
     // ── installed-management state ──────────────────────────────────────────
     property var plugins: []        // discover.sh --all: [{ id, dir, manifest, placement }]
+    property var pieces: []         // `toren plugin catalog --json`
+    property var slotHosts: ["slot:bar", "slot:background", "slot:lock", "slot:launcher", "slot:notifications", "slot:osd", "slot:session"]
     property string selId: ""        // "" = master list; else the open plugin's id
+    property string urlInput: ""     // Add from URL
+    property string cloneInput: ""   // Clone by id
     property string busyId: ""        // id currently being removed
     property bool confirmRemove: false // the destructive-confirm plate is up
     property bool loaded: false        // discover.sh has answered at least once
@@ -62,6 +66,82 @@ Item {
             : label === "Bar" ? "topbarGlyph" : label;
     }
 
+    // ── Desktop pieces: slot dropdowns and panel/overlay switches ──────
+    function loadPieces() {
+        piecesProc.running = false;
+        piecesProc.running = true;
+    }
+    function slotIds(host) {
+        var ids = [];
+        for (var i = 0; i < pg.pieces.length; i++) {
+            var e = pg.pieces[i];
+            if ((e.hosts || []).indexOf(host) >= 0 && ids.indexOf(e.id) < 0)
+                ids.push(e.id);
+        }
+        return ids;
+    }
+    function slotModel(host) {
+        var m = ["default"];
+        var ids = pg.slotIds(host);
+        for (var i = 0; i < ids.length; i++)
+            if (m.indexOf(ids[i]) < 0)
+                m.push(ids[i]);
+        return m;
+    }
+    function slotCurrent(host) {
+        for (var i = 0; i < pg.pieces.length; i++) {
+            var e = pg.pieces[i];
+            if (e.enabled === true && (e.hosts || []).indexOf(host) >= 0)
+                return e.id;
+        }
+        return "";
+    }
+    function setSlot(host, id) {
+        if (id === "default") {
+            // go back to the built-in default: drop the slot's plugin
+            var cur = pg.slotCurrent(host);
+            if (cur)
+                pg.runCli(["toren", "plugin", "disable", cur]);
+        } else {
+            pg.runCli(["toren", "plugin", "enable", id, "--slot", host]);
+        }
+    }
+    function setPanel(id, on) {
+        pg.runCli(on ? ["toren", "plugin", "enable", id] : ["toren", "plugin", "disable", id]);
+    }
+    function panelEntries() {
+        var out = [];
+        for (var i = 0; i < pg.pieces.length; i++) {
+            var e = pg.pieces[i];
+            if ((e.hosts || []).indexOf("panel") >= 0)
+                out.push({ id: e.id, name: e.name || e.id, on: e.enabled === true });
+        }
+        return out;
+    }
+    function overlayEntries() {
+        var out = [];
+        for (var i = 0; i < pg.pieces.length; i++) {
+            var e = pg.pieces[i];
+            if ((e.hosts || []).indexOf("overlay") >= 0)
+                out.push({ id: e.id, name: e.name || e.id, on: e.enabled === true });
+        }
+        return out;
+    }
+    function addFromUrl() {
+        if (pg.urlInput)
+            pg.runCli(["toren", "plugin", "add", pg.urlInput, "--yes"]);
+    }
+    function clone() {
+        if (pg.cloneInput)
+            pg.runCli(["toren", "plugin", "clone", pg.cloneInput]);
+    }
+    function updateAll() {
+        pg.runCli(["toren", "plugin", "update", "--all"]);
+    }
+    function runCli(args) {
+        cliProc.command = args;
+        cliProc.running = true;
+    }
     function refresh() { listProc.running = false; listProc.running = true; }
     function place(id, field, a, b, c, d) {
         if (!id)
@@ -92,7 +172,7 @@ Item {
         rmProc.running = true;
     }
 
-    Component.onCompleted: pg.refresh()
+    Component.onCompleted: { pg.refresh(); pg.loadPieces(); }
 
     Process {
         id: listProc
@@ -108,6 +188,18 @@ Item {
     Process { id: placeProc; onExited: pg.refresh() }
     Process { id: settingsProc; onExited: pg.refresh() }
     Process { id: rmProc; onExited: { pg.busyId = ""; pg.selId = ""; pg.confirmRemove = false; pg.refresh(); } }
+    // the built-in + installed plugin list, for the Desktop pieces card
+    Process {
+        id: piecesProc
+        command: ["toren", "plugin", "catalog", "--json"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { pg.pieces = JSON.parse(text || "[]"); } catch (e) { pg.pieces = []; }
+            }
+        }
+    }
+    Process { id: cliProc; onExited: pg.refresh(); }
     // ── head: eyebrow, Fraunces title, blurb (matches every page) ───────────
     Column {
         id: head
@@ -267,6 +359,145 @@ Item {
             // a body of cards fills the measure and splits into balanced columns
             width: flick.width - Tokens.s3
                     spacing: Tokens.s2
+
+                    // ── Desktop pieces: slot dropdowns, panel/overlay switches ──
+                    Column {
+                        id: desktopPieces
+                        width: col.colWidth
+                        spacing: Tokens.s2
+
+                        Rectangle {
+                            width: parent.width
+                            height: 52
+                            radius: Tokens.radius
+                            color: ch.hovered ? Tokens.tint5 : "transparent"
+                            border.width: Tokens.border
+                            border.color: ch.hovered ? Tokens.lineStrong : Tokens.line
+                            Behavior on color { ColorAnimation { duration: Tokens.snap } }
+                            Behavior on border.color { ColorAnimation { duration: Tokens.snap } }
+                            HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor }
+                            Row {
+                                anchors.left: parent.left; anchors.leftMargin: Tokens.s4
+                                anchors.top: parent.top; anchors.topMargin: Tokens.s2
+                                spacing: Tokens.s2
+                                Rectangle { width: 4; height: 4; color: Tokens.ink; anchors.verticalCenter: parent.verticalCenter }
+                                Text {
+                                    text: I18n.tr("Desktop pieces")
+                                    color: Tokens.ink; font.family: Tokens.ui
+                                    font.pixelSize: Tokens.fRow; font.weight: Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                        }
+                        Text {
+                            width: parent.width
+                            text: I18n.tr("Slots hold one plugin; panels and overlays can run alongside others.")
+                            color: Tokens.inkMuted; font.family: Tokens.ui
+                            font.pixelSize: Tokens.fSmall
+                        }
+
+                        // slot rows: a dropdown per slot host
+                        Repeater {
+                            model: pg.slotHosts
+                            delegate: Row {
+                                id: slotRow
+                                required property var modelData
+                                readonly property string host: modelData
+                                readonly property var model: pg.slotModel(host)
+                                readonly property int cur: {
+                                    var i = model.indexOf(pg.slotCurrent(host));
+                                    return i < 0 ? 0 : i;
+                                }
+                                spacing: Tokens.s2
+                                Text {
+                                    width: 108
+                                    text: host
+                                    color: Tokens.ink; font.family: Tokens.ui
+                                    font.pixelSize: Tokens.fSmall
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                ComboBox {
+                                    id: combo
+                                    width: parent.width - 140
+                                    model: model
+                                    currentIndex: cur
+                                    onActivated: { if (combo.index >= 0) pg.setSlot(host, model[combo.index]) }
+                                }
+                            }
+                        }
+
+                        // panel and overlay switches
+                        Repeater {
+                            model: pg.panelEntries()
+                            delegate: Row {
+                                id: panelRow
+                                required property var modelData
+                                readonly property var e: modelData
+                                spacing: Tokens.s2
+                                Text {
+                                    width: 108
+                                    text: e.name
+                                    color: Tokens.ink; font.family: Tokens.ui
+                                    font.pixelSize: Tokens.fSmall
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                CheckBox {
+                                    id: sw
+                                    checked: e.on
+                                    onToggled: pg.setPanel(e.id, sw.checked)
+                                }
+                            }
+                        }
+                        Repeater {
+                            model: pg.overlayEntries()
+                            delegate: Row {
+                                id: overlayRow
+                                required property var modelData
+                                readonly property var e: modelData
+                                spacing: Tokens.s2
+                                Text {
+                                    width: 108
+                                    text: e.name
+                                    color: Tokens.ink; font.family: Tokens.ui
+                                    font.pixelSize: Tokens.fSmall
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                CheckBox {
+                                    id: sw
+                                    checked: e.on
+                                    onToggled: pg.setPanel(e.id, sw.checked)
+                                }
+                            }
+                        }
+
+                        Row {
+                            spacing: Tokens.s2
+                            TextField {
+                                id: urlField
+                                placeholderText: I18n.tr("Plugin URL")
+                                width: 200
+                                onTextChanged: pg.urlInput = text
+                            }
+                            Btn {
+                                text: I18n.tr("Add from URL")
+                                onAct: pg.addFromUrl()
+                            }
+                            TextField {
+                                id: cloneField
+                                placeholderText: I18n.tr("Plugin id")
+                                width: 140
+                                onTextChanged: pg.cloneInput = text
+                            }
+                            Btn {
+                                text: I18n.tr("Clone")
+                                onAct: pg.clone()
+                            }
+                            Btn {
+                                text: I18n.tr("Update")
+                                onAct: pg.updateAll()
+                            }
+                        }
+                    }
 
                     Repeater {
                         model: pg.shown

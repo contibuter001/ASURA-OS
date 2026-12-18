@@ -64,7 +64,7 @@ changing anything about the bar, dock or panels.
 | [`diagnostics.md`](diagnostics.md)                                 | Something is broken: `toren doctor` (and `--json`), logs, services, a desktop that will not load.                                                 |
 | [`prowl.md`](prowl.md)                                             | `toren-prowl`: project search for coding agents, with secrets masked, over the CLI and MCP. |
 | [`create-skills.md`](create-skills.md)                             | Making something new (an app, a plugin, a look, an agent skill): points to the `toren-create` and `skill-creator` skills.                        |
-| [`plugins.md`](plugins.md)                                         | Shell plugins (`toren plugin`, Store plugins). The desktop has no plugin host yet: read its first note.                                           |
+| [`plugins.md`](plugins.md)                                         | Shell plugins (`toren plugin`, Store plugins). The desktop has a plugin host; read its first note.                                           |
 
 ## First look at a machine
 

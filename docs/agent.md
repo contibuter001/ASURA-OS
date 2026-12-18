@@ -95,7 +95,7 @@ installed systems) expose deep OS integration to coding agents:
   - `store.md`: installing apps, themes and plugins with `toren-store`.
   - `diagnostics.md`: `toren doctor --json`, logs, runit services, a desktop that will not load.
   - `prowl.md`: `toren-prowl` and the masked project search the session wires into coding tools.
-  - `plugins.md`: shell plugins; the desktop has no plugin host yet.
+  - `plugins.md`: shell plugins; the desktop has a plugin host.
 - **`toren-create`**: making something new on the machine: a desktop app, a shell plugin, a look
   (theme, colours, wallpaper) or an agent skill (through `skill-creator`).
 - **`skill-creator`**: Anthropic's skill for drafting, testing and improving skills; its

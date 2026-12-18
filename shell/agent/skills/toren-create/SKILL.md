@@ -50,7 +50,7 @@ or Flatpak for an `org.example.Name` id) after saying what you will install.
 
 ## A shell plugin (bar or desktop widget)
 
-The desktop has no plugin host yet: a plugin can be built, audited and
+The desktop has a plugin host: a plugin can be built, audited and
 installed, but nothing loads it. Say so first, and offer an app instead, or a
 setting from the toren skill's `desktop.md`. If the user still wants one:
 

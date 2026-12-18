@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Universal copy/paste/cut/select-all dispatcher.
+# When universal mode is on (default), Super+C/V/X/A are routed here and turned
+# into the Insert-key shortcuts apps understand (or Ctrl+A / terminal select-all).
+# When off, the old bindings are restored.
+set -euo pipefail
+
+action=${1:-}
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/toren/desktop/config.json"
+
+enabled=true
+if [ -f "$cfg" ]; then
+  enabled=$(python3 - "$cfg" <<'PY' 2>/dev/null || echo true
+import json,sys
+try:
+    d=json.load(open(sys.argv[1]))
+    v=d.get('keybinds',{}).get('universalCopyPaste', True)
+    print('true' if v else 'false')
+except Exception:
+    print('true')
+PY
+)
+fi
+
+send() {
+  # $1 mods, $2 key. Send to the active window.
+  hyprctl dispatch sendshortcut "$1,$2,activewindow" >/dev/null 2>&1 || true
+}
+
+active_class() {
+  hyprctl activewindow -j 2>/dev/null | python3 -c 'import json,sys
+try:
+ d=json.load(sys.stdin); print((d.get("class") or "")+"|"+(d.get("title") or ""))
+except Exception:
+ print("|")' 2>/dev/null || echo "|"
+}
+
+if [ "$enabled" != "true" ]; then
+  case "$action" in
+    copy)      hyprctl dispatch "hl.dsp.window.center()" >/dev/null 2>&1 || true ;;
+    paste)     toren ipc call toren toggleSurface clipboard >/dev/null 2>&1 || true ;;
+    cut)       : ;;
+    selectall) toren layout toggle-float >/dev/null 2>&1 || true ;;
+  esac
+  exit 0
+fi
+
+class_title=$(active_class)
+class=${class_title%%|*}
+is_terminal=false
+case "$class" in
+  com.mitchellh.ghostty|ghostty|Alacritty|kitty|foot|org.wezfurlong.wezterm|WezTerm)
+    is_terminal=true ;;
+esac
+
+case "$action" in
+  copy)
+    # Per-app overrides for apps that ignore Insert-key copy.
+    case "$class" in
+      *) send CTRL Insert ;;
+    esac
+    ;;
+  paste)
+    case "$class" in
+      *) send SHIFT Insert ;;
+    esac
+    ;;
+  cut)
+    case "$class" in
+      # In terminals, cut is unusual; prefer copy to avoid destructive surprises.
+      com.mitchellh.ghostty|ghostty|Alacritty|kitty|foot|org.wezfurlong.wezterm|WezTerm)
+        send CTRL Insert ;;
+      *)
+        send SHIFT Delete ;;
+    esac
+    ;;
+  selectall)
+    if [ "$is_terminal" = "true" ]; then
+      # Ghostty has select_all bound below; send Ctrl+Shift+A which we bind in ghostty config.
+      send "CTRL SHIFT" A
+    else
+      send CTRL A
+    fi
+    ;;
+  *)
+    echo "usage: toren-clipkey copy|paste|cut|selectall" >&2
+    exit 2
+    ;;
+esac

@@ -22,7 +22,7 @@ hl.bind("SUPER + Space", hl.dsp.exec_cmd("toren ipc call toren togglePopover lau
 hl.bind("SUPER + ALT + Space", hl.dsp.exec_cmd("toren ipc call toren togglePopover menu"))
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd("toren ipc call toren togglePopover quick"))
 hl.bind("SUPER + S", hl.dsp.exec_cmd("toren ipc call toren toggleSurface stash"))
-hl.bind("SUPER + V", hl.dsp.exec_cmd("toren ipc call toren toggleSurface clipboard"))
+hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd("toren ipc call toren toggleSurface clipboard"))
 hl.bind("SUPER + K", hl.dsp.exec_cmd("toren ipc call toren toggleCheatsheet"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd("toren-shell lock"))
 -- Ctrl+Alt+Delete is the session screen — the full-screen power menu (lock,
@@ -53,6 +53,16 @@ hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("toren ipc call toren reverseSwitch
 hl.bind("ALT + Tab", hl.dsp.exec_cmd("toren ipc call toren closeSwitcher"), { release = true })
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("toren ipc call toren closeSwitcher"), { release = true })
 
+-- --- Universal copy/paste/cut/select-all -----------------------------------
+-- Super combos mapped to the Insert-key shortcuts apps understand (works in GTK,
+-- Qt, browsers, Electron and ghostty). In terminals select-all uses Ctrl+Shift+A.
+-- "toren-clipkey" honours the Keybinds setting "Universal copy/paste"; when off
+-- it restores the old binds (centre window / clipboard history / float layout).
+hl.bind("SUPER + C", hl.dsp.exec_cmd("toren-clipkey copy"))
+hl.bind("SUPER + V", hl.dsp.exec_cmd("toren-clipkey paste"))
+hl.bind("SUPER + X", hl.dsp.exec_cmd("toren-clipkey cut"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("toren-clipkey selectall"))
+
 -- --- Apps ------------------------------------------------------------------
 -- Two chords for the terminal: Return and T.
 hl.bind("SUPER + T", hl.dsp.exec_cmd("toren-app terminal"))
@@ -68,11 +78,11 @@ hl.bind("SUPER + SHIFT + Escape", hl.dsp.exec_cmd("toren-app terminal -- btop"))
 hl.bind("SUPER + Q", hl.dsp.window.kill())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen(0))
 hl.bind("SUPER + D", hl.dsp.window.fullscreen(1))
-hl.bind("SUPER + C", hl.dsp.window.center())
+hl.bind("SUPER + ALT + C", hl.dsp.window.center())
 hl.bind("SUPER + SHIFT + P", hl.dsp.window.pin())
 hl.bind("SUPER + G", hl.dsp.group.toggle())
 -- Float all windows in the current workspace, or tile them back.
-hl.bind("SUPER + A", hl.dsp.exec_cmd("toren layout toggle-float"))
+hl.bind("SUPER + ALT + A", hl.dsp.exec_cmd("toren layout toggle-float"))
 -- Split the current window's tile the other way (dwindle), and pseudo-tile a
 -- floating window so it keeps its aspect ratio inside the tiled grid.
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))

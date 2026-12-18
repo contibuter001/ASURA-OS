@@ -51,22 +51,48 @@ Singleton {
         readProc.running = true
     }
 
+    function entryId(entry) {
+        return `${entry}`.split("\t")[0].trim();
+    }
+
     function copy(entry) {
-        if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
+        const id = root.entryId(entry);
+        if (id.match(/^\d+$/)) {
+            Quickshell.execDetached(["bash", "-c", `toren clipboard list --json >/dev/null 2>&1 && toren-shell call clipboard.copy '{"entry":${id}}' >/dev/null 2>&1 || (printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy)`]);
+            return;
+        }
+        if (root.cliphistBinary.includes("cliphist"))
             Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy`]);
-        else { // Stash
+        else {
             const entryNumber = entry.split("\t")[0];
             Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy`]);
         }
     }
 
     function paste(entry) {
-        if (root.cliphistBinary.includes("cliphist")) // Classic cliphist
-            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && wl-paste`]);
-        else { // Stash
-            const entryNumber = entry.split("\t")[0];
-            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy; ${root.pressPasteCommand}`]);
+        // Copy then paste into the focused window.
+        const id = root.entryId(entry);
+        if (id.match(/^\d+$/)) {
+            Quickshell.execDetached(["bash", "-c", `toren-shell call clipboard.copy '{"entry":${id}}' >/dev/null 2>&1 || printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy; sleep 0.05; hyprctl dispatch sendshortcut SHIFT,Insert,activewindow >/dev/null 2>&1`]);
+            return;
         }
+        if (root.cliphistBinary.includes("cliphist"))
+            Quickshell.execDetached(["bash", "-c", `printf '${StringUtils.shellSingleQuoteEscape(entry)}' | ${root.cliphistBinary} decode | wl-copy && sleep 0.05 && hyprctl dispatch sendshortcut SHIFT,Insert,activewindow >/dev/null 2>&1`]);
+        else {
+            const entryNumber = entry.split("\t")[0];
+            Quickshell.execDetached(["bash", "-c", `${root.cliphistBinary} decode ${entryNumber} | wl-copy; sleep 0.05; hyprctl dispatch sendshortcut SHIFT,Insert,activewindow >/dev/null 2>&1`]);
+        }
+    }
+
+    function copyAndPaste(entry) {
+        root.paste(entry);
+    }
+
+    function pinEntry(entry) {
+        const id = root.entryId(entry);
+        if (!id.match(/^\d+$/)) return;
+        Quickshell.execDetached(["bash", "-c", `toren clipboard pin ${id} >/dev/null 2>&1`]);
+        root.refresh();
     }
 
     function superpaste(count, isImage = false) {
@@ -83,7 +109,7 @@ Singleton {
     Process {
         id: deleteProc
         property string entry: ""
-        command: ["bash", "-c", `echo '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete`]
+        command: ["bash", "-c", `id='${StringUtils.shellSingleQuoteEscape(root.entryId(deleteProc.entry))}'; if echo "$id" | grep -qE '^[0-9]+$'; then toren clipboard delete "$id" >/dev/null 2>&1 || echo '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete; else echo '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete; fi`]
         function deleteEntry(entry) {
             deleteProc.entry = entry;
             deleteProc.running = true;
@@ -100,7 +126,7 @@ Singleton {
 
     Process {
         id: wipeProc
-        command: [root.cliphistBinary, "wipe"]
+        command: ["bash", "-c", "toren clipboard clear >/dev/null 2>&1 || " + root.cliphistBinary + " wipe"]
         onExited: (exitCode, exitStatus) => {
             root.refresh();
         }
@@ -130,7 +156,26 @@ Singleton {
         id: readProc
         property list<string> buffer: []
 
-        command: [root.cliphistBinary, "list"]
+        command: ["bash", "-c", `
+toren clipboard list --json 2>/dev/null | python3 -c '
+import json,sys
+try:
+    items=json.load(sys.stdin)
+except Exception:
+    sys.exit(2)
+for e in items:
+    i=e.get("id","")
+    kind=e.get("kind","")
+    starred = " *" if e.get("starred") else ""
+    if kind=="image":
+        mime=e.get("mime","image")
+        w=e.get("thumbW",0); h=e.get("thumbH",0)
+        print(f"{i}\t[[ binary data {mime} {w}x{h} ]]"+starred)
+    else:
+        p=(e.get("preview") or "").replace("\n"," ")
+        print(f"{i}\t{p}"+starred)
+' 2>/dev/null || ${root.cliphistBinary} list
+`]
 
         stdout: SplitParser {
             onRead: (line) => {

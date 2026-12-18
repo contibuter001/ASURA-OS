@@ -1,9 +1,8 @@
 # Shell Plugins Guide
 
-> **No plugin host yet.** The tools below (`toren plugin new|audit|install`,
-> the Store's Plugins category) build, check and install plugins, but the
-> desktop does not load them yet. Say so before building one, and offer an
-> app or a setting from [`desktop.md`](desktop.md) when that does the job.
+> The desktop has a plugin host: built-in desktop pieces are plugins under
+> `shell-desktop/plugins/`, and the CLI can catalog, clone, enable slot hosts,
+> update and audit plugins. The Store's Plugins category is also available.
 
 A shell plugin is a native widget extension running inside Quickshell. You author the logic and views;
 Toren provides the design system tokens, placement framework, and settings persistence so every plugin

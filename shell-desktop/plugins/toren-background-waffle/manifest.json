@@ -1,0 +1,20 @@
+{
+  "id": "toren-background-waffle",
+  "name": "Toren Background (waffle)",
+  "version": "1.0.0",
+  "author": "Toren Linux Core Team <core@torenlinux.org>",
+  "description": "Built-in desktop piece.",
+  "license": "GPL-3.0",
+  "official": true,
+  "hosts": [
+    "slot:background"
+  ],
+  "entryPoints": {
+    "main": "main/Main.qml",
+    "content": "content/Widget.qml"
+  },
+  "interfaces": {
+    "slot:background": "1.0"
+  },
+  "files": []
+}

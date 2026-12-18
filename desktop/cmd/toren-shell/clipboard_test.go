@@ -520,3 +520,21 @@ func TestIsClipWatcherCmdline(t *testing.T) {
 		}
 	}
 }
+
+func TestClipListSnapshot(t *testing.T) {
+	s := &clipState{}
+	if got := s.list(); got == nil || len(got) != 0 {
+		t.Fatalf("empty list = %#v, want non-nil empty slice", got)
+	}
+	s.pushLocked(&clipEntry{hash: 1, Kind: "text", Preview: "a"})
+	s.pushLocked(&clipEntry{hash: 2, Kind: "text", Preview: "b"})
+	got := s.list()
+	if len(got) != 2 || got[0].hash != 2 || got[1].hash != 1 {
+		t.Fatalf("list order = %v", clipIDs(s))
+	}
+	// snapshot, not alias
+	got[0] = &clipEntry{hash: 99}
+	if s.entries[0].hash != 2 {
+		t.Fatalf("list mutated internal state")
+	}
+}

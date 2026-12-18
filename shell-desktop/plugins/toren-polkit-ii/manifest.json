@@ -1,0 +1,20 @@
+{
+  "id": "toren-polkit-ii",
+  "name": "Polkit Ii",
+  "version": "1.0.0",
+  "author": "Toren Linux Core Team <core@torenlinux.org>",
+  "description": "Built-in desktop piece.",
+  "license": "GPL-3.0",
+  "official": true,
+  "hosts": [
+    "panel"
+  ],
+  "entryPoints": {
+    "main": "main/Main.qml",
+    "content": "content/Widget.qml"
+  },
+  "interfaces": {
+    "panel": "1.0"
+  },
+  "files": []
+}
