@@ -8,7 +8,7 @@ Item {
     id: root
 
     property string path: ""
-    property string fallback: "/usr/share/toren/backgrounds/eva-berserk.jpg"
+    property string fallback: "/usr/share/toren/backgrounds/forest.png"
     property string shown: path !== "" ? path : fallback
     readonly property alias imageItem: image
 

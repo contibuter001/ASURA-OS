@@ -46,14 +46,14 @@ check "the wrapper is executable" $rc
 rc=0; grep -Eq 'AnimatedImage|VideoOutput|MediaPlayer|QtMultimedia' "$LOCK"/*.qml && rc=1
 check "the surface draws stills only" $rc
 
-rc=0; [ -f "$REPO_ROOT/public/wallpapers/eva-berserk.jpg" ] || rc=$?
+rc=0; [ -f "$REPO_ROOT/public/wallpapers/forest.png" ] || rc=$?
 check "the fallback picture is in the repository" $rc
 
 # The last line of defence: however the choice is resolved, a missing file ends
 # at the shipped picture.
 rc=0
 grep -q 'Image.Error' "$LOCK/Wallpaper.qml" &&
-    grep -q 'eva-berserk.jpg' "$LOCK/Wallpaper.qml" || rc=1
+    grep -q 'forest.png' "$LOCK/Wallpaper.qml" || rc=1
 check "an unreadable picture falls back to the shipped one" $rc
 
 # --------------------------------------------------------------- the wrapper

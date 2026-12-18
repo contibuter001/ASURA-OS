@@ -26,7 +26,7 @@ ShellRoot {
     // hand-started surface falls back to the picture the package ships. Image
     // wants a URL, and a path that already is one passes through.
     readonly property string wallpaper: {
-        var path = Quickshell.env("TOREN_GREETER_WALLPAPER") || "/usr/share/toren/backgrounds/eva-berserk.jpg"
+        var path = Quickshell.env("TOREN_GREETER_WALLPAPER") || "/usr/share/toren/backgrounds/forest.png"
         return path.indexOf("file://") === 0 ? path : "file://" + path
     }
 

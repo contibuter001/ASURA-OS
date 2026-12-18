@@ -360,7 +360,7 @@ sudo -n "$TOREN_BIN" greeter wallpaper follow >/dev/null 2>&1 || true
 # the last fallback. A missing or unreadable choice is not fatal: a login
 # screen with the wrong wallpaper still logs in, one that refuses to start does
 # not.
-GREETER_WALLPAPER=$PREFIX/backgrounds/eva-berserk.jpg
+GREETER_WALLPAPER=$PREFIX/backgrounds/forest.png
 if [ -r /etc/toren/greeter-wallpaper ]; then
     chosen=
     IFS= read -r chosen < /etc/toren/greeter-wallpaper || chosen=

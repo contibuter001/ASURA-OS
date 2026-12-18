@@ -19,7 +19,7 @@ opens Profiles and Desktop. Profiles lists the machine's accounts; Desktop lists
 installed Wayland sessions, with `toren.desktop` first and preselected. The
 background is a still picture: by default the desktop wallpaper of the last
 account used (its recorded still for a clip), or Toren's shipped picture
-(`/usr/share/toren/backgrounds/eva-berserk.jpg`) when none is available or the
+(`/usr/share/toren/backgrounds/forest.png`) when none is available or the
 administrator pinned it.
 
 ## The wallpaper
@@ -34,7 +34,7 @@ therefore copied into a root-owned, world-readable place and named in `/etc`:
 | `/etc/toren/greeter-wallpaper.mode` | `sync`, `custom` or `default`, for `show` |
 | `/etc/toren/greeter-wallpaper.source` | the original file, for `show` |
 | `/var/lib/toren/greeter/wallpaper` | the copy itself, mode `0644` |
-| `/usr/share/toren/backgrounds/eva-berserk.jpg` | the shipped picture; the fallback and the explicit `default` choice |
+| `/usr/share/toren/backgrounds/forest.png` | the shipped picture; the fallback and the explicit `default` choice |
 
 With no state file, the login wallpaper follows the desktop wallpaper of the
 last account used, or the first normal account that has one. At every greeter

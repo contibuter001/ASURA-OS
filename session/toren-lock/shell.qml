@@ -19,7 +19,7 @@ import Quickshell.Services.Pam
 ShellRoot {
     id: root
 
-    readonly property string defaultWallpaper: "/usr/share/toren/backgrounds/eva-berserk.jpg"
+    readonly property string defaultWallpaper: "/usr/share/toren/backgrounds/forest.png"
     property string wallpaper: defaultWallpaper
     property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
     property string message: ""
@@ -90,7 +90,7 @@ ShellRoot {
             + "    *) printf '%s' \"$p\"; exit 0 ;;\n"
             + "  esac\n"
             + "fi\n"
-            + "printf '%s' /usr/share/toren/backgrounds/eva-berserk.jpg"]
+            + "printf '%s' /usr/share/toren/backgrounds/forest.png"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var p = (text || "").trim();

@@ -60,7 +60,7 @@ Item {
             var picture = named(loader.item, "wallpaperImage")
             verify(picture !== null)
             compare(loader.item.wallpaper, "")
-            verify(picture.source.toString().indexOf("/usr/share/toren/backgrounds/eva-berserk.jpg") >= 0)
+            verify(picture.source.toString().indexOf("/usr/share/toren/backgrounds/forest.png") >= 0)
         }
 
         // A chosen picture is used as given, and changing the choice while the

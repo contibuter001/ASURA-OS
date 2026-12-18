@@ -54,7 +54,7 @@ an animated image behind the password field.
 | --- | --- |
 | `lock.wallpaper.mode` = `desktop` (default) | `background.wallpaperPath`; if that is a video (`.mp4`, `.webm`, `.mkv`, `.avi`, `.mov`, `.m4v`), its recorded `background.thumbnailPath` |
 | `lock.wallpaper.mode` = `custom` | the file at `lock.wallpaper.path` |
-| missing, unset or unreadable | `/usr/share/toren/backgrounds/eva-berserk.jpg`, the still Toren ships |
+| missing, unset or unreadable | `/usr/share/toren/backgrounds/forest.png`, the still Toren ships |
 
 So the lock can match the desktop, or differ from it, per user: the keys live in
 user config (`~/.config/toren/desktop/config.json`, via the Hub). The `ii` surface

@@ -784,7 +784,7 @@ var rows = [
         "label": "Custom lock wallpaper",
         "desc": "Absolute path to a PNG, JPEG, WebP, GIF or BMP; used when the lock screen wallpaper is Custom",
         "def": "",
-        "eg": "/usr/share/toren/backgrounds/eva-berserk.jpg"
+        "eg": "/usr/share/toren/backgrounds/forest.png"
     },
     {
         "tab": "Tools",

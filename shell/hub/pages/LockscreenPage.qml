@@ -46,14 +46,26 @@ Item {
     readonly property var suspendOptions: ["Never", "15m", "30m", "1h", "2h"]
     readonly property var suspendValues: [0, 900, 1800, 3600, 7200]
 
+    // A stored value that is not one of the choices (set from a terminal, say)
+    // is shown as its own choice, never as the first one: "45s" read back as
+    // "Never" while the screen locked every 45 seconds.
+    function secondsLabel(val) {
+        if (val % 3600 === 0) return (val / 3600) + "h";
+        if (val % 60 === 0) return (val / 60) + "m";
+        return val + "s";
+    }
     function valueToOption(val, vals, opts) {
         var idx = vals.indexOf(val);
-        return idx >= 0 ? opts[idx] : opts[0];
+        if (idx >= 0) return opts[idx];
+        return val > 0 ? pg.secondsLabel(val) : opts[0];
+    }
+    function optionsWith(val, vals, opts) {
+        return (vals.indexOf(val) >= 0 || !(val > 0)) ? opts : opts.concat([pg.secondsLabel(val)]);
     }
 
     function optionToValue(opt, opts, vals) {
         var idx = opts.indexOf(opt);
-        return idx >= 0 ? vals[idx] : 0;
+        return idx >= 0 ? vals[idx] : -1; // -1: the extra "as stored" choice
     }
 
     // Saves the timeout, then has toren-idle restart hypridle with it. Nothing
@@ -488,10 +500,11 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        options: pg.lockOptions
+                        options: pg.optionsWith(pg.lockSeconds, pg.lockValues, pg.lockOptions)
                         current: pg.valueToOption(pg.lockSeconds, pg.lockValues, pg.lockOptions)
                         onChose: opt => {
                             var sec = pg.optionToValue(opt, pg.lockOptions, pg.lockValues);
+                            if (sec < 0) return;
                             pg.lockSeconds = sec;
                             pg.setIdleKey("idle-lock-seconds", sec);
                         }
@@ -511,10 +524,11 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        options: pg.dimOptions
+                        options: pg.optionsWith(pg.dimSeconds, pg.dimValues, pg.dimOptions)
                         current: pg.valueToOption(pg.dimSeconds, pg.dimValues, pg.dimOptions)
                         onChose: opt => {
                             var sec = pg.optionToValue(opt, pg.dimOptions, pg.dimValues);
+                            if (sec < 0) return;
                             pg.dimSeconds = sec;
                             pg.setIdleKey("idle-dim-seconds", sec);
                         }
@@ -534,10 +548,11 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        options: pg.saverOptions
+                        options: pg.optionsWith(pg.saverSeconds, pg.saverValues, pg.saverOptions)
                         current: pg.valueToOption(pg.saverSeconds, pg.saverValues, pg.saverOptions)
                         onChose: opt => {
                             var sec = pg.optionToValue(opt, pg.saverOptions, pg.saverValues);
+                            if (sec < 0) return;
                             pg.saverSeconds = sec;
                             pg.setIdleKey("idle-screensaver-seconds", sec);
                         }
@@ -557,10 +572,11 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        options: pg.blankOptions
+                        options: pg.optionsWith(pg.blankSeconds, pg.blankValues, pg.blankOptions)
                         current: pg.valueToOption(pg.blankSeconds, pg.blankValues, pg.blankOptions)
                         onChose: opt => {
                             var sec = pg.optionToValue(opt, pg.blankOptions, pg.blankValues);
+                            if (sec < 0) return;
                             pg.blankSeconds = sec;
                             pg.setIdleKey("idle-blank-seconds", sec);
                         }
@@ -580,10 +596,11 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        options: pg.suspendOptions
+                        options: pg.optionsWith(pg.suspendSeconds, pg.suspendValues, pg.suspendOptions)
                         current: pg.valueToOption(pg.suspendSeconds, pg.suspendValues, pg.suspendOptions)
                         onChose: opt => {
                             var sec = pg.optionToValue(opt, pg.suspendOptions, pg.suspendValues);
+                            if (sec < 0) return;
                             pg.suspendSeconds = sec;
                             pg.setIdleKey("idle-suspend-seconds", sec);
                         }

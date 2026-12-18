@@ -12,6 +12,14 @@ func TestMain(m *testing.M) {
 	os.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "")
 	os.Setenv("ASURA_WALLPAPER_HEADLESS", "1")
 	gsettingsGet = func(string, string) string { return "" }
+	// Applying a wallpaper forwards it to the desktop shell (switchwall.sh and
+	// its IPC). Run on a Toren machine, that handed the live desktop a picture
+	// from a test's temp directory, which was deleted a moment later: the
+	// background went blank and the bar see-through. Tests that check the
+	// forwarding set these themselves.
+	isDesktopShell = func() bool { return false }
+	applyDesktopWallpaper = func(string) {}
+	callDesktopIPC = func(string, string) string { return "ok" }
 	os.Exit(m.Run())
 }
 
