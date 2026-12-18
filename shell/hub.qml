@@ -65,9 +65,77 @@ ShellRoot {
         // unsaved live Bar Studio edits are walked back off the desktop first.
         onClosed: hubItem.requestQuit()
 
+        // Window chrome: a thin top bar with the traffic-light dots in the
+        // top-right corner, the Settings title centred, and a hairline along
+        // the bottom edge.
+        Rectangle {
+            id: titlebar
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Tokens.px(36)
+            color: Tokens.tint5
+
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 1
+                color: Tokens.line
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, parent.width - Tokens.px(96))
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: I18n.tr("Toren Settings")
+                color: Tokens.inkDim
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.px(12)
+                font.weight: Font.Medium
+            }
+
+            // Yellow minimise dot: the traffic-light companion to the close dot.
+            Item {
+                id: minBtn
+                anchors { right: exitBtn.left; verticalCenter: parent.verticalCenter }
+                width: Tokens.px(28); height: width
+                Accessible.role: Accessible.Button
+                Accessible.name: I18n.tr("Minimize")
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Tokens.px(16); height: width
+                    radius: width / 2
+                    color: minTap.pressed ? Qt.darker(Tokens.caution, 1.18)
+                        : (minHover.hovered ? Qt.lighter(Tokens.caution, 1.12) : Tokens.caution)
+                    Behavior on color { ColorAnimation { duration: Tokens.snap } }
+                }
+                HoverHandler { id: minHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: minTap; onTapped: win.minimized = true }
+            }
+
+            // Red close dot: the circular attention-red button in the top-right
+            // corner, the destructive end of the otherwise monochrome chrome.
+            Item {
+                id: exitBtn
+                anchors { right: parent.right; rightMargin: Tokens.px(4); verticalCenter: parent.verticalCenter }
+                width: Tokens.px(28); height: width
+                Accessible.role: Accessible.Button
+                Accessible.name: I18n.tr("Exit")
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Tokens.px(16); height: width
+                    radius: width / 2
+                    color: exitTap.pressed ? Qt.darker(Tokens.alert, 1.18)
+                        : (exitHover.hovered ? Qt.lighter(Tokens.alert, 1.12) : Tokens.alert)
+                    Behavior on color { ColorAnimation { duration: Tokens.snap } }
+                }
+                HoverHandler { id: exitHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: exitTap; onTapped: hubItem.requestQuit() }
+            }
+        }
+
         Hub {
             id: hubItem
-            anchors.fill: parent
+            anchors { left: parent.left; right: parent.right; top: titlebar.bottom; bottom: parent.bottom }
             // Right-to-left languages (Arabic, Hebrew, Persian) mirror the whole
             // settings UI from here: Qt flips anchors, rows, layouts and text
             // alignment for every descendant, so this is the one place that has

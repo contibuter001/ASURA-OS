@@ -233,6 +233,7 @@ grep -Fq 'NVreg_DynamicPowerManagement=0x02' "$REPO_ROOT/system/modprobe.d/nvidi
 grep -Fq 'tcp_bbr' "$REPO_ROOT/system/modules-load.d/bbr.conf"
 grep -Fq 'system/modules-load.d' "$SCRIPT"
 grep -Fq 'ctrl+shift+c=copy_to_clipboard' "$REPO_ROOT/apps/ghostty/config"
+grep -Fq 'gtk-titlebar = true' "$REPO_ROOT/apps/ghostty/config"
 grep -Fq 'ATTR{type}=="Mains"' "$REPO_ROOT/system/udev/99-toren-power.rules"
 test -x "$REPO_ROOT/system/runit/services/toren-sysd/log/run"
 grep -Fq 'svlogd' "$REPO_ROOT/system/runit/services/toren-sysd/log/run"

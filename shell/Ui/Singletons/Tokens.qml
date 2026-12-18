@@ -115,6 +115,8 @@ Singleton {
     // text and icons drawn on a filled accent (a selected segment, a switch knob)
     readonly property color onSun: role("onPrimary", light ? "#ffffff" : "#1a1a1a")
     readonly property color alert: "#e2342a"
+    // fixed traffic-light yellow for a non-destructive window control (minimise)
+    readonly property color caution: "#febc2e"
 
     // ── type ─────────────────────────────────────────────────────────────
     property string display: "Space Grotesk"

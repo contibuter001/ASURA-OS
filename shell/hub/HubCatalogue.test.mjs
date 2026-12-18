@@ -121,6 +121,20 @@ test("DesktopShellPage.js is what its generator writes", (t) => {
         "DesktopShellPage.js has drifted from desktop-shell-rows.py; regenerate it");
 });
 
+test("the settings window has red-dot close and yellow-dot minimise controls", () => {
+    const entry = fs.readFileSync(new URL("../hub.qml", hubDir), "utf8");
+    assert.match(entry, /id:\s*exitBtn[\s\S]*anchors\s*\{[^}]*right:\s*parent\.right[^}]*verticalCenter:\s*parent\.verticalCenter[\s\S]*radius:\s*width\s*\/\s*2[\s\S]*Tokens\.alert[\s\S]*onTapped:\s*hubItem\.requestQuit\(\)/,
+        "hub.qml has no top-right red-dot close/exit button routed through hubItem.requestQuit()");
+    assert.match(entry, /Accessible\.name:\s*I18n\.tr\("Exit"\)/,
+        "the titlebar close button has no Exit accessible name");
+    assert.doesNotMatch(entry, /text:\s*"close"/,
+        "the red-dot close button should not carry a close glyph");
+    assert.match(entry, /id:\s*titlebar[\s\S]*color:\s*Tokens\.tint5[\s\S]*bottom:\s*parent\.bottom[\s\S]*color:\s*Tokens\.line[\s\S]*anchors\.horizontalCenter:\s*parent\.horizontalCenter[\s\S]*text:\s*I18n\.tr\("Toren Settings"\)/,
+        "the settings title bar should centre the title and draw a bottom border");
+    assert.match(entry, /id:\s*minBtn[\s\S]*anchors\s*\{[^}]*right:\s*exitBtn\.left[^}]*verticalCenter:\s*parent\.verticalCenter[\s\S]*radius:\s*width\s*\/\s*2[\s\S]*Tokens\.caution[\s\S]*onTapped:\s*win\.minimized\s*=\s*true/,
+        "hub.qml has no yellow-dot minimise button wired to the window's minimized state");
+});
+
 test("settings sheet keeps card/row models stable across draft edits and hub window resizable", () => {
     const sheet = fs.readFileSync(new URL("SettingsSheet.qml", hubDir), "utf8");
     assert.ok(sheet.includes("readonly property var structRows:"),

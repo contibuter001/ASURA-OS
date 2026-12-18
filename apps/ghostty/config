@@ -22,9 +22,10 @@ cursor-style = bar
 cursor-style-blink = false
 mouse-hide-while-typing = true
 
-# Hyprland draws the border and the rounding; libadwaita's own titlebar would not
-# follow the radius scale.
-gtk-titlebar = false
+# Keep Ghostty's GTK headerbar: it carries the window's close / exit control.
+# Hyprland draws the border and the rounding; without the headerbar a terminal
+# window had no visible way to close.
+gtk-titlebar = true
 window-theme = ghostty
 
 # zsh is the login shell and the toren package depends on it. A known shell here is
