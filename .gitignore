@@ -82,6 +82,10 @@ GEMINI.md
 .codex/
 .ampproject/
 
+# Rust build artifacts
+/target/
+rust/**/target/
+
 # Binaries written by `go build` inside a cmd directory
 desktop/cmd/*/toren-agent
 desktop/cmd/*/toren-hubd
