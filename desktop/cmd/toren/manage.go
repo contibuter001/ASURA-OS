@@ -184,6 +184,7 @@ func sessionChecks(root string, paths overlay.Paths, fix bool) []func() int {
 		func() int { return reportOverlayOwnership(paths) },
 		func() int { return reportShell(root) },
 		func() int { return reportDesktopShell(root, runner.Exec(5*time.Second)) },
+		func() int { return reportPlugins(root, fix) },
 		func() int { return reportHub(root) },
 		func() int { return reportCommands(root) },
 		func() int { return reportProwl(root) },

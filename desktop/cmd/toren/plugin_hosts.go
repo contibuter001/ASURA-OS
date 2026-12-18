@@ -64,3 +64,7 @@ func pluginHostKinds(host string) string {
 func pluginSlotName(host string) string {
 	return host[len("slot:"):]
 }
+
+// pluginSupportedInterfaceVersion is the PluginKit interface version this
+// shell understands for the desktop-piece hosts.
+const pluginSupportedInterfaceVersion = "1.0"

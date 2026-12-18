@@ -1144,3 +1144,311 @@ func reportBareMetalReadiness(root string) int {
 
 	return exitOK
 }
+
+// ── Plugins ──────────────────────────────────────────────────────────────
+
+// pluginStateEntry mirrors one plugins.json record.
+type pluginStateEntry struct {
+	Enabled bool   `json:"enabled"`
+	Host    string `json:"host"`
+}
+
+// pluginDefaultSlotBuiltin returns the built-in plugin that is the default
+// for a slot host.
+func pluginDefaultSlotBuiltin(host string) (pluginBuiltin, bool) {
+	for _, b := range pluginBuiltinList {
+		for _, h := range b.Hosts {
+			if h == host {
+				return b, true
+			}
+		}
+	}
+	return pluginBuiltin{}, false
+}
+
+// pluginDirForID resolves a plugin id to its folder: the built-in copy when
+// the id is a built-in, otherwise the installed/dev row.
+func pluginDirForID(id string) (string, bool) {
+	if _, ok := pluginBuiltinByID(id); ok {
+		return filepath.Join(pluginBuiltinRoot(), id), true
+	}
+	row, ok := pluginFindRow(id)
+	if !ok {
+		return "", false
+	}
+	return row.Dir, true
+}
+
+// pluginIDExists reports whether an id names a known plugin (built-in or
+// installed).
+func pluginIDExists(id string) bool {
+	if _, ok := pluginBuiltinByID(id); ok {
+		return true
+	}
+	_, ok := pluginFindRow(id)
+	return ok
+}
+
+// pluginDuplicateIDs lists ids that live in two plugin folders (a dev
+// override and an installed copy).
+func pluginDuplicateIDs() []string {
+	count := map[string]int{}
+	addSource := func(root string) {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			return
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+				continue
+			}
+			if m := pluginReadManifestMap(filepath.Join(root, entry.Name(), "manifest.json")); m != nil {
+				if id := pluginString(m, "id"); id != "" {
+					count[id]++
+				}
+			}
+		}
+	}
+	for _, dir := range pluginDevDirs() {
+		addSource(dir)
+	}
+	addSource(pluginDataRoot())
+	var ids []string
+	for id, n := range count {
+		if n > 1 {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// pluginStateFileParses reports whether the placement file is absent or
+// valid JSON.
+func pluginStateFileParses() bool {
+	body, err := os.ReadFile(pluginConfigFile())
+	if err != nil {
+		return true
+	}
+	var raw map[string]any
+	return json.Unmarshal(body, &raw) == nil
+}
+
+// pluginWriteStateFile writes the placement state back to the state file.
+// It never deletes plugin files; it only records enablement and placement.
+func pluginWriteStateFile(state map[string]pluginState) error {
+	data := make(map[string]pluginStateEntry, len(state))
+	for id, st := range state {
+		data[id] = pluginStateEntry{Enabled: st.enabled, Host: st.host}
+	}
+	body, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return err
+	}
+	if dir := filepath.Dir(pluginConfigFile()); dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(pluginConfigFile(), append(body, '\n'), 0o644)
+}
+
+// quickshellLogPath is the shell's log.
+func quickshellLogPath() string {
+	home := homeDir()
+	state := os.Getenv("XDG_STATE_HOME")
+	if state == "" {
+		state = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(state, "toren", "quickshell.log")
+}
+
+// pluginSlotBroken reports whether a slot's current plugin is missing or its
+// manifest/entry points do not validate.
+func pluginSlotBroken(host string, enabledOn map[string]string) bool {
+	id, ok := enabledOn[host]
+	if !ok || id == "" || !pluginIDExists(id) {
+		return true
+	}
+	dir, ok2 := pluginDirForID(id)
+	if !ok2 {
+		return true
+	}
+	_, err := pluginValidateManifest(dir, pluginReservedIDs())
+	return err != nil
+}
+
+// reportPlugins checks the plugin host: every slot has one usable plugin,
+// the lock slot is never empty or broken, the state file parses and names
+// installed plugins only, installed third-party plugins pass the audit and
+// declare supported interface versions, their dependency commands exist,
+// duplicate or shadowing ids are reported, and plugins that failed to load
+// show up in the shell log.
+//
+// With fix set it resets broken slots to their built-in plugin and disables
+// third-party plugins that fail the audit. It never deletes plugin files.
+func reportPlugins(root string, fix bool) int {
+	fmt.Println()
+	fmt.Println("Plugins")
+	problems := 0
+	report := func(msg, fix string) {
+		problems++
+		fmt.Printf("  problem           %s\n", msg)
+		if fix != "" {
+			fmt.Printf("  fix               %s\n", fix)
+		}
+	}
+
+	if !pluginStateFileParses() {
+		report("plugins.json does not parse", "fix the JSON in "+pluginConfigFile())
+	}
+
+	state := pluginReadState()
+	rows := pluginListRows()
+
+	// the state names no plugin that isn't installed, and no id shadows a
+	// built-in; duplicate ids are two folders with the same id.
+	for id := range state {
+		if _, b := pluginBuiltinByID(id); b {
+			// a built-in id in the state is the slot default, not a shadow
+			continue
+		}
+		if !pluginIDExists(id) {
+			report(fmt.Sprintf("state names plugin %s which is not installed", id), "remove the entry in "+pluginConfigFile())
+		}
+	}
+	for _, id := range pluginDuplicateIDs() {
+		report(fmt.Sprintf("duplicate plugin id %s (two plugin folders)", id), "")
+	}
+
+	// every slot has exactly one enabled plugin whose folder and entry QML
+	// exist; an empty or broken slot falls back to the built-in.
+	enabledOn := map[string]string{}
+	for id, st := range state {
+		if st.enabled && st.host != "" {
+			enabledOn[st.host] = id
+		}
+	}
+	for _, host := range pluginSlotHosts {
+		def, found := pluginDefaultSlotBuiltin(host)
+		if !found {
+			continue
+		}
+		if pluginSlotBroken(host, enabledOn) {
+			msg := fmt.Sprintf("slot %s is empty or broken; falls back to the built-in %s", host, def.ID)
+			if host == "slot:lock" {
+				msg = fmt.Sprintf("slot %s is empty or broken; the lock must never be empty or broken, so it falls back to the built-in %s", host, def.ID)
+			}
+			fixHint := "toren plugin enable " + def.ID + " --slot " + host
+			if host == "slot:lock" {
+				fixHint = "toren plugin enable " + def.ID
+			}
+			report(msg, fixHint)
+			continue
+		}
+	}
+
+	// installed third-party plugins: valid manifest, known hosts, supported
+	// interface versions, audit, dependency commands on PATH.
+	for _, row := range rows {
+		if row.Source == "builtin" {
+			continue
+		}
+		dir := row.Dir
+		if _, err := pluginValidateManifest(dir, pluginReservedIDs()); err != nil {
+			report(fmt.Sprintf("plugin %s manifest is invalid: %v", row.ID, err), "fix the manifest in "+dir)
+			continue
+		}
+		man := pluginReadManifestMap(filepath.Join(dir, "manifest.json"))
+		if man != nil {
+			ifaces, _ := man["interfaces"].(map[string]any)
+			for _, host := range row.Hosts {
+				if pluginHostKinds(host) == "legacy" {
+					continue
+				}
+				version, _ := ifaces[host].(string)
+				if version != pluginSupportedInterfaceVersion {
+					report(fmt.Sprintf("plugin %s needs update (interface version for host %s is not %s)", row.ID, host, pluginSupportedInterfaceVersion), "update the plugin to interface version "+pluginSupportedInterfaceVersion)
+				}
+			}
+			if depsRaw, ok := man["dependencies"].(map[string]any); ok {
+				if deps, ok := depsRaw["commands"].([]any); ok {
+					for _, d := range deps {
+						cmd, _ := d.(string)
+						if _, err := exec.LookPath(cmd); err != nil {
+							report(fmt.Sprintf("plugin %s requires command %s which is not on PATH", row.ID, cmd), "install "+cmd)
+						}
+					}
+				}
+			}
+		}
+		result := pluginAudit(dir, nil)
+		if len(result.Blocking) > 0 {
+			report(fmt.Sprintf("plugin %s fails audit (%d blocking finding(s))", row.ID, len(result.Blocking)), "toren plugin update "+row.ID)
+		}
+	}
+
+	// plugins that failed to load in the shell's last run: name them from the
+	// shell log.
+	logPath := quickshellLogPath()
+	if body, err := os.ReadFile(logPath); err == nil {
+		text := string(body)
+		for _, row := range rows {
+			for _, line := range strings.Split(text, "\n") {
+				l := strings.ToLower(line)
+				if strings.Contains(l, row.ID) && (strings.Contains(l, "error") || strings.Contains(l, "failed") || strings.Contains(l, "cannot")) {
+					report(fmt.Sprintf("plugin %s failed to load (see %s)", row.ID, logPath), "")
+					break
+				}
+			}
+		}
+	}
+
+	if fix {
+		newState := map[string]pluginState{}
+		for id, st := range state {
+			newState[id] = st
+		}
+		// reset every broken slot to its built-in plugin
+		for _, host := range pluginSlotHosts {
+			def, found := pluginDefaultSlotBuiltin(host)
+			if !found || !pluginSlotBroken(host, enabledOn) {
+				continue
+			}
+			for id, st := range newState {
+				if st.enabled && st.host == host {
+					newState[id] = pluginState{enabled: false, host: st.host}
+				}
+			}
+			newState[def.ID] = pluginState{enabled: true, host: host}
+		}
+		// disable third-party plugins that fail the audit or have an
+		// invalid manifest
+		for _, row := range rows {
+			if row.Source == "builtin" {
+				continue
+			}
+			bad := false
+			if _, err := pluginValidateManifest(row.Dir, pluginReservedIDs()); err != nil {
+				bad = true
+			}
+			if !bad {
+				if result := pluginAudit(row.Dir, nil); len(result.Blocking) > 0 {
+					bad = true
+				}
+			}
+			if bad {
+				if st, ok := newState[row.ID]; ok {
+					newState[row.ID] = pluginState{enabled: false, host: st.host}
+				}
+			}
+		}
+		if err := pluginWriteStateFile(newState); err != nil {
+			report(fmt.Sprintf("could not write the plugin state: %v", err), "")
+		}
+	}
+	if problems > 0 {
+		return exitFail
+	}
+	return exitOK
+}
