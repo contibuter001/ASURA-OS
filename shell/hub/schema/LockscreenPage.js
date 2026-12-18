@@ -13,6 +13,33 @@ var rows = [
         "keywords": "lock now screen toren lock security password"
     },
     {
+        "id": "passkey.keys",
+        "label": "Security keys",
+        "key": "passkey.keys",
+        "section": "lockscreen",
+        "desc": "Unlock the lock screen, sudo and admin prompts with a YubiKey or any FIDO2 key",
+        "kind": "action",
+        "keywords": "passkey security key fido fido2 yubikey u2f webauthn hardware token unlock sudo polkit"
+    },
+    {
+        "id": "passkey.login",
+        "label": "Sign in with the key",
+        "key": "passkey.login",
+        "section": "lockscreen",
+        "desc": "Also accept the security key on the login screen",
+        "kind": "action",
+        "keywords": "passkey security key login greeter sign in fido yubikey passwordless"
+    },
+    {
+        "id": "passkey.remove",
+        "label": "Forget my keys",
+        "key": "passkey.remove",
+        "section": "lockscreen",
+        "desc": "Remove every security key and stop asking for one",
+        "kind": "action",
+        "keywords": "passkey security key remove lost forget fido yubikey"
+    },
+    {
         "id": "idle.lock",
         "label": "Lock session after",
         "key": "idle-lock-seconds",

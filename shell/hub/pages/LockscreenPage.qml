@@ -156,6 +156,61 @@ Item {
         greeterActionProc.running = true;
     }
 
+    // Security keys (FIDO2): `toren passkey` records keys and edits PAM. Adding
+    // a key waits for a touch and editing PAM asks for your password, so the
+    // actions run in a terminal; the status is re-read while it is open.
+    property var passkey: ({ installed: false, keys: [], sudo: false, polkit: false, login: false, lock: false })
+    property bool passkeyRead: false
+    property int passkeyWatch: 0
+    readonly property int passkeyCount: (pg.passkey.keys || []).length
+    readonly property bool passkeyOn: pg.passkey.sudo || pg.passkey.polkit || pg.passkey.login
+
+    function passkeySummary() {
+        if (!pg.passkeyRead)
+            return I18n.tr("Reading security keys…");
+        if (pg.passkeyCount === 0)
+            return I18n.tr("Unlock with a YubiKey or any FIDO2 security key instead of typing your password. Plug one in and add it. Your password always keeps working.");
+        var where = [];
+        if (pg.passkey.lock) where.push(I18n.tr("lock screen"));
+        if (pg.passkey.sudo) where.push(I18n.tr("sudo"));
+        if (pg.passkey.polkit) where.push(I18n.tr("admin prompts"));
+        if (pg.passkey.login) where.push(I18n.tr("login screen"));
+        var n = pg.passkeyCount === 1 ? I18n.tr("1 key added") : I18n.tr("%1 keys added").arg(pg.passkeyCount);
+        return where.length ? I18n.tr("%1. Works on the %2.").arg(n).arg(where.join(", ")) : I18n.tr("%1. Turned off.").arg(n);
+    }
+
+    function passkeyRun(args) {
+        Spawn.run(["toren-app", "terminal", "--", "sh", "-c",
+            "toren passkey " + args + "; echo; printf 'Press enter to close '; read -r _"]);
+        pg.passkeyWatch = 60;
+        passkeyPoll.restart();
+    }
+
+    Process {
+        id: passkeyProc
+        running: true
+        command: ["toren", "passkey", "status", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var d = JSON.parse(text);
+                    if (d && typeof d === "object") pg.passkey = d;
+                } catch (e) {}
+                pg.passkeyRead = true;
+            }
+        }
+    }
+
+    Timer {
+        id: passkeyPoll
+        interval: 3000
+        repeat: true
+        onTriggered: {
+            if (--pg.passkeyWatch <= 0) stop();
+            passkeyProc.running = true;
+        }
+    }
+
     // The lock screen's own picture: lock.wallpaper in the desktop's config
     // (the file the Desktop page writes, read by the lock at every lock).
     readonly property string desktopCfgPath: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren/desktop/config.json"
@@ -234,7 +289,7 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: I18n.tr("Toren Lock draws the lock screen and checks your password with PAM. hypridle watches for inactivity and runs the steps below, and a change applies at once. The lock picture follows the desktop wallpaper unless you pin one.")
+                text: I18n.tr("Toren Lock draws the lock screen and checks your password, or your security key, with PAM. hypridle watches for inactivity and runs the steps below, and a change applies at once. The lock picture follows the desktop wallpaper unless you pin one.")
                 color: Tokens.inkMuted
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fBody
@@ -350,6 +405,69 @@ Item {
                         text: I18n.tr("LOCK NOW")
                         armed: pg.canLock
                         onAct: Quickshell.execDetached(["toren-shell", "lock"])
+                    }
+                }
+            }
+
+            SettingCard {
+                width: parent.width
+                title: I18n.tr("SECURITY KEY")
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    label: I18n.tr("Security keys")
+                    desc: pg.passkeySummary()
+                    controlWidth: 230
+
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s2
+                        Btn {
+                            visible: pg.passkeyCount > 0
+                            text: pg.passkeyOn ? I18n.tr("TURN OFF") : I18n.tr("TURN ON")
+                            onAct: pg.passkeyRun(pg.passkeyOn ? "disable" : "enable")
+                        }
+                        Btn {
+                            primary: pg.passkeyCount === 0
+                            text: I18n.tr("ADD KEY")
+                            onAct: pg.passkeyRun("add")
+                        }
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    label: I18n.tr("Sign in with the key")
+                    desc: I18n.tr("Also accept the key on the login screen. Signing in with the key alone leaves the login keyring locked until you type your password once.")
+                    controlWidth: 110
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        armed: pg.passkeyCount > 0 && pg.passkeyOn
+                        text: pg.passkey.login ? I18n.tr("STOP") : I18n.tr("ALLOW")
+                        onAct: pg.passkeyRun(pg.passkey.login ? "disable --login" : "enable --login")
+                    }
+                }
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    label: I18n.tr("Forget my keys")
+                    desc: I18n.tr("Removes every key you added and stops asking for one. Lost a key? Do this, then add the ones you still have.")
+                    controlWidth: 110
+
+                    Btn {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        armed: pg.passkeyCount > 0
+                        text: I18n.tr("REMOVE ALL")
+                        onAct: pg.passkeyRun("remove all && toren passkey disable")
                     }
                 }
             }

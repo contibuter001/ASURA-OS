@@ -974,6 +974,34 @@ func reportFingerprint(root string) int {
 	return exitOK
 }
 
+// reportPasskey reports whether security-key sign-in is on and safe. It fails
+// when PAM asks for pam_u2f.so but the module is gone: sudo would still fall
+// through to the password, but the stack would log a module error on every
+// prompt, and `toren passkey disable` is the fix.
+func reportPasskey(root string) int {
+	fmt.Println()
+	fmt.Println("Passkey")
+
+	var on []string
+	for name, p := range map[string]string{"sudo": passkeyPamSudo, "polkit": passkeyPamPolkit, "login": passkeyPamGreetd} {
+		if data, err := os.ReadFile(filepath.Join(root, p)); err == nil && strings.Contains(string(data), passkeyBlockBegin) {
+			on = append(on, name)
+		}
+	}
+	sort.Strings(on)
+	if len(on) == 0 {
+		fmt.Println("  security key      off (optional: toren passkey add)")
+		return exitOK
+	}
+	if _, err := os.Stat(filepath.Join(root, passkeyModule)); err != nil {
+		fmt.Printf("  problem           PAM asks for a security key (%s), but pam_u2f.so is MISSING\n", strings.Join(on, ", "))
+		fmt.Println("  fix               run 'toren passkey disable', or 'xbps-install -Sy pam-u2f'")
+		return exitFail
+	}
+	fmt.Printf("  security key      on (%s)\n", strings.Join(on, ", "))
+	return exitOK
+}
+
 // reportHardwareQuirks reports whether the machine matches any hardware quirks and whether they are applied.
 func reportHardwareQuirks(root string) int {
 	fmt.Println()

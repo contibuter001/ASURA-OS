@@ -172,10 +172,26 @@ MouseArea {
             }
         }
 
+        // Security key
+        Loader {
+            Layout.leftMargin: root.context.fingerprintsConfigured ? 0 : 10
+            Layout.rightMargin: 6
+            Layout.alignment: Qt.AlignVCenter
+            active: root.context.passkeysConfigured
+            visible: active
+
+            sourceComponent: MaterialSymbol {
+                fill: 1
+                text: "key"
+                iconSize: Appearance.font.pixelSize.hugeass
+                color: root.context.keyPrompt !== "" ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
+            }
+        }
+
         ToolbarTextField {
             id: passwordBox
             Layout.rightMargin: -Layout.leftMargin
-            placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
+            placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : root.context.keyPrompt !== "" ? Translation.tr("Touch your security key or enter password") : Translation.tr("Enter password")
 
             // Style
             clip: true
