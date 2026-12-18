@@ -87,6 +87,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-agent"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "toren-sysd"
 version = "0.1.0"
 dependencies = [
