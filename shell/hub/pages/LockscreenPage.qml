@@ -120,7 +120,7 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 var lines = text.trim().split("\n").filter(s => s !== "");
-                pg.greeterStatus = lines.length > 0 ? lines.join("  ") : I18n.tr("The shipped picture is used.");
+                pg.greeterStatus = lines.length > 0 ? lines.join("  ") : I18n.tr("Follows the desktop wallpaper.");
             }
         }
     }
@@ -287,7 +287,7 @@ Item {
                     anchors.right: parent.right
                     divider: true
                     label: I18n.tr("Match the desktop")
-                    desc: I18n.tr("Copies your current wallpaper, with a still frame in place of a video, to the login screen. Applies to every account.")
+                    desc: I18n.tr("Copies your current wallpaper, with a still frame in place of a video, and keeps following the desktop of the last account used. Applies to every account.")
                     controlWidth: 150
 
                     Btn {
@@ -319,7 +319,7 @@ Item {
                     anchors.right: parent.right
                     divider: true
                     label: I18n.tr("The shipped picture")
-                    desc: I18n.tr("Goes back to the wallpaper Toren ships with.")
+                    desc: I18n.tr("Pins the wallpaper Toren ships with instead of following the desktop wallpaper.")
                     controlWidth: 110
 
                     Btn {

@@ -629,7 +629,7 @@ So the division is the one recorded in
 `toren-shell lock` is the one command every trigger runs (the bind, hypridle's lock stage,
 `loginctl lock-session`, before sleep). It starts Toren Lock first — the default locker —
 then asks the running shell, then falls back to `hyprlock`. [`lock.md`](lock.md) has the details, and [`greeter.md`](greeter.md) the separate,
-system-wide login wallpaper (`toren greeter wallpaper`).
+system-wide login wallpaper (`toren greeter wallpaper`), which follows the desktop by default.
 
 The `org.freedesktop.ScreenSaver` interface on the session bus is no longer the shell's. Its
 `Inhibit` and `UnInhibit` methods are what the base layer's portal Inhibit backend calls,

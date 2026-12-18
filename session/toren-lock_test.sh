@@ -139,6 +139,28 @@ check "the update path installs the lock surface" $rc
 echo
 echo "checking the QML"
 
+# The portable lock follows the desktop by default. It reads the desktop's
+# own wallpaper setting (background.wallpaperPath, with its recorded still for
+# a clip) before falling back to the current/background link, and still honours
+# a pinned custom lock wallpaper.
+rc=0
+grep -q 'background\.wallpaperPath' "$LOCK/shell.qml" &&
+    grep -q 'background\.thumbnailPath' "$LOCK/shell.qml" &&
+    grep -q 'lock\.wallpaper\.mode' "$LOCK/shell.qml" &&
+    grep -q 'lock\.wallpaper\.path' "$LOCK/shell.qml" &&
+    grep -q 'current/background' "$LOCK/shell.qml" || rc=1
+check "the portable lock resolves the desktop wallpaper, its thumbnail and a custom choice" $rc
+
+config_line=$(grep -n 'config=\${XDG_CONFIG_HOME' "$LOCK/shell.qml" | head -n 1 | cut -d: -f 1)
+link_line=$(grep -n 'link=\${XDG_CONFIG_HOME' "$LOCK/shell.qml" | head -n 1 | cut -d: -f 1)
+rc=0; [ -n "$config_line" ] && [ -n "$link_line" ] && [ "$config_line" -lt "$link_line" ] || rc=1
+check "the desktop config is preferred to the current/background link" $rc
+
+rc=0
+grep -q 'lock\.wallpaper\.mode' "$LOCK/shell.qml" &&
+    grep -Eq '\*\.mp4\|\*\.webm\|\*\.mkv' "$LOCK/shell.qml" || rc=1
+check "a video desktop wallpaper uses its recorded still on the lock" $rc
+
 QMLLINT=$(command -v qmllint6 || ( [ -x /usr/lib/qt6/bin/qmllint ] && echo /usr/lib/qt6/bin/qmllint ) || command -v qmllint || echo /usr/lib/qt6/bin/qmllint)
 if [ -x "$QMLLINT" ]; then
     # qmllint exits non-zero for warnings too on some Qt versions; only a

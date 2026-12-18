@@ -1,4 +1,5 @@
-# Toren's login screen: power actions and the boot-splash handoff.
+# Toren's login screen: power actions, the boot-splash handoff and the login
+# wallpaper follow.
 #
 # The greeter runs as greetd's unprivileged _greeter account. It has no session
 # of its own to ask logind to end, and plymouthd runs as root, so these exact
@@ -10,4 +11,5 @@
 # matching sudoers entry.
 Cmnd_Alias TOREN_GREETER_POWER = /usr/bin/loginctl suspend, /usr/bin/loginctl reboot, /usr/bin/loginctl poweroff, /usr/sbin/loginctl suspend, /usr/sbin/loginctl reboot, /usr/sbin/loginctl poweroff
 Cmnd_Alias TOREN_GREETER_PLYMOUTH = /usr/bin/plymouth deactivate, /usr/sbin/plymouth deactivate, /usr/bin/plymouth --quit, /usr/sbin/plymouth --quit, /usr/bin/plymouth --quit --wait, /usr/sbin/plymouth --quit --wait, /usr/bin/plymouth --quit --retain-splash, /usr/sbin/plymouth --quit --retain-splash, /usr/bin/plymouth --quit --retain-splash --wait, /usr/sbin/plymouth --quit --retain-splash --wait, /usr/bin/pkill -9 -x plymouthd, /usr/sbin/pkill -9 -x plymouthd
-_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH
+Cmnd_Alias TOREN_GREETER_WALLPAPER = /usr/bin/toren greeter wallpaper follow
+_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH, TOREN_GREETER_WALLPAPER

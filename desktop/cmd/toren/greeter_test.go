@@ -7,7 +7,9 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -510,13 +512,13 @@ func greeterImage(t *testing.T, path string) {
 	}
 }
 
-func TestGreeterWallpaperDefaultsToTheShippedPicture(t *testing.T) {
+func TestGreeterWallpaperDefaultsToFollowingTheDesktop(t *testing.T) {
 	_, out, _ := greeterMachine(t)
 
 	if code := torenGreeter([]string{"wallpaper"}); code != exitOK {
 		t.Fatalf("wallpaper on a fresh machine exited %d, want %d", code, exitOK)
 	}
-	for _, want := range []string{"Login wallpaper: default", greeterDefaultWallpaper} {
+	for _, want := range []string{"Login wallpaper: default", greeterDefaultWallpaper, "follows the desktop wallpaper"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("show is missing %q:\n%s", want, out)
 		}
@@ -606,6 +608,29 @@ func TestGreeterWallpaperSyncCopiesTheDesktopWallpaper(t *testing.T) {
 	}
 }
 
+func TestGreeterSyncHomeUsesThePkexecCaller(t *testing.T) {
+	t.Setenv("TOREN_GREETER_SYNC_HOME", "")
+	t.Setenv("SUDO_USER", "")
+	uid := strconv.Itoa(os.Getuid())
+	t.Setenv("PKEXEC_UID", uid)
+	account, err := user.LookupId(uid)
+	if err != nil {
+		t.Skipf("current uid %s has no passwd entry: %v", uid, err)
+	}
+	home, err := greeterSyncHome()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if home != account.HomeDir {
+		t.Errorf("sync home under pkexec is %q, want %q", home, account.HomeDir)
+	}
+
+	t.Setenv("PKEXEC_UID", "999999999")
+	if _, err := greeterSyncHome(); err == nil || !strings.Contains(err.Error(), "pkexec caller") {
+		t.Errorf("an unknown pkexec caller must be refused, got %v", err)
+	}
+}
+
 func TestGreeterWallpaperSyncUsesAStillForAVideo(t *testing.T) {
 	root, _, errOut := greeterMachine(t)
 	home := t.TempDir()
@@ -629,7 +654,7 @@ func TestGreeterWallpaperSyncUsesAStillForAVideo(t *testing.T) {
 	}
 }
 
-func TestGreeterWallpaperDefaultRemovesTheChoice(t *testing.T) {
+func TestGreeterWallpaperDefaultPinsTheShippedPicture(t *testing.T) {
 	root, out, _ := greeterMachine(t)
 	src := filepath.Join(t.TempDir(), "picture.png")
 	greeterImage(t, src)
@@ -640,17 +665,192 @@ func TestGreeterWallpaperDefaultRemovesTheChoice(t *testing.T) {
 	if code := torenGreeter([]string{"wallpaper", "default"}); code != exitOK {
 		t.Fatalf("default exited %d", code)
 	}
-	for _, path := range []string{greeterWallpaperState, greeterWallpaperFile} {
-		if _, err := os.Stat(filepath.Join(root, path)); err == nil {
-			t.Errorf("default left %s behind", path)
-		}
+	state, err := os.ReadFile(filepath.Join(root, greeterWallpaperState))
+	if err != nil {
+		t.Fatalf("default must write the state file: %v", err)
+	}
+	if strings.TrimSpace(string(state)) != greeterDefaultWallpaper {
+		t.Errorf("state names %q, want %q", state, greeterDefaultWallpaper)
+	}
+	mode, err := os.ReadFile(filepath.Join(root, greeterWallpaperMode))
+	if err != nil {
+		t.Fatalf("default must write the mode file: %v", err)
+	}
+	if strings.TrimSpace(string(mode)) != "default" {
+		t.Errorf("mode is %q, want default", mode)
 	}
 	out.Reset()
 	if code := torenGreeter([]string{"wallpaper", "show"}); code != exitOK {
 		t.Fatalf("show after default exited %d", code)
 	}
-	if !strings.Contains(out.String(), "Login wallpaper: default") {
+	if !strings.Contains(out.String(), "Login wallpaper: default") || !strings.Contains(out.String(), greeterDefaultWallpaper) {
 		t.Errorf("show after default is wrong:\n%s", out)
+	}
+}
+
+func greeterWritePasswd(t *testing.T, root, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "etc/passwd"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func greeterSetDesktopWallpaper(t *testing.T, home, image string) {
+	t.Helper()
+	config := filepath.Join(home, ".config", "toren", "desktop", "config.json")
+	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"background":{"wallpaperPath":"` + image + `"}}`
+	if err := os.WriteFile(config, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func greeterRememberForTest(t *testing.T, root, name string) {
+	t.Helper()
+	path := filepath.Join(root, "var/lib/_greeter/.toren-greeter-last-user")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(name+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGreeterWallpaperFollowCopiesTheLastUsersDesktop(t *testing.T) {
+	root, out, errOut := greeterMachine(t)
+	aliceHome, bobHome := t.TempDir(), t.TempDir()
+	alicePic := filepath.Join(aliceHome, "Pictures", "alice.jpg")
+	bobPic := filepath.Join(bobHome, "Pictures", "bob.jpg")
+	greeterImage(t, alicePic)
+	greeterImage(t, bobPic)
+	greeterSetDesktopWallpaper(t, aliceHome, alicePic)
+	greeterSetDesktopWallpaper(t, bobHome, bobPic)
+	greeterWritePasswd(t, root, "alice:x:1000:1000::"+aliceHome+":/bin/bash\nbob:x:1001:1001::"+bobHome+":/bin/zsh\n")
+	greeterRememberForTest(t, root, "bob")
+
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow exited %d: %s", code, errOut)
+	}
+	if !greeterImageFile(filepath.Join(root, greeterWallpaperFile)) {
+		t.Fatal("follow did not copy the desktop wallpaper into place")
+	}
+	mode, _ := os.ReadFile(filepath.Join(root, greeterWallpaperMode))
+	if strings.TrimSpace(string(mode)) != "sync" {
+		t.Errorf("mode is %q, want sync", mode)
+	}
+	src, _ := os.ReadFile(filepath.Join(root, greeterWallpaperSource))
+	if strings.TrimSpace(string(src)) != bobPic {
+		t.Errorf("source is %q, want bob's %q", src, bobPic)
+	}
+	if !strings.Contains(out.String(), "Login wallpaper: sync") || !strings.Contains(out.String(), bobPic) {
+		t.Errorf("follow output is wrong:\n%s", out)
+	}
+}
+
+func TestGreeterWallpaperFollowFallsBackToAnAccountWithWallpaper(t *testing.T) {
+	root, _, errOut := greeterMachine(t)
+	aliceHome, bobHome := t.TempDir(), t.TempDir()
+	bobPic := filepath.Join(bobHome, "Pictures", "bob.jpg")
+	greeterImage(t, bobPic)
+	greeterSetDesktopWallpaper(t, bobHome, bobPic)
+	greeterWritePasswd(t, root, "alice:x:1000:1000::"+aliceHome+":/bin/bash\nbob:x:1001:1001::"+bobHome+":/bin/zsh\n")
+	greeterRememberForTest(t, root, "ghost")
+
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow exited %d: %s", code, errOut)
+	}
+	src, _ := os.ReadFile(filepath.Join(root, greeterWallpaperSource))
+	if strings.TrimSpace(string(src)) != bobPic {
+		t.Errorf("source is %q, want %q", src, bobPic)
+	}
+}
+
+func TestGreeterWallpaperFollowRefreshesSyncAndKeepsPinnedChoices(t *testing.T) {
+	root, _, errOut := greeterMachine(t)
+	home := t.TempDir()
+	firstPic := filepath.Join(home, "Pictures", "first.jpg")
+	secondPic := filepath.Join(home, "Pictures", "second.jpg")
+	greeterImage(t, firstPic)
+	greeterImage(t, secondPic)
+	greeterSetDesktopWallpaper(t, home, firstPic)
+	greeterWritePasswd(t, root, "alice:x:1000:1000::"+home+":/bin/zsh\n")
+	greeterRememberForTest(t, root, "alice")
+
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("first follow exited %d: %s", code, errOut)
+	}
+	greeterSetDesktopWallpaper(t, home, secondPic)
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("second follow exited %d: %s", code, errOut)
+	}
+	src, _ := os.ReadFile(filepath.Join(root, greeterWallpaperSource))
+	if strings.TrimSpace(string(src)) != secondPic {
+		t.Errorf("sync did not refresh: source is %q, want %q", src, secondPic)
+	}
+
+	custom := filepath.Join(t.TempDir(), "custom.jpg")
+	greeterImage(t, custom)
+	if code := torenGreeter([]string{"wallpaper", "set", custom}); code != exitOK {
+		t.Fatalf("set exited %d: %s", code, errOut)
+	}
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow after custom exited %d: %s", code, errOut)
+	}
+	mode, _ := os.ReadFile(filepath.Join(root, greeterWallpaperMode))
+	src, _ = os.ReadFile(filepath.Join(root, greeterWallpaperSource))
+	if strings.TrimSpace(string(mode)) != "custom" || strings.TrimSpace(string(src)) != custom {
+		t.Errorf("follow overwrote a pinned custom choice: mode %q source %q", mode, src)
+	}
+
+	if code := torenGreeter([]string{"wallpaper", "default"}); code != exitOK {
+		t.Fatalf("default exited %d: %s", code, errOut)
+	}
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow after default exited %d: %s", code, errOut)
+	}
+	mode, _ = os.ReadFile(filepath.Join(root, greeterWallpaperMode))
+	state, _ := os.ReadFile(filepath.Join(root, greeterWallpaperState))
+	if strings.TrimSpace(string(mode)) != "default" || strings.TrimSpace(string(state)) != greeterDefaultWallpaper {
+		t.Errorf("follow overwrote the pinned shipped picture: mode %q state %q", mode, state)
+	}
+}
+
+func TestGreeterWallpaperFollowRefusesAFileTheAccountCannotRead(t *testing.T) {
+	root, _, errOut := greeterMachine(t)
+	home := t.TempDir()
+	secret := filepath.Join(home, "Pictures", "private.jpg")
+	greeterImage(t, secret)
+	if err := os.Chmod(secret, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	greeterSetDesktopWallpaper(t, home, secret)
+	uid := 4242
+	if os.Geteuid() == uid {
+		uid = 4243
+	}
+	greeterWritePasswd(t, root, "alice:x:"+strconv.Itoa(uid)+":"+strconv.Itoa(uid)+"::"+home+":/bin/zsh\n")
+	greeterRememberForTest(t, root, "alice")
+
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow exited %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(root, greeterWallpaperState)); err == nil {
+		t.Error("follow copied a root-only file into the world-readable greeter directory")
+	}
+}
+
+func TestGreeterWallpaperFollowWithoutAnAccountLeavesTheShippedFallback(t *testing.T) {
+	root, _, errOut := greeterMachine(t)
+	if code := torenGreeter([]string{"wallpaper", "follow"}); code != exitOK {
+		t.Fatalf("follow with no account exited %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(root, greeterWallpaperState)); err == nil {
+		t.Error("follow without an account created a state file")
 	}
 }
 

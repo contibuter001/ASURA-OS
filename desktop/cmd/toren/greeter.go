@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 )
@@ -41,12 +42,15 @@ installed.
             socket in GREETD_SOCK
   wallpaper the still picture behind the login form:
               show        print the current choice
-              default     go back to the picture Toren ships
+              default     pin the picture Toren ships instead of following
+                          the desktop wallpaper
               set PATH    copy PATH into place and use it
               sync        copy the desktop wallpaper of the user running
                           sudo, so the login screen matches the desktop
-            set, sync and default need sudo: greetd reads the picture as
-            _greeter, not as you.
+              follow      internal: copy the last used account's desktop
+                          wallpaper at login when nothing is pinned
+            set, sync, default and follow need sudo: greetd reads the
+            picture as _greeter, not as you.
 `
 
 const (
@@ -261,22 +265,33 @@ func greeterWallpaper(args []string) int {
 		return greeterWallpaperSet(args[1])
 	case "sync":
 		return greeterWallpaperSync()
+	case "follow":
+		return greeterWallpaperFollow()
 	case "-h", "--help":
 		fmt.Fprint(greeterOut, greeterUsage)
 		return exitOK
 	}
-	fmt.Fprintln(greeterErr, "Usage: toren greeter wallpaper [show|default|set PATH|sync]")
+	fmt.Fprintln(greeterErr, "Usage: toren greeter wallpaper [show|default|set PATH|sync|follow]")
 	return exitUsage
+}
+
+func greeterWallpaperStateExists() bool {
+	_, err := os.Stat(greeterRoot + greeterWallpaperState)
+	return err == nil
 }
 
 func greeterWallpaperShow() int {
 	mode := greeterWallpaperModeValue()
 	image := greeterWallpaperPath()
+	stateExists := greeterWallpaperStateExists()
 	fmt.Fprintf(greeterOut, "Login wallpaper: %s\n  image: %s\n", mode, image)
-	if mode != "default" && image == greeterDefaultWallpaper {
+	if mode == "default" && !stateExists {
+		fmt.Fprintf(greeterOut, "  note: follows the desktop wallpaper; the shipped picture is used until one is available\n")
+	}
+	if stateExists && mode != "default" && image == greeterDefaultWallpaper {
 		fmt.Fprintf(greeterOut, "  note: the chosen copy is missing or unreadable, so the shipped picture is used\n")
 	}
-	if mode != "default" {
+	if stateExists && mode != "default" {
 		if b, err := os.ReadFile(greeterRoot + greeterWallpaperSource); err == nil {
 			if src := strings.TrimSpace(string(b)); src != "" {
 				fmt.Fprintf(greeterOut, "  source: %s\n", src)
@@ -290,14 +305,15 @@ func greeterWallpaperDefault() int {
 	if !greeterWallpaperWritable() {
 		return exitFail
 	}
-	for _, path := range []string{
-		greeterWallpaperState, greeterWallpaperMode,
-		greeterWallpaperSource, greeterWallpaperFile,
-	} {
-		if err := os.Remove(greeterRoot + path); err != nil && !os.IsNotExist(err) {
-			fmt.Fprintf(greeterErr, "toren greeter wallpaper: %v\n", err)
-			return exitFail
-		}
+	// An explicit default pins the shipped picture. A machine with no state
+	// file keeps the automatic follow of the last account's desktop wallpaper.
+	if err := greeterWriteFile(greeterWallpaperState, greeterDefaultWallpaper+"\n"); err != nil {
+		fmt.Fprintf(greeterErr, "toren greeter wallpaper: %v\n", err)
+		return exitFail
+	}
+	if err := greeterWriteFile(greeterWallpaperMode, "default\n"); err != nil {
+		fmt.Fprintf(greeterErr, "toren greeter wallpaper: %v\n", err)
+		return exitFail
 	}
 	fmt.Fprintf(greeterOut, "Login wallpaper: default\n  image: %s\n", greeterDefaultWallpaper)
 	return exitOK
@@ -355,6 +371,103 @@ func greeterWallpaperSync() int {
 	return exitOK
 }
 
+// greeterWallpaperFollow is run by session/toren-greeter as _greeter through
+// sudo before the login form is drawn. With no state file the login wallpaper
+// follows the last used account's desktop wallpaper; an explicit sync is
+// refreshed the same way. A pinned custom picture or the shipped picture is
+// left alone. Nothing to follow (no account or no wallpaper yet) is not an
+// error: the shipped picture remains behind the form.
+func greeterWallpaperFollow() int {
+	if !greeterWallpaperWritable() {
+		return exitFail
+	}
+	if greeterWallpaperStateExists() {
+		switch greeterWallpaperModeValue() {
+		case "custom", "default":
+			return exitOK
+		}
+	}
+	src, err := greeterFollowWallpaper()
+	if err != nil {
+		return exitOK
+	}
+	if err := greeterInstallWallpaper(src, "sync"); err != nil {
+		fmt.Fprintf(greeterErr, "toren greeter wallpaper: %v\n", err)
+		return exitFail
+	}
+	fmt.Fprintf(greeterOut, "Login wallpaper: sync\n  image: %s\n  source: %s\n", greeterWallpaperFile, src)
+	return exitOK
+}
+
+// greeterFollowWallpaper chooses whose desktop wallpaper to follow: the last
+// account the greeter signed in, or the first normal account that has a
+// resolvable desktop wallpaper.
+func greeterFollowWallpaper() (string, error) {
+	accounts, err := greeterAccounts()
+	if err != nil {
+		return "", err
+	}
+	byName := make(map[string]greeterAccount, len(accounts))
+	for _, account := range accounts {
+		byName[account.Name] = account
+	}
+	var candidates []greeterAccount
+	seen := map[string]bool{}
+	add := func(account greeterAccount) {
+		if first, ok := byName[account.Name]; ok && !seen[first.Name] {
+			seen[first.Name] = true
+			candidates = append(candidates, first)
+		}
+	}
+	if data, err := os.ReadFile(greeterLastUserPath()); err == nil {
+		if name := strings.TrimSpace(string(data)); name != "" {
+			if account, ok := byName[name]; ok {
+				add(account)
+			}
+		}
+	}
+	for _, account := range accounts {
+		add(account)
+	}
+	for _, account := range candidates {
+		if account.Home == "" {
+			continue
+		}
+		src, err := greeterDesktopWallpaper(account.Home)
+		if err != nil {
+			continue
+		}
+		if greeterSafeWallpaperSource(src, account) {
+			return src, nil
+		}
+	}
+	return "", fmt.Errorf("no desktop wallpaper found for an account")
+}
+
+// greeterSafeWallpaperSource only lets automatic follow copy a file the
+// account could read itself. follow runs as root at login; without this an
+// account could point its config at a root-only file and have it copied into
+// the world-readable greeter directory.
+func greeterSafeWallpaperSource(path string, account greeterAccount) bool {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	perm := info.Mode().Perm()
+	if perm&0o004 != 0 {
+		return true
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		if int(st.Uid) == account.UID && perm&0o400 != 0 {
+			return true
+		}
+		if int(st.Gid) == account.GID && perm&0o040 != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // greeterWallpaperPath is what the login surface should open: the installed
 // copy when it is a readable image, else the picture Toren ships. It never
 // fails, because the greeter must always have something behind the form.
@@ -388,24 +501,33 @@ func greeterWallpaperWritable() bool {
 }
 
 // greeterSyncHome is whose desktop wallpaper `sync` copies. Under sudo that is
-// the invoking account, not root; SUDO_USER carries it.
+// the invoking account, not root; SUDO_USER carries it. Under pkexec, which
+// the Hub uses, SUDO_USER is scrubbed and PKEXEC_UID names the account.
 func greeterSyncHome() (string, error) {
 	if home := os.Getenv("TOREN_GREETER_SYNC_HOME"); home != "" {
 		return home, nil
 	}
-	name := os.Getenv("SUDO_USER")
-	if name == "" {
-		current, err := user.Current()
+	if name := os.Getenv("SUDO_USER"); name != "" {
+		account, err := user.Lookup(name)
 		if err != nil {
-			return "", fmt.Errorf("finding the account to copy from: %w", err)
+			return "", fmt.Errorf("finding %s's home: %w", name, err)
 		}
-		name = current.Username
+		return account.HomeDir, nil
 	}
-	account, err := user.Lookup(name)
+	// The Hub runs the command through pkexec, which scrubs SUDO_USER but
+	// sets PKEXEC_UID to the account that asked for it.
+	if uid := os.Getenv("PKEXEC_UID"); uid != "" {
+		account, err := user.LookupId(uid)
+		if err != nil {
+			return "", fmt.Errorf("finding pkexec caller %s's home: %w", uid, err)
+		}
+		return account.HomeDir, nil
+	}
+	current, err := user.Current()
 	if err != nil {
-		return "", fmt.Errorf("finding %s's home: %w", name, err)
+		return "", fmt.Errorf("finding the account to copy from: %w", err)
 	}
-	return account.HomeDir, nil
+	return current.HomeDir, nil
 }
 
 type greeterDesktopSettings struct {
@@ -733,14 +855,22 @@ func greeterPrintUsers() int {
 	return exitOK
 }
 
-// greeterUsers reads /etc/passwd rather than calling getent: the greeter runs
-// before a user session exists, and this is the file every account is in.
-func greeterUsers() ([]greeterUser, error) {
+type greeterAccount struct {
+	Name  string
+	Label string
+	Home  string
+	UID   int
+	GID   int
+}
+
+// greeterAccounts reads /etc/passwd rather than calling getent: the greeter
+// runs before a user session exists, and this is the file every account is in.
+func greeterAccounts() ([]greeterAccount, error) {
 	data, err := os.ReadFile(greeterRoot + "/etc/passwd")
 	if err != nil {
 		return nil, err
 	}
-	var users []greeterUser
+	var accounts []greeterAccount
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Split(line, ":")
 		if len(fields) < 7 || fields[0] == "" {
@@ -750,6 +880,7 @@ func greeterUsers() ([]greeterUser, error) {
 		if err != nil || uid < 1000 || uid >= 65534 {
 			continue
 		}
+		gid, _ := strconv.Atoi(fields[3])
 		shell := filepath.Base(fields[6])
 		switch shell {
 		case "nologin", "false", "sync", "halt", "shutdown":
@@ -763,15 +894,37 @@ func greeterUsers() ([]greeterUser, error) {
 		if label == "" {
 			label = fields[0]
 		}
-		users = append(users, greeterUser{
+		home := fields[5]
+		if !filepath.IsAbs(home) {
+			home = ""
+		}
+		accounts = append(accounts, greeterAccount{
 			Name:  fields[0],
 			Label: label,
-			Face:  greeterFace(fields[0]),
+			Home:  home,
+			UID:   uid,
+			GID:   gid,
 		})
 	}
-	sort.Slice(users, func(i, j int) bool {
-		return strings.ToLower(users[i].Name) < strings.ToLower(users[j].Name)
+	sort.Slice(accounts, func(i, j int) bool {
+		return strings.ToLower(accounts[i].Name) < strings.ToLower(accounts[j].Name)
 	})
+	return accounts, nil
+}
+
+func greeterUsers() ([]greeterUser, error) {
+	accounts, err := greeterAccounts()
+	if err != nil {
+		return nil, err
+	}
+	users := make([]greeterUser, 0, len(accounts))
+	for _, account := range accounts {
+		users = append(users, greeterUser{
+			Name:  account.Name,
+			Label: account.Label,
+			Face:  greeterFace(account.Name),
+		})
+	}
 	return users, nil
 }
 
@@ -796,6 +949,17 @@ func greeterFace(name string) string {
 func greeterLastUserPath() string {
 	if path := os.Getenv("TOREN_GREETER_LAST_USER_FILE"); path != "" {
 		return path
+	}
+	if greeterRoot != "" {
+		return filepath.Join(greeterRoot, "var/lib/_greeter/.toren-greeter-last-user")
+	}
+	// The greeter writes this as _greeter. When `follow` is run from the
+	// wrapper through sudo, HOME is root's rather than _greeter's, so ask the
+	// passwd entry for the account's home instead of trusting root's HOME.
+	if os.Geteuid() == 0 && os.Getenv("SUDO_USER") != "" {
+		if account, err := user.Lookup("_greeter"); err == nil && account.HomeDir != "" {
+			return filepath.Join(account.HomeDir, ".toren-greeter-last-user")
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {

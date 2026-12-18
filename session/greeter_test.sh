@@ -26,6 +26,8 @@ TMPDIR="$WORK/tmp"
 export TMPDIR
 mkdir -p "$TMPDIR"
 TEST_UID=$(/usr/bin/id -u)
+# The wrapper's own default path is what the sudoers grant names.
+unset TOREN_BIN
 
 fail=0
 check() {
@@ -240,7 +242,7 @@ rm -f "$WORK/plymouth.pid"
 : > "$WORK/sudo"
 run_greeter >/dev/null
 rc=0; grep -q 'plymouth' "$WORK/sudo" && rc=1 || rc=0
-check "with no plymouthd running the greeter does not call sudo" $rc
+check "with no plymouthd running the greeter asks sudo for no plymouth command" $rc
 
 # ------------------------------------------------------------- runtime directory
 echo
@@ -344,14 +346,28 @@ echo "checking the login wallpaper"
 # The wrapper names the picture in the environment; the surface turns that path
 # into a URL. Without a choice the package's still is used, which is the one
 # thing that must never depend on a user's home being readable.
+: > "$WORK/sudo"
 run_greeter >/dev/null
 rc=0; grep -qx '/usr/share/toren/backgrounds/eva-berserk.jpg' "$WORK/wallpaper" || rc=$?
 check "the shipped still is the default login wallpaper" $rc
+
+rc=0; grep -qx -- '-n /usr/bin/toren greeter wallpaper follow' "$WORK/sudo" || rc=$?
+check "the wrapper asks the restricted helper to follow the desktop wallpaper" $rc
 
 rc=0
 grep -q 'TOREN_GREETER_WALLPAPER' "$GREETER" &&
     grep -q '/etc/toren/greeter-wallpaper' "$GREETER" || rc=1
 check "the wrapper reads the administrator's choice" $rc
+
+follow_line=$(grep -n 'greeter wallpaper follow' "$GREETER" | head -n 1 | cut -d: -f 1)
+wall_line=$(grep -n '/etc/toren/greeter-wallpaper' "$GREETER" | head -n 1 | cut -d: -f 1)
+rc=0; [ -n "$follow_line" ] && [ -n "$wall_line" ] && [ "$follow_line" -lt "$wall_line" ] || rc=1
+check "the automatic follow runs before the wallpaper choice is read" $rc
+
+rc=0
+grep -q '^TOREN_BIN=' "$GREETER" &&
+    grep -q '^export TOREN_BIN' "$GREETER" || rc=1
+check "the wrapper exports the toren path for the follow command and the surface" $rc
 
 rc=0
 grep -q 'TOREN_GREETER_WALLPAPER' "$SURFACE/shell.qml" &&
@@ -413,15 +429,16 @@ if command -v python3 >/dev/null 2>&1; then
     check "the fallback configuration is valid TOML" $rc
 fi
 
-# The greeter runs unprivileged; power and the splash handoff need exactly
-# these commands and nothing else.
+# The greeter runs unprivileged; power, the splash handoff and the wallpaper
+# follow need exactly these commands and nothing else.
 SUDOERS="$GREETD/sudoers"
 rc=0
-grep -q '^_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH$' "$SUDOERS" &&
+grep -q '^_greeter ALL=(root) NOPASSWD: TOREN_GREETER_POWER, TOREN_GREETER_PLYMOUTH, TOREN_GREETER_WALLPAPER$' "$SUDOERS" &&
+    grep -q '^Cmnd_Alias TOREN_GREETER_WALLPAPER = /usr/bin/toren greeter wallpaper follow$' "$SUDOERS" &&
     grep -q '/usr/bin/loginctl poweroff' "$SUDOERS" &&
     grep -q '/usr/bin/plymouth --quit' "$SUDOERS" &&
     grep -q '/usr/bin/pkill -9 -x plymouthd' "$SUDOERS" || rc=1
-check "the sudoers drop-in grants only power and plymouth to _greeter" $rc
+check "the sudoers drop-in grants only power, plymouth and wallpaper follow to _greeter" $rc
 
 if command -v visudo >/dev/null 2>&1; then
     rc=0; visudo -cf "$SUDOERS" >/dev/null 2>"$WORK/visudo" || { rc=1; cat "$WORK/visudo"; }

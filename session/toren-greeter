@@ -105,6 +105,10 @@ SHELL_DIR="$PREFIX/greeter"
 SHELL_ENTRY=${ASURA_GREETER_ENTRY:-$SHELL_DIR/shell.qml}
 WESTON_BIN=${ASURA_WESTON:-weston}
 MODETEST=${ASURA_MODETEST:-modetest}
+# The surface asks this tool for the accounts, the sessions and the greetd
+# bridge. Name it absolutely: the greeter's PATH is PAM's, not a user's.
+TOREN_BIN=${TOREN_BIN:-/usr/bin/toren}
+export TOREN_BIN
 
 # greetd opens a PAM session for _greeter before exec'ing this script, and the
 # image's /etc/environment sets LIBSEAT_BACKEND=seatd globally. The installer
@@ -342,14 +346,18 @@ fi
 # problem, and Weston still starts, so the greeter comes up as a visible kiosk
 # with nothing in it rather than as a machine that will not boot.
 QUICKSHELL_BIN=${ASURA_QUICKSHELL:-/usr/bin/quickshell}
-# The surface asks this tool for the accounts, the sessions and the greetd
-# bridge. Name it absolutely: the greeter's PATH is PAM's, not a user's.
-TOREN_BIN=${TOREN_BIN:-/usr/bin/toren}
-export TOREN_BIN
+
+# By default the login wallpaper follows the desktop wallpaper of the last
+# account used. `follow` is one of the exact commands sudoers grants _greeter
+# without a password; a pinned custom or shipped picture is left alone, and
+# every failure falls back to the shipped picture below rather than blocking
+# the login screen.
+sudo -n "$TOREN_BIN" greeter wallpaper follow >/dev/null 2>&1 || true
 
 # The still picture behind the form. `toren greeter wallpaper` copies the
-# chosen image to a world-readable path and names it in /etc; the package's
-# picture is the default. A missing or unreadable choice is not fatal: a login
+# chosen image to a world-readable path and names it in /etc; with no state
+# file `follow` above copies the desktop picture, and the package's picture is
+# the last fallback. A missing or unreadable choice is not fatal: a login
 # screen with the wrong wallpaper still logs in, one that refuses to start does
 # not.
 GREETER_WALLPAPER=$PREFIX/backgrounds/eva-berserk.jpg

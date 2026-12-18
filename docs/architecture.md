@@ -427,7 +427,8 @@ same way. The separator is the compositor's constraint and not a style choice.
 > is the one command every trigger runs. It starts Toren Lock first — the default locker —
 > then asks the running shell, then falls back to `hyprlock`.
 > The login screen is separate and system-wide: `toren greeter wallpaper` copies one still
-> picture to a path greetd's greeter can read before login.
+> picture to a path greetd's greeter can read before login, following the last used
+> account's desktop wallpaper by default.
 
 Quickshell is Void's package. `system/packages-void.yaml` lists `quickshell` and records
 that Toren does not build its own: the archive build includes the Polkit, PAM, PipeWire,

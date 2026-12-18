@@ -65,14 +65,16 @@ colour.
 
 The login screen is separate and system-wide. It runs as `_greeter` before anyone
 authenticates, so its picture is copied to a world-readable path; see
-[`greeter.md`](greeter.md) and `toren greeter wallpaper sync|set|default`. Choosing
-"match the desktop" there copies the same still logic (video → recorded thumbnail)
-into place for every account.
+[`greeter.md`](greeter.md) and `toren greeter wallpaper sync|set|default`. By
+default it follows the desktop wallpaper of the last account used; `sync` keeps
+following that desktop, while `set` or `default` pins the login screen to a
+still.
 
 The portable lock (`session/toren-lock/`) resolves its picture in shell: the file
-named by `TOREN_LOCK_WALLPAPER`, then the desktop config's current wallpaper (its
-`thumbnailPath` for a clip, otherwise the target of
-`~/.config/toren/current/background`), then the shipped still.
+named by `TOREN_LOCK_WALLPAPER`, a custom `lock.wallpaper` choice, then
+`background.wallpaperPath` from the desktop config (the recorded `thumbnailPath`
+for a clip), then the target of `~/.config/toren/current/background`, then the
+shipped still.
 
 ## Timeouts
 
@@ -93,9 +95,9 @@ own delay anyway.
 
 ## Choices and limits
 
-- The lock wallpaper is per-user; the login wallpaper is system-wide. They can be
-  made to match (`toren greeter wallpaper sync`), but they are different settings
-  in different places.
+- The lock wallpaper is per-user; the login wallpaper is system-wide. Both follow
+  the desktop wallpaper by default (a video uses its still frame); `toren greeter
+  wallpaper set` or `default` pins the login screen to a different picture.
 - A video desktop contributes its recorded still frame, never the video. If no
   still was recorded, the shipped picture is used.
 - Fingerprint enrolment (`toren enable fingerprint`) still adds

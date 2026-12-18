@@ -17,8 +17,10 @@ and a password pill. The account is the last one that logged in, or the first
 account when there is no remembered user. A Settings gear at the bottom right
 opens Profiles and Desktop. Profiles lists the machine's accounts; Desktop lists
 installed Wayland sessions, with `toren.desktop` first and preselected. The
-background is a still picture: the one Toren ships
-(`/usr/share/toren/backgrounds/eva-berserk.jpg`) or one the administrator chose.
+background is a still picture: by default the desktop wallpaper of the last
+account used (its recorded still for a clip), or Toren's shipped picture
+(`/usr/share/toren/backgrounds/eva-berserk.jpg`) when none is available or the
+administrator pinned it.
 
 ## The wallpaper
 
@@ -29,10 +31,21 @@ therefore copied into a root-owned, world-readable place and named in `/etc`:
 | Path | What |
 | ---- | ---- |
 | `/etc/toren/greeter-wallpaper` | one absolute path: the copy the surface opens |
-| `/etc/toren/greeter-wallpaper.mode` | `custom` or `sync`, for `show` |
+| `/etc/toren/greeter-wallpaper.mode` | `sync`, `custom` or `default`, for `show` |
 | `/etc/toren/greeter-wallpaper.source` | the original file, for `show` |
 | `/var/lib/toren/greeter/wallpaper` | the copy itself, mode `0644` |
-| `/usr/share/toren/backgrounds/eva-berserk.jpg` | the default when nothing is chosen |
+| `/usr/share/toren/backgrounds/eva-berserk.jpg` | the shipped picture; the fallback and the explicit `default` choice |
+
+With no state file, the login wallpaper follows the desktop wallpaper of the
+last account used, or the first normal account that has one. At every greeter
+start `session/toren-greeter` runs the restricted
+`sudo -n toren greeter wallpaper follow` command before it reads
+`/etc/toren/greeter-wallpaper`; that copies the still picture (a video's
+recorded `thumbnailPath`) into `/var/lib/toren/greeter/wallpaper` and names it
+in `/etc`. The follow is best-effort: a missing account or wallpaper leaves the
+shipped picture behind the form rather than refusing to come up. It only copies
+a picture the target account can read itself, so a user cannot point their
+config at a root-only file and have it published world-readable.
 
 `session/toren-greeter` reads `/etc/toren/greeter-wallpaper` and exports the
 path as `TOREN_GREETER_WALLPAPER`; `shell.qml` turns that into a URL and passes
@@ -45,17 +58,22 @@ in.
 
 ```sh
 toren greeter wallpaper show          # what is chosen now
-sudo toren greeter wallpaper sync     # copy the desktop wallpaper of $SUDO_USER
+sudo toren greeter wallpaper sync     # copy $SUDO_USER's desktop wallpaper and keep following
 sudo toren greeter wallpaper set PATH # pin a still of your own
-sudo toren greeter wallpaper default  # go back to the shipped picture
+sudo toren greeter wallpaper default  # pin the shipped picture instead of following
+sudo toren greeter wallpaper follow   # internal: refresh the automatic follow at login
 ```
 
-`sync` reads the invoking account's wallpaper (the `~/.config/toren/current/
+`sync` reads the invoking account's wallpaper (under sudo its `SUDO_USER`,
+under the Hub's `pkexec` its `PKEXEC_UID`) from the `~/.config/toren/current/
 background` link, then the wallpaper daemon's state, then the desktop's
-settings). When that wallpaper is a video, the recorded `thumbnailPath` is the
-still that is copied: the login screen never plays a clip. The commands write
-`/etc` and `/var/lib`, so they need sudo; the Hub's Lockscreen page runs the
-same commands through `pkexec`.
+settings. When that wallpaper is a video, the recorded `thumbnailPath` is the
+still that is copied: the login screen never plays a clip. `sync` keeps
+following the last account's desktop at every greeter start; a `set` picture
+and an explicit `default` are pinned and never overwritten by `follow`. The
+commands write `/etc` and `/var/lib`, so they need sudo; the Hub's Lockscreen
+page runs the same commands through `pkexec`. `follow` is granted to `_greeter`
+in `session/greetd/sudoers` without a password.
 
 The choice is system-wide, not per-user: the login screen appears before there
 is a user to ask. The in-session lock screen is separate and is per-user; see
@@ -116,9 +134,9 @@ end, and `plymouthd` runs as root. `plymouth --ping` fails for an unprivileged
 user even while the splash owns the display, so the wrapper gates on the
 world-readable `/run/plymouth/pid` instead. `session/greetd/sudoers` grants
 `_greeter` exactly the `loginctl suspend|reboot|poweroff`, `plymouth
-deactivate|--quit`, and `pkill -9 -x plymouthd` fallback commands, without a
-password, and nothing else. It is installed as
-`/etc/sudoers.d/zz-toren-greeter` with mode `0440`; the name sorts after
+deactivate|--quit`, `pkill -9 -x plymouthd` fallback and `toren greeter
+wallpaper follow` commands, without a password, and nothing else. It is installed
+as `/etc/sudoers.d/zz-toren-greeter` with mode `0440`; the name sorts after
 `wheel`, because sudo applies the last matching entry.
 
 ## Turning it on
@@ -222,6 +240,9 @@ from `/etc/default/keyboard`; a layout indicator would have to be guessed from
 key events. A message from PAM (a locked account, an expired password) appears
 in the line under the password. The remembered last session is ignored: Toren
 stays preselected until a Desktop row in the Settings menu picks another.
+
+The remembered account is also the first one whose desktop wallpaper the
+automatic login-wallpaper follow copies.
 
 A second authentication question (an OTP, a hardware token) cannot be answered:
 the surface has one password field, so a second `secret`/`visible` prompt

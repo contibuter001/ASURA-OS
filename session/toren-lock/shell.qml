@@ -12,8 +12,10 @@ import Quickshell.Services.Pam
 //
 // The surface is the same static-wallpaper lock the Toren desktop draws. The
 // picture is a file named by TOREN_LOCK_WALLPAPER, the still pinned in
-// Settings (lock.wallpaper), the current desktop wallpaper (its recorded still
-// when the desktop is a clip), or the picture the package ships, in that order. Nothing here animates the background.
+// Settings (lock.wallpaper), the desktop's own wallpaper setting
+// (background.wallpaperPath, or its recorded still when that is a clip), the
+// current/background link, or the picture the package ships, in that order.
+// Nothing here animates the background.
 ShellRoot {
     id: root
 
@@ -49,19 +51,45 @@ ShellRoot {
     Process {
         id: wallpaperProc
         running: true
-        command: ["sh", "-c", "if [ -n \"${TOREN_LOCK_WALLPAPER:-}\" ] && [ -r \"$TOREN_LOCK_WALLPAPER\" ]; then printf '%s' \"$TOREN_LOCK_WALLPAPER\"; exit 0; fi; "
-            + "config=${XDG_CONFIG_HOME:-$HOME/.config}/toren/desktop/config.json; "
+        command: ["sh", "-c",
+            "if [ -n \"${TOREN_LOCK_WALLPAPER:-}\" ] && [ -r \"$TOREN_LOCK_WALLPAPER\" ]; then printf '%s' \"$TOREN_LOCK_WALLPAPER\"; exit 0; fi\n"
+            + "config=${XDG_CONFIG_HOME:-$HOME/.config}/toren/desktop/config.json\n"
+            + "bg=\n"
+            + "thumb=\n"
             // Settings -> Lockscreen -> Lock screen wallpaper: a pinned still
             // (lock.wallpaper.mode custom, lock.wallpaper.path) wins over the
-            // desktop's picture. jq ships with Toren; without it this is skipped.
-            + "if command -v jq >/dev/null 2>&1 && [ \"$(jq -r '.lock.wallpaper.mode // empty' \"$config\" 2>/dev/null)\" = custom ]; then "
-            + "c=$(jq -r '.lock.wallpaper.path // empty' \"$config\" 2>/dev/null); "
-            + "if [ -n \"$c\" ] && [ -r \"$c\" ]; then printf '%s' \"$c\"; exit 0; fi; fi; "
-            + "thumb=$(sed -n 's/.*\"thumbnailPath\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$config\" 2>/dev/null | head -n 1); "
-            + "link=${XDG_CONFIG_HOME:-$HOME/.config}/toren/current/background; "
-            + "p=$(readlink -f \"$link\" 2>/dev/null || true); "
-            + "case \"$p\" in *.mp4|*.webm|*.mkv|*.avi|*.mov|*.m4v) [ -n \"$thumb\" ] && p=$thumb ;; esac; "
-            + "if [ -n \"$p\" ] && [ -r \"$p\" ]; then printf '%s' \"$p\"; exit 0; fi; "
+            // desktop's picture. jq ships with Toren; without it the lock
+            // custom choice is skipped and the desktop fields still resolve.
+            + "if [ -r \"$config\" ]; then\n"
+            + "  if command -v jq >/dev/null 2>&1; then\n"
+            + "    bg=$(jq -r '.background.wallpaperPath // empty' \"$config\" 2>/dev/null || true)\n"
+            + "    thumb=$(jq -r '.background.thumbnailPath // empty' \"$config\" 2>/dev/null || true)\n"
+            + "    if [ \"$(jq -r '.lock.wallpaper.mode // empty' \"$config\" 2>/dev/null || true)\" = custom ]; then\n"
+            + "      c=$(jq -r '.lock.wallpaper.path // empty' \"$config\" 2>/dev/null || true)\n"
+            + "      if [ -n \"$c\" ] && [ -r \"$c\" ]; then printf '%s' \"$c\"; exit 0; fi\n"
+            + "    fi\n"
+            + "  else\n"
+            + "    bg=$(sed -n 's/.*\"wallpaperPath\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$config\" 2>/dev/null | head -n 1)\n"
+            + "    thumb=$(sed -n 's/.*\"thumbnailPath\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' \"$config\" 2>/dev/null | head -n 1)\n"
+            + "  fi\n"
+            + "fi\n"
+            // The desktop shell draws background.wallpaperPath; a clip uses
+            // its recorded thumbnail so the lock stays one still frame.
+            + "case \"$bg\" in\n"
+            + "  *.mp4|*.webm|*.mkv|*.avi|*.mov|*.m4v|*.MP4|*.WEBM|*.MKV|*.AVI|*.MOV|*.M4V)\n"
+            + "    if [ -n \"$thumb\" ] && [ -r \"$thumb\" ]; then printf '%s' \"$thumb\"; exit 0; fi ;;\n"
+            + "  *) if [ -r \"$bg\" ]; then printf '%s' \"$bg\"; exit 0; fi ;;\n"
+            + "esac\n"
+            // Older configs and desktops that only maintain the link.
+            + "link=${XDG_CONFIG_HOME:-$HOME/.config}/toren/current/background\n"
+            + "p=$(readlink -f \"$link\" 2>/dev/null || true)\n"
+            + "if [ -n \"$p\" ] && [ -r \"$p\" ]; then\n"
+            + "  case \"$p\" in\n"
+            + "    *.mp4|*.webm|*.mkv|*.avi|*.mov|*.m4v|*.MP4|*.WEBM|*.MKV|*.AVI|*.MOV|*.M4V)\n"
+            + "      if [ -n \"$thumb\" ] && [ -r \"$thumb\" ]; then printf '%s' \"$thumb\"; exit 0; fi ;;\n"
+            + "    *) printf '%s' \"$p\"; exit 0 ;;\n"
+            + "  esac\n"
+            + "fi\n"
             + "printf '%s' /usr/share/toren/backgrounds/eva-berserk.jpg"]
         stdout: StdioCollector {
             onStreamFinished: {
