@@ -36,6 +36,7 @@ and dashes.
   --name NAME                    display name (default: the id, title-cased)
   --author "Name <mail>"         author (default: your git identity)
   --to DIR                       scaffold into DIR instead
+  --with-page                    also scaffold a Settings page under hub/
   --dry-run                      list what would be written; write nothing
 `
 
@@ -47,6 +48,7 @@ func pluginCmdNew(args []string, pio pluginIO) int {
 	name := set.String("name", "", "display name")
 	author := set.String("author", "", "author, as `Name <mail>`")
 	to := set.String("to", "", "scaffold into this directory")
+	withPage := set.Bool("with-page", false, "also scaffold a Settings page under hub/")
 	dryRun := set.Bool("dry-run", false, "write nothing")
 	positional, code, ok := pluginParse(set, args)
 	if !ok {
@@ -95,7 +97,7 @@ func pluginCmdNew(args []string, pio pluginIO) int {
 	}
 
 	isBar := host == "topbarGlyph"
-	files, err := pluginScaffoldFiles(id, *name, *author, host, isBar)
+	files, err := pluginScaffoldFilesWith(id, *name, *author, host, isBar, *withPage)
 	if err != nil {
 		return pluginFail(pio, "new", err)
 	}
@@ -131,6 +133,10 @@ func pluginSortedFiles(files map[string][]byte) []string {
 // panel file is left out unless the host is the bar. Building the tree in memory
 // first is what lets --dry-run report exactly what a real run writes.
 func pluginScaffoldFiles(id, name, author, host string, bar bool) (map[string][]byte, error) {
+	return pluginScaffoldFilesWith(id, name, author, host, bar, false)
+}
+
+func pluginScaffoldFilesWith(id, name, author, host string, bar, withPage bool) (map[string][]byte, error) {
 	authorName, _ := pluginSplitAuthor(author)
 	// A name goes into QML string literals, so a quote or a backslash in it must
 	// not end the literal early. The documents take it as written.
@@ -184,11 +190,34 @@ func pluginScaffoldFiles(id, name, author, host string, bar bool) (map[string][]
 		return nil, err
 	}
 
-	manifest, err := pluginManifestJSON(id, name, author, host, bar)
+	manifest, err := pluginManifestJSONWith(id, name, author, host, bar, withPage)
 	if err != nil {
 		return nil, err
 	}
 	files["manifest.json"] = manifest
+	if withPage {
+		pageID := id
+		if pageBuiltinSections[pageID] {
+			pageID = id + "-plugin"
+		}
+		pageFiles, err := pageScaffoldFiles(pageID, name, "extension", id, []pageSchemaRow{
+			{
+				Tab:   "General",
+				Group: strings.ToUpper(name),
+				Key:   "showCount",
+				Ctl:   "sw",
+				Label: "Show the tick count",
+				Desc:  "Show the live tick counter beside the bar mark",
+				Def:   true,
+			},
+		})
+		if err != nil {
+			return nil, err
+		}
+		for rel, content := range pageFiles {
+			files["hub/"+rel] = content
+		}
+	}
 	return files, nil
 }
 
@@ -226,10 +255,15 @@ func pluginScaffold(dir, id, name, author, host string, bar bool) error {
 // (with panel and a panel width only for the bar), the density set, an example
 // setting, and honest metadata (official false, the author as Name <mail>).
 func pluginManifestJSON(id, name, author, host string, bar bool) ([]byte, error) {
+	return pluginManifestJSONWith(id, name, author, host, bar, false)
+}
+
+func pluginManifestJSONWith(id, name, author, host string, bar, withPage bool) ([]byte, error) {
 	type entryPoints struct {
 		Main    string `json:"main"`
 		Content string `json:"content"`
 		Panel   string `json:"panel,omitempty"`
+		HubPage string `json:"hubPage,omitempty"`
 	}
 	type panelSpec struct {
 		Width int `json:"width"`
@@ -289,6 +323,10 @@ func pluginManifestJSON(id, name, author, host string, bar bool) ([]byte, error)
 	if bar {
 		manifest.EntryPoints.Panel = "content/Panel.qml"
 		manifest.Panel = &panelSpec{Width: 320}
+	}
+	if withPage {
+		manifest.EntryPoints.HubPage = "hub/Page.qml"
+		manifest.Files = append(manifest.Files, "hub/Page.qml", "hub/schema.js", "hub/manifest.json")
 	}
 	body, err := pluginMarshalIndent(manifest)
 	if err != nil {

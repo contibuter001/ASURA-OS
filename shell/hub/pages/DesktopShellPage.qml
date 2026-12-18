@@ -243,6 +243,65 @@ Item {
     }
     Process { id: setCharge }
 
+    // Named looks catalogue (shipped themes.json merged with ~/.config/toren/themes/*/theme.json).
+    property var looksList: []
+    property string currentLook: ""
+    property string lookError: ""
+    function refreshLooks() {
+        looksProc.running = false;
+        looksProc.running = true;
+    }
+    function applyLook(name) {
+        pg.lookError = "";
+        lookSetProc.command = ["toren-hubd", "look", "set", name];
+        lookSetProc.running = false;
+        lookSetProc.running = true;
+    }
+    function removeLook(name) {
+        pg.lookError = "";
+        lookRemoveProc.command = ["toren-hubd", "look", "remove", name];
+        lookRemoveProc.running = false;
+        lookRemoveProc.running = true;
+    }
+    Process {
+        id: looksProc
+        command: ["toren-hubd", "look", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var res = JSON.parse(this.text || "{}");
+                    pg.looksList = Array.isArray(res.looks) ? res.looks : [];
+                    pg.currentLook = res.current ? ("" + res.current) : "";
+                } catch (e) {
+                    pg.looksList = [];
+                }
+            }
+        }
+    }
+    Process {
+        id: lookSetProc
+        stderr: StdioCollector {
+            id: lookSetErr
+        }
+        onExited: function(code) {
+            if (code !== 0)
+                pg.lookError = lookSetErr.text.trim() || I18n.tr("Could not apply look.");
+            pg.refreshLooks();
+        }
+    }
+    Process {
+        id: lookRemoveProc
+        stderr: StdioCollector {
+            id: lookRemoveErr
+        }
+        onExited: function(code) {
+            if (code !== 0)
+                pg.lookError = lookRemoveErr.text.trim() || I18n.tr("Could not remove look.");
+            pg.refreshLooks();
+        }
+    }
+    Component.onCompleted: pg.refreshLooks()
+
     FileView {
         id: gtk3Corners
         path: pg.configHome + "/gtk-3.0/toren-corners.css"
@@ -262,5 +321,55 @@ Item {
         blurb: pg.pBlurb
         query: pg.hub ? pg.hub.query : ""
         onEdited: (k, v) => pg.edit(k, v)
+
+        SettingCard {
+            id: looksCard
+            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+            width: sp.cardWidth
+            title: I18n.tr("NAMED LOOKS")
+            summary: pg.looksList.length + " " + I18n.tr("LOOKS")
+            visible: sp.tab === "Look" && pg.looksList.length > 0 && ((pg.hub ? pg.hub.query : "") === "")
+
+            Repeater {
+                model: pg.looksList
+                SettingRow {
+                    required property var modelData
+                    required property int index
+                    width: parent.width
+                    divider: index > 0
+                    label: (modelData.title || modelData.name) + (modelData.yours ? " (" + I18n.tr("yours") + ")" : "")
+                    desc: (modelData.mode || "") + (modelData.scheme ? " \u00b7 " + modelData.scheme : "") + (modelData.accent ? " \u00b7 " + modelData.accent : "")
+                    controlWidth: modelData.yours ? Tokens.px(190) : Tokens.px(100)
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s2
+                        Btn {
+                            text: pg.currentLook === modelData.name ? I18n.tr("Active") : I18n.tr("Apply")
+                            primary: pg.currentLook !== modelData.name
+                            armed: pg.currentLook !== modelData.name
+                            compact: true
+                            onAct: pg.applyLook(modelData.name)
+                        }
+                        Btn {
+                            visible: modelData.yours === true
+                            text: I18n.tr("Remove")
+                            compact: true
+                            onAct: pg.removeLook(modelData.name)
+                        }
+                    }
+                }
+            }
+
+            Text {
+                visible: pg.lookError !== ""
+                width: parent.width
+                text: pg.lookError
+                color: Tokens.err
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.fSmall
+                wrapMode: Text.WordWrap
+            }
+        }
     }
 }

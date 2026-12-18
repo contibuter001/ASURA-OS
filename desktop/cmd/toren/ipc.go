@@ -62,15 +62,19 @@ func torenIpc(args []string) int {
 	cmdline := []string{"quickshell", "ipc", "--path", path, "--any-display",
 		"call", rest[0], rest[1]}
 	cmdline = append(cmdline, rest[2:]...)
-	cmd := exec.Command(cmdline[0], cmdline[1:]...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
+	if err := ipcExec(cmdline); err != nil {
 		fmt.Fprintln(os.Stderr, "toren ipc:",
 			"the call did not reach the shell:", err)
 		return exitFail
 	}
 	return exitOK
+}
+
+var ipcExec = func(cmdline []string) error {
+	cmd := exec.Command(cmdline[0], cmdline[1:]...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
 }
 
 // ensureIpcEnv guarantees WAYLAND_DISPLAY and HYPRLAND_INSTANCE_SIGNATURE are

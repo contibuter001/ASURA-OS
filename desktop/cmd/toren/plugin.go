@@ -600,6 +600,9 @@ func pluginInstall(pio pluginIO, source string, bar, yes, allowFindings bool) er
 		os.RemoveAll(dest)
 		return err
 	}
+	if err := pluginSyncBundledPage(dest, manifest.ID, allowFindings); err != nil {
+		fmt.Fprintf(pio.err, "toren plugin install: bundled Settings page skipped: %v\n", err)
+	}
 	fmt.Fprintf(pio.out, "%s %s (%s) -> %s\n", pio.green("installed"), manifest.Name, manifest.Version, dest)
 
 	if bar {
@@ -780,6 +783,7 @@ func pluginCmdRemove(args []string, pio pluginIO) int {
 	if err != nil {
 		return pluginFail(pio, "remove", err)
 	}
+	pluginRemoveBundledPages(id)
 	// Drop its placement so the shell stops loading it (best-effort).
 	if err := pluginPlace(id, "forget"); err != nil {
 		fmt.Fprintf(pio.err, "toren plugin remove: its placement was not cleared: %v\n", err)

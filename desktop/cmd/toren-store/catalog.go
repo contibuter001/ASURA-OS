@@ -21,6 +21,7 @@ type Provider interface {
 func providers() []Provider {
 	return []Provider{
 		xbpsProvider{},
+		barProvider{},
 		pluginProvider{},
 		themeProvider{},
 	}

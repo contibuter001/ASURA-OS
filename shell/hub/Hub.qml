@@ -22,6 +22,7 @@ import "schema/PerformancePage.js" as PerformanceSchema
 import "schema/GlobalPage.js" as GlobalSchema
 import "schema/UpdatesPage.js" as UpdatesSchema
 import "ReloadCoverModel.js" as ReloadCoverModel
+import "UserPages.js" as UserPages
 import qs.FrameBars
 
 // Toren Settings, assembled. The rail owns navigation and global search; the
@@ -72,10 +73,79 @@ Rectangle {
     // start its stdout lands AFTER the IPC has already set the page and the
     // restore silently drags the user back to wherever they were last -- the
     // handoff looked like it did nothing. Deep links come through here and latch.
+    property var userPages: []
+    property var pluginSettingsDoc: ({})
+    property string pendingRestoredSection: ""
+    property var _userUiKitCache: null
+
+    function userPageFor(s) {
+        for (var i = 0; i < hub.userPages.length; i++)
+            if (hub.userPages[i].id === s)
+                return hub.userPages[i];
+        return null;
+    }
+    function isUserPage(s) { return hub.userPageFor(s) !== null; }
+
+    function userPageUiKit() {
+        if (!hub._userUiKitCache) {
+            hub._userUiKitCache = UserPages.buildUiKit({
+                Tokens: Tokens,
+                SettingCard: Qt.createComponent("../Ui/SettingCard.qml"),
+                SettingRow: Qt.createComponent("../Ui/SettingRow.qml"),
+                Btn: Qt.createComponent("../Ui/Btn.qml"),
+                Seg: Qt.createComponent("../Ui/Seg.qml"),
+                Toggle: Qt.createComponent("../Ui/Sw.qml"),
+                Sw: Qt.createComponent("../Ui/Sw.qml"),
+                Step: Qt.createComponent("../Ui/Step.qml"),
+                Slid: Qt.createComponent("../Ui/Slid.qml"),
+                Field: Qt.createComponent("../Ui/Field.qml"),
+                Chips: Qt.createComponent("../Ui/Chips.qml"),
+                Multi: Qt.createComponent("../Ui/Multi.qml"),
+                PickBar: Qt.createComponent("../Ui/PickBar.qml"),
+                Picker: Qt.createComponent("../Ui/Picker.qml"),
+                Gallery: Qt.createComponent("../Ui/Gallery.qml"),
+                Section: Qt.createComponent("../Ui/Section.qml"),
+                Tabs: Qt.createComponent("../Ui/Tabs.qml"),
+                Empty: Qt.createComponent("../Ui/Empty.qml"),
+                Reg: Qt.createComponent("../Ui/Reg.qml")
+            });
+        }
+        return hub._userUiKitCache;
+    }
+
+    function pluginApiFor(pluginId) {
+        if (!pluginId)
+            return null;
+        var entry = (hub.pluginSettingsDoc && hub.pluginSettingsDoc[pluginId]) || ({});
+        var saved = (entry && entry.settings && typeof entry.settings === "object") ? entry.settings : ({});
+        return {
+            pluginId: pluginId,
+            pluginSettings: saved,
+            saveSetting: function (key, value) {
+                var nextDoc = JSON.parse(JSON.stringify(hub.pluginSettingsDoc || {}));
+                if (!nextDoc[pluginId] || typeof nextDoc[pluginId] !== "object")
+                    nextDoc[pluginId] = {};
+                if (!nextDoc[pluginId].settings || typeof nextDoc[pluginId].settings !== "object")
+                    nextDoc[pluginId].settings = {};
+                nextDoc[pluginId].settings[key] = value;
+                hub.pluginSettingsDoc = nextDoc;
+                var patch = {};
+                patch[key] = value;
+                userPluginSaveProc.command = ["toren-plugins-place", pluginId, "settings", JSON.stringify(patch)];
+                userPluginSaveProc.running = false;
+                userPluginSaveProc.running = true;
+            }
+        };
+    }
+
     function navigate(target) {
         target = hub.canonicalSection(target);
-        if (!target || hub.pageFile(target) === "" || !hub.sectionAvailable(target))
+        if (!target)
             return;
+        if (hub.pageFile(target) === "" || !hub.sectionAvailable(target)) {
+            hub.pendingRestoredSection = target;
+            return;
+        }
         hub.navigated = true;
         hub.section = target;
     }
@@ -125,6 +195,7 @@ Rectangle {
             { key: "addons", name: "Add-ons" }, { key: "ai", name: "AI & agents" } ] },
         { name: "", items: [ { key: "about", name: "About" } ] }
     ]
+    readonly property var navGroups: UserPages.mergeGroups(hub.groups, hub.userPages)
 
     // Extra search vocabulary per section: the words a user actually types that
     // the labels never use. This is what lets the search reach a page with no
@@ -239,7 +310,7 @@ Rectangle {
             var poptkw = pr.opts ? pr.opts.filter(function (o) { return typeof o === "string" && /^[a-z0-9][a-z0-9 ._/-]*$/.test(o); }).join(" ") : "";
             out.push({ section: psec, sectionName: nameOf[psec] || psec, group: cleanGroup(pr.group), tab: pr.tab || "", label: pr.label, desc: pr.desc || "", kw: poptkw, key: pr.key || "", isPage: false });
         }
-        return out;
+        return UserPages.appendSearchEntries(out, hub.userPages);
     }
     // Intent map: what a user types -> the vocabulary the index actually uses.
     // This is the "semantic" layer without a model: a curated synonym table for
@@ -403,15 +474,15 @@ Rectangle {
         return { title: hub.nameFor(s), eyebrow: hub.groupFor(s), blurb: "" };
     }
     function nameFor(s) {
-        for (var g = 0; g < groups.length; g++)
-            for (var i = 0; i < groups[g].items.length; i++)
-                if (groups[g].items[i].key === s) return groups[g].items[i].name;
+        for (var g = 0; g < navGroups.length; g++)
+            for (var i = 0; i < navGroups[g].items.length; i++)
+                if (navGroups[g].items[i].key === s) return navGroups[g].items[i].name;
         return s;
     }
     function groupFor(s) {
-        for (var g = 0; g < groups.length; g++)
-            for (var i = 0; i < groups[g].items.length; i++)
-                if (groups[g].items[i].key === s) return groups[g].name || "SETTINGS";
+        for (var g = 0; g < navGroups.length; g++)
+            for (var i = 0; i < navGroups[g].items.length; i++)
+                if (navGroups[g].items[i].key === s) return navGroups[g].name || "SETTINGS";
         return "SETTINGS";
     }
     // What a catalogue item's `needs` demands of the active window manager: a
@@ -430,9 +501,9 @@ Rectangle {
         return true;
     }
     function itemFor(s) {
-        for (var g = 0; g < groups.length; g++)
-            for (var i = 0; i < groups[g].items.length; i++)
-                if (groups[g].items[i].key === s) return groups[g].items[i];
+        for (var g = 0; g < navGroups.length; g++)
+            for (var i = 0; i < navGroups[g].items.length; i++)
+                if (navGroups[g].items[i].key === s) return navGroups[g].items[i];
         return null;
     }
     function sectionAvailable(s) { var it = hub.itemFor(s); return it ? hub.needsMet(it) : true; }
@@ -463,7 +534,9 @@ Rectangle {
         var map = { "desktop-shell": "DesktopShellPage", "session": "SessionPage", "windowrules": "WindowRulesPage", "appoverrides": "AppOverridesPage", "input": "InputPage", "keybinds": "KeybindsPage", "displays": "DisplaysPage", "connections": "ConnectionsPage", "gpu": "GpuPage", "updates": "UpdatesPage", "performance": "PerformancePage", "lockscreen": "LockscreenPage", "fastfetch": "FastfetchPage", "addons": "AddonsPage", "about": "AboutPage", "ai": "AiPage" };
         map.global = "GlobalPage";
         map.windowmanager = "WindowManagerPage";
-        return map[s] ? Qt.resolvedUrl("pages/" + map[s] + ".qml") : "";
+        if (map[s]) return Qt.resolvedUrl("pages/" + map[s] + ".qml");
+        var up = hub.userPageFor(s);
+        return up ? up.pageUrl : "";
     }
     function openPick(r) { picker.openFor(r); }
 
@@ -804,8 +877,46 @@ Rectangle {
                     return;
                 var s = hub.canonicalSection(this.text.trim());
                 if (s && hub.pageFile(s) !== "" && hub.sectionAvailable(s)) { hub.section = s; hub.restored = true; }
+                else if (s) { hub.pendingRestoredSection = s; }
             }
         }
+    }
+    Process {
+        id: userPagesProc
+        command: ["toren", "page", "list", "--json"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var parsed = JSON.parse(this.text || "[]");
+                    hub.userPages = UserPages.filterAndNormalize(parsed, hub.groups);
+                    if (hub.pendingRestoredSection && hub.pageFile(hub.pendingRestoredSection) !== "") {
+                        hub.section = hub.pendingRestoredSection;
+                        hub.restored = true;
+                        hub.pendingRestoredSection = "";
+                    }
+                } catch (e) {
+                    hub.userPages = [];
+                }
+            }
+        }
+    }
+    Process { id: userPluginSaveProc }
+    FileView {
+        id: pluginsJsonFV
+        path: hub.cfgDir + "/plugins.json"
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                var parsed = JSON.parse(text() || "{}");
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+                    hub.pluginSettingsDoc = parsed;
+            } catch (e) {}
+        }
+        onLoadFailed: hub.pluginSettingsDoc = ({})
     }
 
     property string cfgDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/toren"
@@ -1074,7 +1185,7 @@ Rectangle {
     readonly property var groupIcon: ({
         "DESKTOP": "desktop_windows", "OVERVIEW": "home", "DEVICES": "devices",
         "LOOK": "palette", "COMPOSITOR": "select_window",
-        "SYSTEM": "settings", "EXTEND": "extension"
+        "SYSTEM": "settings", "EXTEND": "extension", "YOURS": "person"
     })
     readonly property var tabIcon: ({
         "Bar & dock": "dock_to_bottom", "Look": "palette", "Clock": "schedule",
@@ -1238,7 +1349,7 @@ Rectangle {
                 spacing: Tokens.px(2)
 
                 Repeater {
-                    model: hub.groups
+                    model: hub.navGroups
                     Column {
                         id: grp
                         required property var modelData
@@ -1248,8 +1359,8 @@ Rectangle {
 
                         readonly property var shownItems: grp.modelData.items.filter(function (i) { return hub.railShown(i); })
                         readonly property bool activeGroup: grp.modelData.items.some(function (i) { return i.key === hub.section; })
-                        // several sections fold under the group's name; one stands alone
-                        readonly property bool folds: grp.modelData.name !== "" && grp.shownItems.length > 1
+                        // several sections fold under the group's name; one stands alone ("Yours" always shows its group header)
+                        readonly property bool folds: grp.modelData.name !== "" && (grp.shownItems.length > 1 || grp.modelData.alwaysFold === true)
                         property bool open: grp.activeGroup
                         onActiveGroupChanged: if (grp.activeGroup) grp.open = true
 
@@ -1286,7 +1397,7 @@ Rectangle {
                                 RailRow {
                                     id: secRow
                                     level: grp.folds ? 1 : 0
-                                    icon: hub.sectionIcon[sec.modelData.key] || "settings"
+                                    icon: sec.modelData.icon || hub.sectionIcon[sec.modelData.key] || "settings"
                                     label: I18n.tr(sec.modelData.name)
                                     selected: sec.sel && sec.tabs.length === 0
                                     chevron: sec.sel && sec.tabs.length > 0
@@ -1354,19 +1465,66 @@ Rectangle {
             anchors.fill: parent
             readonly property string src: hub.pageFile(hub.section)
             property Item front: lb
+            property string loadErrorTitle: ""
+            property string loadErrorDetail: ""
             onSrcChanged: pageHost.swap()
             Component.onCompleted: pageHost.swap()
             function swap() {
                 hub.pageSchema = null;
+                pageHost.loadErrorTitle = "";
+                pageHost.loadErrorDetail = "";
+                var up = hub.userPageFor(hub.section);
+                if (up && up.auditOk === false) {
+                    var auditErr = UserPages.resolveLoadError(up, false, "");
+                    pageHost.loadErrorTitle = auditErr.title;
+                    pageHost.loadErrorDetail = auditErr.detail;
+                    la.opacity = 0; lb.opacity = 0;
+                    return;
+                }
                 var incoming = pageHost.front === la ? lb : la;
                 if (incoming.source == pageHost.src && incoming.status === Loader.Ready)
-                    pageHost.reveal(incoming);
+                    pageHost.bindAndReveal(incoming);
+                else if (incoming.source == pageHost.src && incoming.status === Loader.Error)
+                    pageHost.failLoad(incoming, "");
                 else
                     incoming.source = pageHost.src;
+            }
+            function bindAndReveal(l) {
+                if (l.source != pageHost.src)
+                    return;
+                try {
+                    if (l.item) {
+                        var up = hub.userPageFor(hub.section);
+                        if (up) {
+                            var kit = hub.userPageUiKit();
+                            if (l.item.hasOwnProperty("ui")) l.item.ui = kit;
+                            if (l.item.hasOwnProperty("controls")) l.item.controls = kit;
+                            if (l.item.hasOwnProperty("pluginApi") && up.forPlugin) l.item.pluginApi = hub.pluginApiFor(up.forPlugin);
+                            if (l.item.hasOwnProperty("query")) l.item.query = Qt.binding(function () { return hub.query; });
+                        } else {
+                            l.item.hub = hub;
+                        }
+                    }
+                    pageHost.reveal(l);
+                } catch (e) {
+                    pageHost.failLoad(l, e && e.message ? e.message : String(e));
+                }
+            }
+            function failLoad(l, runtimeMsg) {
+                if (l.source != pageHost.src)
+                    return;
+                var up = hub.userPageFor(hub.section);
+                var errInfo = UserPages.resolveLoadError(up || { id: hub.section, title: hub.nameFor(hub.section) }, true, runtimeMsg);
+                pageHost.loadErrorTitle = errInfo.title;
+                pageHost.loadErrorDetail = errInfo.detail;
+                la.opacity = 0; la.z = 0;
+                lb.opacity = 0; lb.z = 0;
             }
             function reveal(l) {
                 if (l.source != pageHost.src)
                     return;
+                pageHost.loadErrorTitle = "";
+                pageHost.loadErrorDetail = "";
                 pageHost.front = l;
                 hub.pageSchema = hub.schemaOf(l.item, 0);
                 la.opacity = la === l ? 1 : 0; la.z = la === l ? 1 : 0;
@@ -1380,7 +1538,8 @@ Rectangle {
                 // hidden once fully faded, so the parked page stops taking hover
                 // (a stale tooltip was leaking through the overlay layer).
                 visible: opacity > 0.01
-                onLoaded: { if (item) item.hub = hub; pageHost.reveal(la); }
+                onLoaded: pageHost.bindAndReveal(la)
+                onStatusChanged: if (status === Loader.Error) pageHost.failLoad(la, "");
                 Behavior on opacity { NumberAnimation { duration: Tokens.swap; easing.type: Tokens.ease } }
             }
             Loader {
@@ -1389,15 +1548,53 @@ Rectangle {
                 asynchronous: true
                 opacity: 0
                 visible: opacity > 0.01
-                onLoaded: { if (item) item.hub = hub; pageHost.reveal(lb); }
+                onLoaded: pageHost.bindAndReveal(lb)
+                onStatusChanged: if (status === Loader.Error) pageHost.failLoad(lb, "");
                 Behavior on opacity { NumberAnimation { duration: Tokens.swap; easing.type: Tokens.ease } }
+            }
+        }
+
+        // Error card when a user page (or any page) fails to load, so Settings
+        // never displays a blank window.
+        SettingCard {
+            visible: pageHost.loadErrorTitle !== ""
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, Tokens.px(640))
+            title: I18n.tr(pageHost.loadErrorTitle || "Could not load page")
+            collapsible: false
+
+            Column {
+                width: parent.width
+                spacing: Tokens.s3
+                Text {
+                    width: parent.width
+                    text: pageHost.loadErrorDetail
+                    color: Tokens.err
+                    font.family: Tokens.ui
+                    font.pixelSize: Tokens.fBody
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    width: parent.width
+                    text: I18n.tr("Run `toren page audit` on this page to inspect QML imports and syntax.")
+                    color: Tokens.inkMuted
+                    font.family: Tokens.ui
+                    font.pixelSize: Tokens.fSmall
+                    wrapMode: Text.WordWrap
+                }
+                Btn {
+                    text: I18n.tr("Back to General")
+                    primary: true
+                    onAct: hub.pickSection("global")
+                }
             }
         }
 
         // honest interim: a page whose content is not ported yet says so,
         // rather than showing settings it cannot persist.
         Column {
-            visible: hub.pageFile(hub.section) === ""
+            visible: hub.pageFile(hub.section) === "" && pageHost.loadErrorTitle === ""
             anchors.top: parent.top; anchors.left: parent.left
             spacing: Tokens.s2
             Row {

@@ -8,7 +8,7 @@ import (
 
 var storeSections = map[string]struct{}{
 	"discover": {}, "library": {}, "apps": {}, "rices": {}, "lockscreens": {},
-	"fastfetch": {}, "plugins": {}, "bundles": {}, "decors": {},
+	"barstyles": {}, "fastfetch": {}, "plugins": {}, "bundles": {}, "decors": {},
 	"launcher-images": {}, "fastfetch-emblems": {}, "toren-tunes-skins": {},
 	"themes": {}, "colorschemes": {},
 }
@@ -29,6 +29,7 @@ func settingsSection(category string) (string, bool) {
 		"themes":    "appearance",
 		"plugins":   "addons",
 		"bundles":   "addons",
+		"barstyles": "bar-studio",
 		"fastfetch": "fastfetch",
 	}[category]
 	return section, ok

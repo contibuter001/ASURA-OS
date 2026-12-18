@@ -181,9 +181,10 @@ The same recipe works for `slot:background`, `slot:lock`, `slot:launcher`,
 Start to finish, a plugin is one command to scaffold, an edit loop, one command
 to check, and one to install:
 
-1. **Scaffold.** `toren plugin new <id> [--bar|--desktop|--popout]` writes R1's
+1. **Scaffold.** `toren plugin new <id> [--bar|--desktop|--popout] [--with-page]` writes R1's
    folder from a working template (default `--bar`, which also adds
-   `entryPoints.panel` and `content/Panel.qml`): the manifest, `service/Main.qml`,
+   `entryPoints.panel` and `content/Panel.qml`; `--with-page` adds `hub/Page.qml`,
+   `hub/schema.js`, and `hub/manifest.json`): the manifest, `service/Main.qml`,
    `content/Widget.qml`, `README.md`, `LICENSE`, an `AGENTS.md` carrying these
    rules, and a first git commit as the author.
 2. **Edit.** Fill in the service, the view, the panel, the manifest and the
@@ -599,6 +600,16 @@ value for it, and `undefined` must not become your poll interval.
   to list is simply missing on install, so the plugin can fail to render.
 - `entryPoints.panel` - a bar plugin's panel view, `content/Panel.qml` (see
   [A bar panel](#a-bar-panel)). Declare it only alongside host `topbarGlyph`.
+- `entryPoints.hubPage` - optional Settings page entry point, `hub/Page.qml`,
+  paired with `hub/schema.js` and `hub/manifest.json` (`forPlugin: "<id>"`).
+  Scaffold with `toren plugin new <id> --with-page` or add one separately with
+  `toren page new <id> --for-plugin <plugin-id>`. Settings loads user pages into
+  the **Yours** rail group, passes only `qs.Ui` controls plus `pluginApi`
+  (`pluginSettings` and `saveSetting(key, value)` backed by `metadata.settings`),
+  and audits `hub/` against the Settings-page rules (`qs.Ui`/`QtQuick`/`Quickshell`
+  imports only, no privilege escalation, declared commands only). When a plugin
+  ships `hub/Page.qml`, `toren plugin install` copies it into
+  `~/.local/share/toren/hub/pages/` and `toren plugin remove` removes it.
 - `panel.width` - the panel's width budget in logical px, default `320`, clamped
   `240..520`.
 - `capabilities.network` / `capabilities.privileged` - every host the plugin

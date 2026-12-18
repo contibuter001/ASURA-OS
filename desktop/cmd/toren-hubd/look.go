@@ -6,16 +6,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
 type namedLook struct {
-	Name      string `json:"name"`
-	Title     string `json:"title"`
-	Wallpaper string `json:"wallpaper"`
-	Mode      string `json:"mode"`
-	Scheme    string `json:"scheme"`
-	Accent    string `json:"accent,omitempty"`
+	Name          string `json:"name"`
+	Title         string `json:"title"`
+	Wallpaper     string `json:"wallpaper"`
+	WallpaperPath string `json:"wallpaperPath,omitempty"`
+	Mode          string `json:"mode"`
+	Scheme        string `json:"scheme"`
+	Accent        string `json:"accent,omitempty"`
+	Yours         bool   `json:"yours,omitempty"`
 }
 
 func runLook(args []string) error {
@@ -28,6 +31,11 @@ func runLook(args []string) error {
 			return fmt.Errorf("look set needs <name>")
 		}
 		return setLook(args[1])
+	case "remove":
+		if len(args) < 2 {
+			return fmt.Errorf("look remove needs <name>")
+		}
+		return removeLook(args[1])
 	case "mode":
 		if len(args) < 2 {
 			return getMode()
@@ -38,6 +46,14 @@ func runLook(args []string) error {
 	default:
 		return fmt.Errorf("unknown look subcommand %q", args[0])
 	}
+}
+
+func userLooksDir() string {
+	cfg := os.Getenv("XDG_CONFIG_HOME")
+	if cfg == "" {
+		cfg = filepath.Join(os.Getenv("HOME"), ".config")
+	}
+	return filepath.Join(cfg, "toren", "themes")
 }
 
 func listLooks() error {
@@ -53,13 +69,49 @@ func listLooks() error {
 		}
 	}
 	var looks []namedLook
+	index := map[string]int{}
 	if catPath != "" {
 		if b, err := os.ReadFile(catPath); err == nil {
 			var doc struct {
 				Themes []namedLook `json:"themes"`
 			}
 			_ = json.Unmarshal(b, &doc)
-			looks = doc.Themes
+			for _, l := range doc.Themes {
+				if l.Wallpaper != "" {
+					l.WallpaperPath = filepath.Join("/usr/share/toren/backgrounds", l.Wallpaper)
+				}
+				index[l.Name] = len(looks)
+				looks = append(looks, l)
+			}
+		}
+	}
+	matches, _ := filepath.Glob(filepath.Join(userLooksDir(), "*", "theme.json"))
+	sort.Strings(matches)
+	for _, p := range matches {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var l namedLook
+		if json.Unmarshal(b, &l) != nil {
+			continue
+		}
+		dir := filepath.Dir(p)
+		if l.Name == "" {
+			l.Name = filepath.Base(dir)
+		}
+		if l.Title == "" {
+			l.Title = l.Name
+		}
+		l.Yours = true
+		if l.Wallpaper != "" {
+			l.WallpaperPath = filepath.Join(dir, l.Wallpaper)
+		}
+		if pos, ok := index[l.Name]; ok {
+			looks[pos] = l
+		} else {
+			index[l.Name] = len(looks)
+			looks = append(looks, l)
 		}
 	}
 	if looks == nil {
@@ -75,7 +127,11 @@ func listLooks() error {
 }
 
 func currentThemeName() string {
-	stateFile := filepath.Join(os.Getenv("HOME"), ".local", "state", "toren", "theme")
+	stateBase := os.Getenv("XDG_STATE_HOME")
+	if stateBase == "" {
+		stateBase = filepath.Join(os.Getenv("HOME"), ".local", "state")
+	}
+	stateFile := filepath.Join(stateBase, "toren", "theme")
 	if b, err := os.ReadFile(stateFile); err == nil {
 		return strings.TrimSpace(string(b))
 	}
@@ -83,7 +139,11 @@ func currentThemeName() string {
 }
 
 func currentMode() string {
-	stateFile := filepath.Join(os.Getenv("HOME"), ".local", "state", "toren", "theme-mode")
+	stateBase := os.Getenv("XDG_STATE_HOME")
+	if stateBase == "" {
+		stateBase = filepath.Join(os.Getenv("HOME"), ".local", "state")
+	}
+	stateFile := filepath.Join(stateBase, "toren", "theme-mode")
 	if b, err := os.ReadFile(stateFile); err == nil {
 		return strings.TrimSpace(string(b))
 	}
@@ -98,6 +158,18 @@ func setLook(name string) error {
 	}
 	return printJSON(map[string]any{
 		"status": "applied",
+		"theme":  name,
+	})
+}
+
+func removeLook(name string) error {
+	cmd := exec.Command("toren", "theme", "remove", name)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("toren theme remove %s failed: %v: %s", name, err, strings.TrimSpace(string(out)))
+	}
+	return printJSON(map[string]any{
+		"status": "removed",
 		"theme":  name,
 	})
 }

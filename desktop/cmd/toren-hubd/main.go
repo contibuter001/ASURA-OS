@@ -227,7 +227,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  toren-hubd rules [list|add|remove]")
 	fmt.Fprintln(os.Stderr, "  toren-hubd autostart [list|add|remove]")
 	fmt.Fprintln(os.Stderr, "  toren-hubd env [list|check|set|remove]")
-	fmt.Fprintln(os.Stderr, "  toren-hubd look [list|set|mode|wallpapers]")
+	fmt.Fprintln(os.Stderr, "  toren-hubd look [list|set|remove|mode|wallpapers]")
 	fmt.Fprintln(os.Stderr, "  toren-hubd updates [status|check|channel|snapshots]")
 	fmt.Fprintln(os.Stderr, "  toren-hubd import scan <path|url>")
 	fmt.Fprintln(os.Stderr, "  toren-hubd import apply <decisions.json|->")

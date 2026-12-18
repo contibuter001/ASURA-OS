@@ -15,11 +15,17 @@ const themeUsage = `toren theme — take the desktop's colours from one image
 Usage:
   toren theme set [NAME]       switch the desktop to a named look (wallpaper,
                                light or dark, colours); no NAME lists them
+  toren theme new NAME --from IMAGE [--mode dark|light] [--scheme S]
+                               [--accent #RRGGBB] [--title T] [--dry-run]
+                               create a user look under ~/.config/toren/themes
+  toren theme remove NAME      remove a user look (shipped looks are kept)
+  toren theme export NAME FILE.tar.gz   package a look for sharing
+  toren theme import FILE      install a look from an exported archive
   toren theme generate [flags] IMAGE   write the shell's palette from IMAGE
   toren theme render --config CONFIG --palette CARRIER
                                 fill the templates CONFIG names from CARRIER
   toren theme current          print the palette in use
-  toren theme list IMAGEDIR    what each image in a directory would produce
+  toren theme list [IMAGEDIR]  list named looks (no args) or preview IMAGEDIR
   toren theme check            assert the palette in use is readable
 
 generate flags (matugen's names; the daemon passes them):
@@ -58,6 +64,14 @@ func torenTheme(args []string) int {
 	switch args[0] {
 	case "set":
 		return themeSet(args[1:])
+	case "new":
+		return themeNew(args[1:])
+	case "remove":
+		return themeRemove(args[1:])
+	case "export":
+		return themeExport(args[1:])
+	case "import":
+		return themeImport(args[1:])
 	case "generate":
 		return themeGenerate(args[1:])
 	case "render":
@@ -255,20 +269,17 @@ func themeCheck() int {
 	return exitOK
 }
 
-// themeList previews a whole directory.
-//
-// It is there because "which of these wallpapers should I use" is a question with
-// a preview, and generating a palette for each one and then deleting fourteen of
-// them is the alternative.
+// themeList lists the merged look catalogue when given no arguments, or
+// previews a whole directory of wallpaper images when given IMAGEDIR.
 func themeList(args []string) int {
-	dir := "."
-	if len(args) == 1 {
-		dir = args[0]
+	if len(args) == 0 {
+		return themeListLooks(os.Stdout)
 	}
 	if len(args) > 1 {
 		fmt.Fprintln(os.Stderr, "toren theme list: takes at most one directory")
 		return exitUsage
 	}
+	dir := args[0]
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {

@@ -74,7 +74,7 @@
       "id": "clipboard",
       "category": "desktop",
       "label": "Open the clipboard history",
-      "chord": "SUPER + V",
+      "chord": "SUPER + CTRL + V",
       "kind": "shell",
       "action": "toggleSurface",
       "argument": "clipboard"
@@ -332,7 +332,7 @@
       "id": "centre",
       "category": "windows",
       "label": "Centre the window",
-      "chord": "SUPER + C",
+      "chord": "SUPER + ALT + C",
       "kind": "wm",
       "action": "centerwindow"
     },
@@ -356,7 +356,7 @@
       "id": "floating",
       "category": "windows",
       "label": "Float all windows in the workspace, or tile them back",
-      "chord": "SUPER + A",
+      "chord": "SUPER + ALT + A",
       "kind": "app",
       "action": "toren",
       "argument": "layout toggle-float"

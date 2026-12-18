@@ -113,10 +113,31 @@ func pluginReadAuditManifest(dir string) pluginAuditManifest {
 	return am
 }
 
+type pluginAuditOptions struct {
+	allowUIImports     bool
+	strictImports      bool
+	blockUndeclaredCmd bool
+}
+
 // pluginAudit runs the static audit over the plugin tree at dir, returning the
 // findings split into blocking and warnings. allow downgrades the named blocking
 // rules to warnings for this run. It never executes plugin code.
 func pluginAudit(dir string, allow map[string]bool) pluginAuditResult {
+	return pluginAuditWith(dir, allow, pluginAuditOptions{})
+}
+
+// pageAudit runs the static audit over a Settings page directory, reusing all
+// plugin security checks while restricting QML imports to qs.Ui / QtQuick /
+// Quickshell and requiring every external command to be declared or allowlisted.
+func pageAudit(dir string, allow map[string]bool) pluginAuditResult {
+	return pluginAuditWith(dir, allow, pluginAuditOptions{
+		allowUIImports:     true,
+		strictImports:      true,
+		blockUndeclaredCmd: true,
+	})
+}
+
+func pluginAuditWith(dir string, allow map[string]bool, opts pluginAuditOptions) pluginAuditResult {
 	am := pluginReadAuditManifest(dir)
 	var findings []pluginFinding
 	add := func(rule, p string, line int, msg string) {
@@ -156,7 +177,7 @@ func pluginAudit(dir string, allow map[string]bool) pluginAuditResult {
 			add("binary", relSlash, 0, "a compiled binary; a plugin ships scripts only (R10)")
 			return nil
 		}
-		pluginAuditFile(relSlash, content, am, add)
+		pluginAuditFileWith(relSlash, content, am, opts, add)
 		return nil
 	})
 	if total > 20*1024*1024 {
@@ -165,7 +186,8 @@ func pluginAudit(dir string, allow map[string]bool) pluginAuditResult {
 
 	result := pluginAuditResult{Blocking: []pluginFinding{}, Warnings: []pluginFinding{}}
 	for _, finding := range findings {
-		if pluginBlockingRules[finding.Rule] && !allow[finding.Rule] {
+		isBlocking := pluginBlockingRules[finding.Rule] || (opts.blockUndeclaredCmd && finding.Rule == "undeclared-command")
+		if isBlocking && !allow[finding.Rule] {
 			result.Blocking = append(result.Blocking, finding)
 		} else {
 			result.Warnings = append(result.Warnings, finding)
@@ -193,6 +215,10 @@ func pluginSortFindings(list []pluginFinding) {
 // qml/js/sh, over the comment-stripped text, while secret scanning runs over
 // every text file's raw lines, because a secret is a secret even in a comment.
 func pluginAuditFile(p string, content []byte, am pluginAuditManifest, add func(rule, p string, line int, msg string)) {
+	pluginAuditFileWith(p, content, am, pluginAuditOptions{}, add)
+}
+
+func pluginAuditFileWith(p string, content []byte, am pluginAuditManifest, opts pluginAuditOptions, add func(rule, p string, line int, msg string)) {
 	class := pluginClassify(p, content)
 	rawLines := strings.Split(string(content), "\n")
 
@@ -226,7 +252,7 @@ func pluginAuditFile(p string, content []byte, am pluginAuditManifest, add func(
 		}
 
 		if qmlLike {
-			pluginAuditImport(p, line, code, add)
+			pluginAuditImportWith(p, line, code, opts, add)
 		}
 
 		pluginAuditConfigWrite(p, line, code, add)
@@ -253,29 +279,56 @@ func pluginAuditFile(p string, content []byte, am pluginAuditManifest, add func(
 	}
 }
 
-// pluginAuditImport checks one import line against R4: the kit is the only
-// stable surface, so any other qs.* module, a legacy module or shell.* is
-// internal, and so is a relative import that climbs out of the folder.
+var pluginImportNamedRe = regexp.MustCompile(`^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\b`)
+
 func pluginAuditImport(p string, line int, code string, add func(rule, p string, line int, msg string)) {
+	pluginAuditImportWith(p, line, code, pluginAuditOptions{}, add)
+}
+
+// pluginAuditImportWith checks one import line against R4 (for plugins, or
+// qs.Ui / QtQuick / Quickshell for Settings pages and plugin hub/ pages).
+func pluginAuditImportWith(p string, line int, code string, opts pluginAuditOptions, add func(rule, p string, line int, msg string)) {
+	allowUI := opts.allowUIImports || strings.HasPrefix(p, "hub/")
 	if pluginImportShellRe.MatchString(code) {
-		add("internal-import", p, line, "imports shell internals; only qs.PluginKit is allowed (R4)")
+		want := "qs.PluginKit"
+		if allowUI {
+			want = "qs.Ui"
+		}
+		add("internal-import", p, line, fmt.Sprintf("imports shell internals; only %s is allowed (R4)", want))
 		return
 	}
 	if match := pluginImportKitRe.FindStringSubmatch(code); match != nil {
-		switch module := match[1]; {
-		case module == "qs.PluginKit" || module == "qs.PluginKit.Singletons":
+		module := match[1]
+		switch {
+		case allowUI && (module == "qs.Ui" || module == "qs.Ui.Singletons"):
+		case !allowUI && (module == "qs.PluginKit" || module == "qs.PluginKit.Singletons"):
 		case !strings.HasPrefix(module, "qs."):
 			// The kit under another module name (a plugin written before the
 			// kit's rename): the import to use is the same path under qs.
 			fixed := "qs." + module[strings.Index(module, ".")+1:]
 			add("internal-import", p, line, fmt.Sprintf("%s was renamed: use `import %s` (R4)", module, fixed))
 		default:
-			add("internal-import", p, line, fmt.Sprintf("imports shell internals (%s); only qs.PluginKit is allowed (R4)", module))
+			want := "qs.PluginKit"
+			if allowUI {
+				want = "qs.Ui"
+			}
+			add("internal-import", p, line, fmt.Sprintf("imports shell internals (%s); only %s is allowed (R4)", module, want))
 		}
 		return
 	}
 	if match := pluginImportRelRe.FindStringSubmatch(code); match != nil && pluginImportEscapes(p, match[1]) {
-		add("internal-import", p, line, "a relative import climbs out of the plugin folder (R4)")
+		add("internal-import", p, line, "a relative import climbs out of the folder (R4)")
+		return
+	}
+	if opts.strictImports {
+		if match := pluginImportNamedRe.FindStringSubmatch(code); match != nil {
+			mod := match[1]
+			if mod != "QtQuick" && !strings.HasPrefix(mod, "QtQuick.") &&
+				mod != "Quickshell" && !strings.HasPrefix(mod, "Quickshell.") &&
+				mod != "qs.Ui" && mod != "qs.Ui.Singletons" {
+				add("internal-import", p, line, fmt.Sprintf("disallowed import %q; pages may only import qs.Ui, QtQuick, or Quickshell", mod))
+			}
+		}
 	}
 }
 

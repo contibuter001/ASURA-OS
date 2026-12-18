@@ -45,6 +45,7 @@ hyprpicker             # color picker tool, gated by have/command -v
 ddcutil                # external monitor DDC/CI control, gated in Devices.qml
 gtk-update-icon-cache  # icon cache updater, gated in toren-cmd-folders
 openrgb                # RGB lighting controller, gated by LookPath in lighting.go
+pamu2fcfg              # FIDO2 passkey enrolment helper from pam-u2f, gated by LookPath in passkey.go
 plocate                # fast file search, gated in Find.qml
 powerprofilesctl       # power profiles daemon client, gated in toren-cmd-game-mode
 qalc                   # calculator engine, gated in toren-cmd-calc

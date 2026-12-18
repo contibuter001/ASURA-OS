@@ -66,6 +66,8 @@ toren <command> [flags]
 | `menu`    | `toren menu`                                | Opens the desktop shell menu (`toren ipc call toren togglePopover menu`).        |
 | `layout`  | `toren layout [status \| set tile\|scroll\|master\|monocle\|float\|default \| next\|prev\|toggle-float]` | Sets the current workspace's layout and writes `~/.config/toren/hyprland/layouts.lua`. |
 | `apps`    | `toren apps` / `toren apps defaults [--check]` | Lists launchable desktop applications as JSON. `defaults` makes Ghostty the default terminal for this user. |
+| `app`     | `toren app new <id> [--name N] [--icon I] [--terminal] [--exec CMD] [--lang sh\|python\|qml] [--force] [--dry-run]` / `remove <id>` | Scaffolds a user app under `~/.local/bin/<id>` and `~/.local/share/applications/<id>.desktop` (with state tracked under `~/.local/state/toren/apps/`), or removes only what `app new` created. |
+| `page`    | `toren page new <id> [--title T] [--icon I] [--for-plugin PLUGIN] [--dry-run]` / `list [--json]` / `remove <id>` / `audit <id\|dir>` | Scaffolds, lists, audits, and removes personal Settings pages under `~/.local/share/toren/hub/pages/<id>/` (shown under the **Yours** group in Settings). |
 | `icons`   | `toren icons`                               | Prints the icon index as JSON: the active theme, its inheritance chain, and each icon name mapped to a file. |
 | `binds`   | `toren binds [--root DIR]`                  | Prints the keybinding catalogue as JSON for the cheat sheet.                     |
 | `map`     | `toren map [--out DIR]`                     | Writes a Markdown map of this machine (hardware, software, local changes) to `~/.local/share/toren/machine/`. |
@@ -76,8 +78,8 @@ toren <command> [flags]
 
 | Command   | Usage                                              | Description                                                                                      |
 | --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `theme`   | `toren theme set [NAME] \| generate IMAGE \| render \| current \| list \| check` | Sets a named look, or writes a palette from an image with matugen. `render` fills templates from a palette file. |
-| `plugin`  | `toren plugin new\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Manages shell plugins: scaffold, static audit, install, enable, disable, remove, list, catalog, clone and update. Plugins live in `~/.local/share/toren/plugins/`. |
+| `theme`   | `toren theme set [NAME] \| new NAME --from IMG \| remove NAME \| export NAME FILE \| import FILE \| list [IMAGEDIR] \| generate IMAGE \| render \| current \| check` | Applies, lists (including user looks under `~/.config/toren/themes/` marked `(yours)`), creates, removes, exports, and imports named looks, or writes/renders matugen palettes. |
+| `plugin`  | `toren plugin new [--with-page]\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Manages shell plugins: scaffold (optionally with a Settings page under `hub/`), static audit, install, enable, disable, remove, list, catalog, clone and update. Plugins live in `~/.local/share/toren/plugins/`. |
 | `pkg`     | `toren pkg [-flatpak\|-mise] [-repo URL] install\|remove\|search\|update\|upgrade\|hold\|unhold [NAME...]` / `toren pkg catalog` | Routes packages across XBPS, Flatpak, and mise. A reverse-DNS application id goes to Flatpak. `catalog` lists curated aliases. `update` and `upgrade` take no package names. |
 | `bundle`  | `toren bundle [list \| show NAME \| install NAME...]` | Installs a curated set of apps (`gaming`, `dev`, `editors`, `apps`, `creative`, `office`). `install` takes a system snapshot first. |
 | `hold`    | `toren hold [package...]`                          | Holds packages back from XBPS updates, or lists held packages when given no names.              |

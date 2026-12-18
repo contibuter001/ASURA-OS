@@ -11,7 +11,10 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | `toren layout [status]` | The current workspace's layout. |
 | `toren layout set tile\|scroll\|master\|monocle\|float\|default [--workspace ID]` | Set one workspace's layout (`default` follows Settings → Window Manager → Layout). With `--workspace all` it sets every workspace. Also in the power menu and on the bar's layout mark. |
 | `toren layout next\|prev` | Cycle the current workspace's layout. |
+| `toren app new <id> [flags]` / `toren app remove <id>` | Scaffold `~/.local/bin/<id>` (sh, python, qml with Settings `Tokens`, or `--exec`) + `~/.local/share/applications/<id>.desktop`, or remove only what `app new` wrote. |
+| `toren page new\|list\|remove\|audit` | Scaffold and manage user Settings pages under `~/.local/share/toren/hub/pages/<id>/` (shown in **Yours**; `--for-plugin` binds to `pluginApi.saveSetting`). |
 | `toren theme set [NAME]` | Switch to a named look (wallpaper, light or dark, colours); no NAME lists them. |
+| `toren theme new\|remove\|export\|import\|list` | Create a user look in `~/.config/toren/themes/<name>/`, remove user looks, package/install `.tar.gz` looks, or list shipped + user `(yours)` looks. |
 | `toren theme current` | The palette in use. |
 | `toren brightness get\|set V\|up\|down [--device panel\|kbd\|external\|ddc-N]` | Screen, keyboard backlight, and DDC/CI external monitors. |
 | `toren ipc call toren FUNCTION [ARGS]` | Call the desktop the way a keybinding does (see [`desktop.md`](desktop.md)). |
@@ -74,5 +77,5 @@ will run, and why, before running one (rule 5 in [`SKILL.md`](SKILL.md)).
 | `toren recovery` | A text menu for a TTY with no desktop: doctor, reset, reinstall, snapshots, safe mode, logs. |
 | `toren config list\|get\|set\|reset SCHEMA KEY [VALUE]` | Toren's own settings (gsettings schemas). |
 | `toren hook list\|run EVENT` | The user's hook scripts in `~/.config/toren/hooks/<event>/` (pre-update, post-update, post-theme, post-login). |
-| `toren plugin new\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Toren shell plugins: [`plugins.md`](plugins.md). |
+| `toren plugin new\|audit\|install\|enable\|disable\|remove\|list\|catalog\|clone\|update` | Toren shell plugins (`--with-page` bundles a Settings page): [`plugins.md`](plugins.md). |
 | `toren manual` | The user manual. |
