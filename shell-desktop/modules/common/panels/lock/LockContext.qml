@@ -20,6 +20,11 @@ Scope {
     property bool unlockInProgress: false
     property bool showFailure: false
     property bool fingerprintsConfigured: false
+    // A security key (FIDO2) unlocks too, once `toren passkey add` has
+    // recorded one and passkey sign-in is on. keyPrompt is pam_u2f's cue
+    // ("Please touch the device.") while it waits for a touch.
+    property bool passkeysConfigured: false
+    property string keyPrompt: ""
     property var targetAction: LockContext.ActionEnum.Unlock
     property bool alsoInhibitIdle: false
 
@@ -40,6 +45,7 @@ Scope {
         root.clearText();
         root.unlockInProgress = false;
         stopFingerPam();
+        stopKeyPam();
     }
 
     Timer {
@@ -77,6 +83,51 @@ Scope {
         }
     }
 
+    // Re-reads whether passkey sign-in is on (it can change while the shell
+    // runs), then waits for a touch on the key.
+    function tryKeyUnlock() {
+        passkeyCheckProc.running = false;
+        passkeyCheckProc.running = true;
+    }
+
+    function stopKeyPam() {
+        keyRetry.stop();
+        root.keyPrompt = "";
+        if (keyPam.active) {
+            keyPam.abort();
+        }
+    }
+
+    function startKeyPam() {
+        if (root.passkeysConfigured && GlobalStates.screenLocked && !keyPam.active) {
+            keyPam.start();
+        }
+    }
+
+    Process {
+        id: passkeyCheckProc
+        command: ["sh", "-c", "toren passkey status --json 2>/dev/null"]
+        stdout: StdioCollector {
+            id: passkeyOutputCollector
+            onStreamFinished: {
+                try {
+                    root.passkeysConfigured = JSON.parse(passkeyOutputCollector.text).lock === true;
+                } catch (e) {
+                    root.passkeysConfigured = false;
+                }
+                root.startKeyPam();
+            }
+        }
+    }
+
+    // With no key plugged in, pam_u2f gives up at once, and a key left idle
+    // times out; either way, look again shortly while the screen stays locked.
+    Timer {
+        id: keyRetry
+        interval: 2500
+        onTriggered: root.startKeyPam()
+    }
+
     Process {
         id: fingerprintCheckProc
         running: true
@@ -110,6 +161,7 @@ Scope {
             if (result == PamResult.Success) {
                 root.unlocked(root.targetAction);
                 stopFingerPam();
+                stopKeyPam();
             } else {
                 root.clearText();
                 root.unlockInProgress = false;
@@ -131,6 +183,34 @@ Scope {
                 stopFingerPam();
             } else if (result == PamResult.Error) { // if timeout or etc..
                 tryFingerUnlock()
+            }
+        }
+    }
+
+    PamContext {
+        id: keyPam
+
+        configDirectory: "pam"
+        config: "u2f.conf"
+
+        onPamMessage: {
+            if (this.responseRequired) {
+                // A key that wants its PIN cannot be answered from here; an
+                // empty answer fails this try, and the password still works.
+                this.respond("");
+                return;
+            }
+            root.keyPrompt = this.messageIsError ? "" : this.message;
+        }
+
+        onCompleted: result => {
+            root.keyPrompt = "";
+            if (result == PamResult.Success) {
+                root.unlocked(root.targetAction);
+                stopFingerPam();
+                stopKeyPam();
+            } else if (GlobalStates.screenLocked) {
+                keyRetry.restart();
             }
         }
     }

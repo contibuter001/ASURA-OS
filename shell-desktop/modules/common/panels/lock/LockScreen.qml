@@ -54,6 +54,7 @@ Scope {
                 if (GlobalStates.screenLocked) {
                     lockContext.reset();
                     lockContext.tryFingerUnlock();
+                    lockContext.tryKeyUnlock();
                 }
             }
         }

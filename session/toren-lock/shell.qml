@@ -136,6 +136,63 @@ ShellRoot {
         }
     }
 
+    // A security key unlocks too, once `toren passkey add` has recorded one
+    // and passkey sign-in is on. pam_u2f reads pam/u2f.conf next to this
+    // file; with no key plugged in it gives up at once, so it is tried again
+    // every few seconds while the screen stays locked.
+    property bool passkeysOn: false
+
+    Process {
+        id: passkeyCheckProc
+        running: true
+        command: ["sh", "-c", "toren passkey status --json 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.passkeysOn = JSON.parse(text).lock === true;
+                } catch (e) {
+                    root.passkeysOn = false;
+                }
+                if (root.passkeysOn)
+                    keyPam.start();
+            }
+        }
+    }
+
+    Timer {
+        id: keyRetry
+        interval: 2500
+        onTriggered: if (root.passkeysOn && root.locked && !keyPam.active) keyPam.start()
+    }
+
+    PamContext {
+        id: keyPam
+        configDirectory: "pam"
+        config: "u2f.conf"
+
+        onPamMessage: {
+            if (this.responseRequired) {
+                // A key that asks for its PIN cannot be answered here.
+                this.respond("");
+                return;
+            }
+            if (!this.messageIsError && !root.busy)
+                root.message = "Touch your security key, or enter your password";
+        }
+
+        onCompleted: result => {
+            if (result === PamResult.Success) {
+                root.locked = false;
+                quitTimer.start();
+                return;
+            }
+            if (root.message === "Touch your security key, or enter your password")
+                root.message = "";
+            if (root.locked)
+                keyRetry.restart();
+        }
+    }
+
     PamContext {
         id: pam
 
@@ -148,6 +205,9 @@ ShellRoot {
             root.busy = false;
             if (result === PamResult.Success) {
                 keyringProc.unlock(root.password);
+                keyRetry.stop();
+                if (keyPam.active)
+                    keyPam.abort();
                 root.locked = false;
                 quitTimer.start();
                 return;

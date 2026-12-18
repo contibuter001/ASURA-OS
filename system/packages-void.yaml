@@ -267,6 +267,7 @@ power-and-hardware-services:
     - cups
     - cups-filters
     - fprintd
+    - pam-u2f
     - tailscale
 
 fonts-and-icons:
