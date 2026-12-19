@@ -1017,6 +1017,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-shell-lib"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "regex",
+ "serde",
+ "serde_json",
+ "toren-settings",
+]
+
+[[package]]
 name = "toren-svcmgr"
 version = "0.1.0"
 dependencies = [
