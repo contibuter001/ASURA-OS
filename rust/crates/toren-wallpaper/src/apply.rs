@@ -2,13 +2,10 @@ use crate::config::{self,WallAudio};
 use crate::daemon::Daemon;
 use crate::livewall::{live_still,ensure_video_transcode,transcode_cache_path};
 use crate::process::headless;
-use crate::store::Entry;
-use crate::surface::FrameEntry;
 use serde_json::{json,Map,Value};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path,PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 pub fn apply_wallpaper(d:&Daemon,kind:&str,path:&str,mode:&str,outputs:&[String],mute:&HashMap<String,bool>,volume:&HashMap<String,i32>)->Result<(),String>{
@@ -32,7 +29,8 @@ fn save_outputs(d:&Daemon,outputs:&[String],kind:&str,path:&str,mute:&HashMap<St
 pub fn sync_wall_state(state:&HashMap<String,Map<String,Value>>){let path=config::state_home().join("toren-wallpaper");let _=fs::create_dir_all(config::state_home());let selected=state.get("*").and_then(|e|e.get("path")).and_then(Value::as_str).filter(|s|!s.is_empty()).map(str::to_owned).or_else(||{let mut keys:Vec<_>=state.keys().collect();keys.sort();keys.into_iter().filter_map(|k|state[k].get("path").and_then(Value::as_str).filter(|s|!s.is_empty()).map(str::to_owned)).next()}).unwrap_or_default();let _=fs::write(path,format!("{selected}\n"));}
 pub fn default_wallpaper(d:&Daemon)->PathBuf{let dir=d.config().wallpaper_dir();if dir.join("wallhaven-jeeq.png").exists(){return dir.join("wallhaven-jeeq.png");}let Ok(entries)=fs::read_dir(&dir)else{return PathBuf::new()};let mut names:Vec<_>=entries.flatten().filter_map(|e|{let n=e.file_name().to_string_lossy().to_string();let ext=e.path().extension().and_then(|x|x.to_str()).unwrap_or("").to_lowercase();if e.path().is_file()&&!n.starts_with('.')&&scan::IMAGE_EXTS.contains(&ext.as_str())&&!crate::verbs::is_video_path(&e.path()){Some(n)}else{None}}).collect();names.sort();names.first().map(|n|dir.join(n)).unwrap_or_default()}
 pub fn apply_default_wallpaper(d:&Daemon){let mut pick=settings_wallpaper();if pick.is_empty(){pick=default_wallpaper(d).display().to_string();}if !pick.is_empty(){if let Err(e)=apply_wallpaper(d,"static",&pick,"init",&[],&HashMap::new(),&HashMap::new()){eprintln!("toren-wallpaper: default wallpaper {pick}: {e}");}}}
-fn settings_wallpaper()->String{if headless(){return String::new();}let scheme=CommandGet::get("org.toren.desktop","color-scheme");let keys=if scheme.contains("dark"){["wallpaper-path-dark","wallpaper-path"]}else{["wallpaper-path","wallpaper-path-dark"]};for key in keys{let raw=CommandGet::get("org.toren.shell",key);let v=raw.trim_matches(['\'','"',' ']).strip_prefix("file://").unwrap_or(raw.trim_matches(['\'','"',' '])).to_string();let p=percent_decode(&v);if p.starts_with('/')&&Path::new(&p).is_file()&&!crate::verbs::is_video_path(Path::new(&p)){return p;}}String::new()}
+fn settings_wallpaper()->String{if headless(){return String::new();}settings_wallpaper_with(|schema,key|CommandGet::get(schema,key))}
+fn settings_wallpaper_with(mut get:impl FnMut(&str,&str)->String)->String{let scheme=get("org.toren.desktop","color-scheme");let keys=if scheme.contains("dark"){["wallpaper-path-dark","wallpaper-path"]}else{["wallpaper-path","wallpaper-path-dark"]};for key in keys{let raw=get("org.toren.shell",key);let trimmed=raw.trim_matches(['\'','"',' ']);let v=trimmed.strip_prefix("file://").unwrap_or(trimmed).to_string();let p=percent_decode(&v);if p.starts_with('/')&&Path::new(&p).is_file()&&!crate::verbs::is_video_path(Path::new(&p)){return p;}}String::new()}
 struct CommandGet;impl CommandGet{fn get(schema:&str,key:&str)->String{std::process::Command::new("gsettings").args(["get",schema,key]).output().ok().filter(|x|x.status.success()).map(|x|String::from_utf8_lossy(&x.stdout).trim().into()).unwrap_or_default()}}
 fn percent_decode(s:&str)->String{let b=s.as_bytes();let mut out=Vec::new();let mut i=0;while i<b.len(){if b[i]==b'%'&&i+2<b.len(){if let Ok(v)=u8::from_str_radix(std::str::from_utf8(&b[i+1..i+3]).unwrap_or(""),16){out.push(v);i+=3;continue;}}out.push(b[i]);i+=1;}String::from_utf8_lossy(&out).into_owned()}
 fn file_exists(s:&str)->bool{Path::new(s).is_file()}
@@ -45,9 +43,184 @@ pub fn restore_outputs(d:&Daemon)->(usize,usize){let _lock=d.inner.restore_lock.
 pub fn migrate_legacy_outputs(d:&Daemon){let cur:HashMap<String,Map<String,Value>>=d.outputs_state_raw();if cur.values().any(|e|e.get("path").and_then(Value::as_str).map(|p|!p.is_empty()).unwrap_or(false)){return;}#[derive(serde::Deserialize,Default)]struct Legacy{default:String,#[serde(default)]outputs:HashMap<String,String>}let old:Legacy=config::load_json(&config::state_home().join("toren-wallpaper.json"));let def=config::wall_audio_defaults();let mut state:HashMap<String,Map<String,Value>>=HashMap::new();if !old.default.is_empty(){state.insert("*".into(),out_entry(&old.default,&def));}else{for(k,p)in old.outputs{if !p.is_empty(){state.insert(k,out_entry(&p,&def));}}}if state.is_empty(){return;}d.save_outputs_raw(&state);eprintln!("toren-wallpaper: migrated the pre-split wallpaper choice into outputs.json");}
 fn out_entry(path:&str,def:&WallAudio)->Map<String,Value>{Map::<String,Value>::from_iter([("type".into(),json!(if crate::verbs::is_video_path(Path::new(path)){"video"}else{"static"})),("path".into(),json!(path)),("mute".into(),json!(def.mute)),("volume".into(),json!(def.volume))])}
 pub fn outputs_state(d:&Daemon)->Value{d.outputs_state()}
-pub fn set_audio(d:&Daemon,mute:Option<bool>,volume:Option<i32>,outputs:&[String]){let mut s:HashMap<String,Map<String,Value>>=d.outputs_state_raw();for(k,e)in s.iter_mut(){if !outputs.is_empty()&&!outputs.iter().any(|x|x==k){continue;}if let Some(v)=mute{e.insert("mute".into(),json!(v));}if let Some(v)=volume{e.insert("volume".into(),json!(config::clamp_volume(v)));}}d.save_outputs_raw(&s);}
-pub fn entry_for_test(path:&str)->Entry{Entry{kind:if crate::verbs::is_video_path(Path::new(path)){"video"}else{"static"}.into(),..Default::default()}}
+pub fn set_audio(d:&Daemon,mute:Option<bool>,volume:Option<i32>,outputs:&[String]){let mut s:HashMap<String,Map<String,Value>>=d.outputs_state_raw();for(k,e)in s.iter_mut(){if !outputs.is_empty()&&!outputs.iter().any(|x|x==k){continue;}if let Some(v)=mute{e.insert("mute".into(),json!(v));}if let Some(v)=volume{e.insert("volume".into(),json!(config::clamp_volume(v)));}}d.save_outputs_raw(&s);d.inner.surface.set_audio(mute,volume.map(config::clamp_volume),outputs);}
 
 use crate::scan;
 #[cfg(test)]mod tests{use super::*;use crate::config::Config;use std::time::{SystemTime,UNIX_EPOCH};fn temp()->PathBuf{let p=std::env::temp_dir().join(format!("toren-apply-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));fs::create_dir_all(&p).unwrap();p}
-#[test]fn state_sync_restore_and_default_selection(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let root=temp();let _home=crate::TestEnv::set("HOME",&root);let _state=crate::TestEnv::set("XDG_STATE_HOME",root.join("state"));let _config=crate::TestEnv::set("XDG_CONFIG_HOME",root.join("config"));let _cache=crate::TestEnv::set("XDG_CACHE_HOME",root.join("cache"));let _headless=crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","1");let mut c=Config::default();c.paths.cache=root.join("cache").display().to_string();c.paths.wallpaper=root.join("walls").display().to_string();fs::create_dir_all(&c.wallpaper_dir()).unwrap();let pic=c.wallpaper_dir().join("b.png");crate::image_codec::write_png(&crate::image_codec::RgbaImage::new(2,2),&pic).unwrap();fs::write(c.wallpaper_dir().join("0.gif"),b"x").unwrap();let d=Daemon::new(c);assert_eq!(default_wallpaper(&d),pic);apply_wallpaper(&d,"static",pic.to_str().unwrap(),"init",&[],&HashMap::new(),&HashMap::new()).unwrap();assert_eq!(fs::read_to_string(root.join("state/toren-wallpaper")).unwrap().trim(),pic.to_str().unwrap());assert_eq!(restore_outputs(&d),(1,1));let _=fs::remove_dir_all(root);}}
+#[test]fn state_sync_restore_and_default_selection(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let root=temp();let _home=crate::TestEnv::set("HOME",&root);let _state=crate::TestEnv::set("XDG_STATE_HOME",root.join("state"));let _config=crate::TestEnv::set("XDG_CONFIG_HOME",root.join("config"));let _cache=crate::TestEnv::set("XDG_CACHE_HOME",root.join("cache"));let _headless=crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","1");let mut c=Config::default();c.paths.cache=root.join("cache").display().to_string();c.paths.wallpaper=root.join("walls").display().to_string();fs::create_dir_all(&c.wallpaper_dir()).unwrap();let pic=c.wallpaper_dir().join("b.png");crate::image_codec::write_png(&crate::image_codec::RgbaImage::new(2,2),&pic).unwrap();fs::write(c.wallpaper_dir().join("0.gif"),b"x").unwrap();let d=Daemon::new(c);assert_eq!(default_wallpaper(&d),pic);apply_wallpaper(&d,"static",pic.to_str().unwrap(),"init",&[],&HashMap::new(),&HashMap::new()).unwrap();assert_eq!(fs::read_to_string(root.join("state/toren-wallpaper")).unwrap().trim(),pic.to_str().unwrap());assert_eq!(restore_outputs(&d),(1,1));let _=fs::remove_dir_all(root);}
+fn isolated()->(PathBuf,Vec<crate::TestEnv>){
+    let root=temp();
+    let envs=vec![
+        crate::TestEnv::set("HOME",&root),
+        crate::TestEnv::set("XDG_STATE_HOME",root.join("state")),
+        crate::TestEnv::set("XDG_CONFIG_HOME",root.join("config")),
+        crate::TestEnv::set("XDG_CACHE_HOME",root.join("cache")),
+        crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","1"),
+    ];
+    (root,envs)
+}
+fn daemon_at(root:&Path,wall:&Path)->Daemon{
+    let mut c=Config::default();
+    c.paths.cache=root.join("cache").display().to_string();
+    c.paths.wallpaper=wall.display().to_string();
+    let _=fs::create_dir_all(c.cache_dir());
+    Daemon::new(c)
+}
+fn write_state(d:&Daemon,entries:&[(&str,&str)]){
+    let def=config::wall_audio_defaults();
+    let mut state:HashMap<String,Map<String,Value>>=HashMap::new();
+    for (slot,path) in entries{
+        let kind=if crate::verbs::is_video_path(Path::new(path)){"video"}else{"static"};
+        state.insert((*slot).into(),Map::from_iter([
+            ("type".into(),json!(kind)),
+            ("path".into(),json!(path)),
+            ("mute".into(),json!(def.mute)),
+            ("volume".into(),json!(def.volume)),
+        ]));
+    }
+    config::save_json(&d.config().cache_dir().join("outputs.json"),&state);
+}
+fn png_at(path:&Path){
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    crate::image_codec::write_png(&crate::image_codec::RgbaImage::new(4,4),path).unwrap();
+}
+#[test]
+fn restore_retries_until_file_present(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let d=daemon_at(&root,&root.join("walls"));
+    let pic=root.join("late/wall.png");
+    write_state(&d,&[("*",&pic.display().to_string())]);
+    assert_eq!(restore_outputs(&d),(1,0));
+    assert_eq!(d.surface().snapshot().default.path,"");
+    png_at(&pic);
+    assert_eq!(restore_outputs(&d),(1,1));
+    assert_eq!(d.surface().snapshot().default.path,pic.display().to_string());
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn restore_fallback_paints_default_and_records(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let walls=root.join("walls");
+    let def=png_at_path(&walls,"fallback.png");
+    let d=daemon_at(&root,&walls);
+    let dead=root.join("gone/gone.png");
+    write_state(&d,&[("*",&dead.display().to_string())]);
+    d.restore_fallback();
+    assert_eq!(d.surface().snapshot().default.path,def.display().to_string());
+    let state=d.outputs_state_raw();
+    assert_eq!(state["*"]["path"],json!(def.display().to_string()));
+    let _=fs::remove_dir_all(root);
+}
+fn png_at_path(dir:&Path,name:&str)->PathBuf{let p=dir.join(name);png_at(&p);p}
+#[test]
+fn restore_fallback_leaves_live_choice(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let walls=root.join("walls");
+    png_at(&walls.join("fallback.png"));
+    let pic=root.join("chosen/chosen.png");
+    png_at(&pic);
+    let d=daemon_at(&root,&walls);
+    write_state(&d,&[("*",&pic.display().to_string())]);
+    d.restore_fallback();
+    assert_eq!(d.surface().snapshot().default.path,pic.display().to_string());
+    assert_eq!(d.outputs_state_raw()["*"]["path"],json!(pic.display().to_string()));
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn restore_no_choice_is_not_pending(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let d=daemon_at(&root,&root.join("walls"));
+    assert_eq!(restore_outputs(&d),(0,0));
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn migrate_legacy_outputs_once_without_clobbering(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let walls=root.join("walls");
+    let pic=png_at_path(&walls,"old.png");
+    let d=daemon_at(&root,&walls);
+    let state_dir=config::state_home();
+    fs::create_dir_all(&state_dir).unwrap();
+    fs::write(state_dir.join("toren-wallpaper.json"),json!({"default":pic.display().to_string(),"outputs":{}}).to_string()).unwrap();
+    d.migrate_legacy_outputs();
+    assert_eq!(restore_outputs(&d),(1,1));
+    assert_eq!(d.surface().snapshot().default.path,pic.display().to_string());
+    let newer=png_at_path(&walls,"new.png");
+    write_state(&d,&[("*",&newer.display().to_string())]);
+    d.migrate_legacy_outputs();
+    assert_eq!(restore_outputs(&d),(1,1));
+    assert_eq!(d.surface().snapshot().default.path,newer.display().to_string());
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn default_wallpaper_picks_first_static(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let walls=root.join("wall");
+    let d=daemon_at(&root,&walls);
+    assert_eq!(default_wallpaper(&d),PathBuf::new());
+    fs::create_dir_all(walls.join("sub")).unwrap();
+    assert_eq!(default_wallpaper(&d),PathBuf::new());
+    for name in ["0-clip.mp4","1-anim.gif",".hidden.png","aardvark.jpg","zebra.png"]{fs::write(walls.join(name),b"x").unwrap();}
+    fs::write(walls.join("sub/0-nested.png"),b"x").unwrap();
+    assert_eq!(default_wallpaper(&d),walls.join("aardvark.jpg"));
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn apply_default_wallpaper_paints_and_persists(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let walls=root.join("walls");
+    let pic=png_at_path(&walls,"default.png");
+    let d=daemon_at(&root,&walls);
+    d.apply_default_wallpaper();
+    assert_eq!(d.surface().snapshot().default.path,pic.display().to_string());
+    assert_eq!(restore_outputs(&d),(1,1));
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn settings_wallpaper_prefers_scheme_and_ignores_missing(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,envs)=isolated();
+    let _non_headless=crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","");
+    let dark=png_at_path(&root,"dark one.png");
+    let light=png_at_path(&root,"light.jpg");
+    let mut vals:HashMap<&str,String>=HashMap::new();
+    vals.insert("color-scheme","'prefer-dark'".into());
+    vals.insert("wallpaper-path",format!("'file://{}'",light.display()));
+    vals.insert("wallpaper-path-dark",format!("'file://{}'",dark.parent().unwrap().join("dark%20one.png").display()));
+    assert_eq!(settings_wallpaper_with(|_s,key|vals.get(key).cloned().unwrap_or_default()),dark.display().to_string());
+    vals.insert("color-scheme","'default'".into());
+    assert_eq!(settings_wallpaper_with(|_s,key|vals.get(key).cloned().unwrap_or_default()),light.display().to_string());
+    vals.insert("wallpaper-path","''".into());
+    vals.insert("wallpaper-path-dark","'file:///nonexistent.png'".into());
+    assert_eq!(settings_wallpaper_with(|_s,key|vals.get(key).cloned().unwrap_or_default()),String::new());
+    drop(envs);
+    let _headless=crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","1");
+    assert_eq!(settings_wallpaper(),String::new());
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn set_audio_persists_and_updates_frame_without_bumping_revision(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let d=daemon_at(&root,&root.join("walls"));
+    write_state(&d,&[("*","/tmp/p.png")]);
+    d.surface().show("/tmp/p.png","Cover",Value::Null,false,true,"clip",true,50);
+    let rev=d.surface().snapshot().default.revision;
+    set_audio(&d,Some(false),Some(180),&[]);
+    let state=d.outputs_state_raw();
+    assert_eq!(state["*"]["mute"],json!(false));
+    assert_eq!(state["*"]["volume"],json!(100));
+    let frame=d.surface().snapshot();
+    assert!(!frame.default.mute);
+    assert_eq!(frame.default.volume,100);
+    assert_eq!(frame.default.revision,rev);
+    let _=fs::remove_dir_all(root);
+}
+}

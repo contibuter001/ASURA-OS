@@ -1,8 +1,8 @@
-use crate::livewall::{live_cap_width,live_fit,live_fps,live_probe,livewall_source,LiveShape};
+use crate::livewall::{live_cap_width,live_fps,live_probe,livewall_source,LIVE_DAEMON};
 use crate::process::managed_log_path;
 use std::io::{BufRead,BufReader};
 use std::os::unix::process::CommandExt;
-use std::process::{Child,Command,Stdio};
+use std::process::{Command,Stdio};
 use std::sync::{Arc,Mutex};
 use std::thread;
 
@@ -11,12 +11,13 @@ use std::thread;
 impl VideoPlayer{
  pub fn new()->Self{Self::default()}
  pub fn play(&self,outs:Vec<String>,path:String,fit:String,tier:String,callback:Option<Arc<dyn Fn(bool)+Send+Sync>>){self.stop();let(mut targets,all)=(outs.clone(),outs.is_empty()||outs.iter().any(|x|x=="*"));if all{targets=live_slots();}let generation={let mut s=self.state.lock().unwrap();s.path=path.clone();s.outputs=if all{vec!["*".into()]}else{outs};s.callback=callback;s.generation};let this=self.clone();thread::spawn(move||{let cap=live_cap_width(&tier);let shape=live_probe(std::path::Path::new(&path));let fps=live_fps(&tier,shape);let file=livewall_source(std::path::Path::new(&path),shape,cap,&fps);if file.is_empty(){return;}for output in targets{if this.state.lock().unwrap().generation!=generation{return;}this.spawn(generation,&output,&file,cap,&fit);}});}
- fn spawn(&self,generation:u64,output:&str,file:&str,cap:i32,fit:&str){let mut cmd=Command::new("toren-wallpaper-live");cmd.args([file,&cap.to_string(),fit]);if !output.is_empty()&&output!="*"{cmd.arg(output);}unsafe{cmd.pre_exec(||{if setpgid(0,0)==0{Ok(())}else{Err(std::io::Error::last_os_error())}});}cmd.stdout(Stdio::piped());let log=managed_log_path("video");let stderr=std::fs::OpenOptions::new().create(true).append(true).open(log).ok();if let Some(f)=stderr{cmd.stderr(Stdio::from(f));}let Ok(mut child)=cmd.spawn()else{return;};let pid=child.id()as i32;let stdout=child.stdout.take();{let mut s=self.state.lock().unwrap();if s.generation!=generation{unsafe{kill(-pid,9);}return;}s.pids.push(pid);}
+ fn spawn(&self,generation:u64,output:&str,file:&str,cap:i32,fit:&str){let mut cmd=Command::new(LIVE_DAEMON);cmd.args([file,&cap.to_string(),fit]);if !output.is_empty()&&output!="*"{cmd.arg(output);}unsafe{cmd.pre_exec(||{if setpgid(0,0)==0{Ok(())}else{Err(std::io::Error::last_os_error())}});}cmd.stdout(Stdio::piped());let log=managed_log_path("video");let stderr=std::fs::OpenOptions::new().create(true).append(true).open(log).ok();if let Some(f)=stderr{cmd.stderr(Stdio::from(f));}let Ok(mut child)=cmd.spawn()else{return;};let pid=child.id()as i32;let stdout=child.stdout.take();{let mut s=self.state.lock().unwrap();if s.generation!=generation{unsafe{kill(-pid,9);}return;}s.pids.push(pid);}
         let state=self.state.clone();if let Some(out)=stdout{thread::spawn(move||{for line in BufReader::new(out).lines().flatten(){if line.trim()=="READY"{let cb={let mut s=state.lock().unwrap();if s.generation==generation&&!s.announced{s.announced=true;s.callback.clone()}else{None}};if let Some(cb)=cb{cb(true);}}}});}
         let state=self.state.clone();thread::spawn(move||{let _=child.wait();let cb={let mut s=state.lock().unwrap();s.pids.retain(|p|*p!=pid);if s.generation==generation&&s.pids.is_empty()&&s.announced{s.announced=false;s.callback.clone()}else{None}};if let Some(cb)=cb{cb(false);}});
  }
  pub fn stop(&self){let pids={let mut s=self.state.lock().unwrap();s.generation+=1;s.path.clear();s.outputs.clear();s.announced=false;std::mem::take(&mut s.pids)};for pid in pids{unsafe{kill(-pid,9);}}}
  pub fn playing(&self)->bool{!self.state.lock().unwrap().pids.is_empty()}
+ #[cfg(test)]
  pub fn current(&self)->(String,Vec<String>){let s=self.state.lock().unwrap();(s.path.clone(),s.outputs.clone())}
 }
 fn live_slots()->Vec<String>{let v=std::env::var("ASURA_TEST_OUTPUTS").ok();if let Some(v)=v{let xs:Vec<_>=v.split(',').filter_map(|x|x.split_once(':').map(|(n,_)|n.to_string())).collect();if !xs.is_empty(){return xs;}}let o=crate::compositor::probe_outputs();if o.is_empty(){vec![String::new()]}else{o.into_iter().map(|x|x.name).collect()}}

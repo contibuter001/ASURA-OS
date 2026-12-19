@@ -1,3 +1,2 @@
-use std::sync::{Arc,Mutex};
-#[derive(Clone,Default)]pub struct RandomRotation{pub interval:i64,pub types:Vec<String>,pub favourites_only:bool,pub running:bool,pub inner:Arc<Mutex<()>>}
+#[derive(Clone,Default)]pub struct RandomRotation{pub interval:i64,pub types:Vec<String>,pub favourites_only:bool,pub running:bool,}
 impl RandomRotation{pub fn start(&mut self,interval:i64,types:Vec<String>,favourites:bool){self.interval=interval.max(5);self.types=types;self.favourites_only=favourites;self.running=true;}pub fn stop(&mut self){self.running=false;}pub fn status(&self)->serde_json::Value{if !self.running{serde_json::json!({"running":false})}else{serde_json::json!({"running":true,"interval":self.interval,"types":self.types,"favourites_only":self.favourites_only})}}}

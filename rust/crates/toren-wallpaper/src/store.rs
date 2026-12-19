@@ -22,7 +22,8 @@ impl Store {
     pub fn remove(&self,key:&str)->Option<Entry>{let mut s=self.inner.lock().unwrap();let v=s.entries.remove(key);if v.is_some(){Self::save(&s)}v}
     pub fn state_get(&self,key:&str)->Option<String>{self.inner.lock().unwrap().state.get(key).cloned()}
     pub fn state_set(&self,key:&str,val:Option<String>){let mut s=self.inner.lock().unwrap();if let Some(v)=val{s.state.insert(key.into(),v);}else{s.state.remove(key);}save_json(&s.dir.join("state.json"),&s.state)}
+    #[cfg(test)]
     pub fn dir(&self)->PathBuf{self.inner.lock().unwrap().dir.clone()}
 }
 
-#[cfg(test)] mod tests{use super::*;#[test]fn sorted_list_and_state_persist(){let d=std::env::temp_dir().join(format!("toren-store-{}",std::process::id()));let _=std::fs::remove_dir_all(&d);let s=Store::open(&d);{let mut x=s.inner.lock().unwrap();x.entries.insert("b".into(),Entry{key:"b".into(),name:"z".into(),..Default::default()});x.entries.insert("a".into(),Entry{key:"a".into(),name:"a".into(),favourite:1,..Default::default()});}Store::save(&s.inner.lock().unwrap());assert_eq!(s.list(false)[0].key,"a");assert_eq!(s.list(true).len(),1);s.state_set("k",Some("v".into()));assert_eq!(s.state_get("k").as_deref(),Some("v"));let _=std::fs::remove_dir_all(d);}}
+#[cfg(test)] mod tests{use super::*;#[test]fn sorted_list_and_state_persist(){let d=std::env::temp_dir().join(format!("toren-store-{}",std::process::id()));let _=std::fs::remove_dir_all(&d);let s=Store::open(&d);assert_eq!(s.dir(),d.join("wallpaper"));{let mut x=s.inner.lock().unwrap();x.entries.insert("b".into(),Entry{key:"b".into(),name:"z".into(),..Default::default()});x.entries.insert("a".into(),Entry{key:"a".into(),name:"a".into(),favourite:1,..Default::default()});}Store::save(&s.inner.lock().unwrap());assert_eq!(s.list(false)[0].key,"a");assert_eq!(s.list(true).len(),1);s.state_set("k",Some("v".into()));assert_eq!(s.state_get("k").as_deref(),Some("v"));let _=std::fs::remove_dir_all(d);}}

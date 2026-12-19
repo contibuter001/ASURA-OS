@@ -5,6 +5,7 @@ use std::os::raw::{c_int,c_ulong};
 #[derive(Clone,Debug,PartialEq)] pub struct RgbaImage {pub width:usize,pub height:usize,pub pixels:Vec<u8>}
 impl RgbaImage {
     pub fn new(width:usize,height:usize)->Self{Self{width,height,pixels:vec![0;width.saturating_mul(height).saturating_mul(4)]}}
+    #[cfg(test)]
     pub fn offset(&self,x:usize,y:usize)->usize{(y*self.width+x)*4}
 }
 
@@ -33,4 +34,4 @@ pub fn encode_png(image:&RgbaImage)->Result<Vec<u8>,String>{
 }
 fn chunk(out:&mut Vec<u8>,kind:&[u8;4],data:&[u8]){out.extend_from_slice(&(data.len()as u32).to_be_bytes());out.extend_from_slice(kind);out.extend_from_slice(data);let mut crc=!0u32;for b in kind.iter().chain(data){crc^=*b as u32;for _ in 0..8{crc=if crc&1!=0{(crc>>1)^0xedb88320}else{crc>>1};}}out.extend_from_slice(&(!crc).to_be_bytes());}
 
-#[cfg(test)]mod tests{use super::*;#[test]fn round_trip_rgba(){let mut x=RgbaImage::new(3,2);for(i,p)in x.pixels.iter_mut().enumerate(){*p=(i*7)as u8;}let b=encode_png(&x).unwrap();assert_eq!(decode_png(&b).unwrap(),x);}}
+#[cfg(test)]mod tests{use super::*;#[test]fn round_trip_rgba(){let mut x=RgbaImage::new(3,2);for(i,p)in x.pixels.iter_mut().enumerate(){*p=(i*7)as u8;}let b=encode_png(&x).unwrap();assert_eq!(decode_png(&b).unwrap(),x);assert_eq!(x.offset(2,1),20);}}

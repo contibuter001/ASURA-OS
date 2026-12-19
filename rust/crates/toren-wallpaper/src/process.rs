@@ -1,4 +1,4 @@
-use crate::config::{cache_home,home};
+use crate::config::cache_home;
 use std::path::{Path,PathBuf};
 use std::process::{Child,Command,Stdio};
 use std::sync::Mutex;
@@ -12,7 +12,7 @@ impl ManagedProcess{
  pub fn ensure(&self)->bool{if self.running(){true}else{self.launch(true);false}}
  pub fn kill(&self){if let Some(mut c)=self.child.lock().unwrap().take(){let _=c.kill();let _=c.wait();}}
 }
-impl Drop for ManagedProcess{fn drop(&mut self){if let Ok(m)=self.child.get_mut(){if let Some(mut c)=m.take(){let _=c.kill();}}}}
+impl Drop for ManagedProcess{fn drop(&mut self){self.kill();}}
 pub fn resolve_shell_qml()->PathBuf{if let Some(p)=std::env::var_os("ASURA_WALLPAPER_QML"){return PathBuf::from(p);}for p in [PathBuf::from("wallpaper-ui.qml"),PathBuf::from("shell/wallpaper-ui.qml")]{if p.exists(){return std::fs::canonicalize(&p).unwrap_or(p);}}PathBuf::from("/usr/share/toren/shell/wallpaper-ui.qml")}
 pub fn managed_log_path(label:&str)->PathBuf{let p=cache_home().join("toren/wallpaper");let _=std::fs::create_dir_all(&p);p.join(format!("{label}.log"))}
-#[cfg(test)]mod tests{use super::*;#[test]fn qml_override_is_used(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let _env=crate::TestEnv::set("ASURA_WALLPAPER_QML","/tmp/test-wall.qml");assert_eq!(resolve_shell_qml(),PathBuf::from("/tmp/test-wall.qml"));let _=home();}}
+#[cfg(test)]mod tests{use super::*;#[test]fn qml_override_is_used(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let _env=crate::TestEnv::set("ASURA_WALLPAPER_QML","/tmp/test-wall.qml");assert_eq!(resolve_shell_qml(),PathBuf::from("/tmp/test-wall.qml"));}}

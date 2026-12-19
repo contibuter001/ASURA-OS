@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use std::process::Command;
+#[cfg(test)]
 use std::sync::{Mutex,OnceLock};
 
 #[derive(Clone,Debug,Default,Deserialize,PartialEq)] pub struct Output { #[serde(default)] pub name:String,#[serde(default)] pub width:i32,#[serde(default)] pub height:i32,#[serde(default)] pub scale:f64,#[serde(default)] pub focused:bool,#[serde(default)] pub disabled:bool }
@@ -7,6 +8,7 @@ pub fn parse_monitors(raw:&[u8])->Result<Vec<Output>,serde_json::Error>{
     let mons:Vec<Output>=serde_json::from_slice(raw)?; Ok(mons.into_iter().filter_map(|mut m| {if m.disabled||m.width<=0||m.height<=0||m.name.is_empty(){None}else{if m.scale<=0.{m.scale=1.};Some(m)}}).collect())
 }
 pub fn running()->bool { std::env::var("HYPRLAND_INSTANCE_SIGNATURE").map(|s|!s.is_empty()).unwrap_or(false)&&Command::new("hyprctl").arg("--help").output().is_ok() }
+#[cfg(test)]
 static PINNED:OnceLock<Mutex<Option<Vec<Output>>>>=OnceLock::new();
 #[cfg(test)]pub fn pin_outputs(v:Vec<Output>){*PINNED.get_or_init(||Mutex::new(None)).lock().unwrap()=Some(v);}
 #[cfg(test)]pub fn clear_pinned_outputs(){*PINNED.get_or_init(||Mutex::new(None)).lock().unwrap()=None;}

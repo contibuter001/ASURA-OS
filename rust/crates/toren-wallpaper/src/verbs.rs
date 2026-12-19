@@ -2,8 +2,7 @@ use crate::apply;
 use crate::config;
 use crate::daemon::Daemon;
 use serde::Deserialize;
-use serde_json::Value;
-use std::path::{Path,PathBuf};
+use std::path::Path;
 use std::time::{SystemTime,UNIX_EPOCH};
 
 pub fn dispatch(d:&Daemon,line:&str)->String{let command=line.split_whitespace().next().unwrap_or("");match command{"wallpaper"=>wallpaper(d,line),"depth"=>depth(d,line),_=>format!("err unknown command: {command}")}}
@@ -22,7 +21,5 @@ fn extract_screen(rest:&str)->(String,String){let Some(i)=rest.find("--screen ")
 fn candidate_paths(d:&Daemon,types:&[String],favourites:bool)->Vec<String>{let cfg=d.config();d.store().list(favourites).into_iter().filter(|e|types.is_empty()||types.contains(&e.kind)).map(|e|if !e.video_file.is_empty(){e.video_file}else{cfg.wallpaper_dir().join(e.name).display().to_string()}).collect()}
 fn pick_random(d:&Daemon,types:&[String],favourites:bool)->String{let candidates=candidate_paths(d,types,favourites);if candidates.is_empty(){return String::new();}let current=d.current_name();let options:Vec<_>=candidates.iter().filter(|p|Path::new(p).file_name().and_then(|x|x.to_str()).unwrap_or("")!=current).collect();let list=if options.is_empty(){candidates.iter().collect()}else{options};let idx=(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos()as usize)%list.len();list[idx].clone().to_string()}
 fn pick_next(d:&Daemon)->String{let mut v=candidate_paths(d,&[],false);v.sort();if v.is_empty(){return String::new();}let name=d.current_name();if let Some(i)=v.iter().position(|p|Path::new(p).file_name().and_then(|x|x.to_str())==Some(name.as_str())){v[(i+1)%v.len()].clone()}else{v[0].clone()}}
-pub fn pick_random_public(d:&Daemon,types:&[String],favourites:bool)->String{pick_random(d,types,favourites)}
-pub fn pick_next_public(d:&Daemon)->String{pick_next(d)}
 
-#[cfg(test)]mod tests{use super::*;#[test]fn grammar_type_and_screen(){assert_eq!(type_of("x.gif"),"video");assert_eq!(type_of("x.PNG"),"static");assert_eq!(extract_screen("set /tmp/wall with space.png --screen DP-1"),("set /tmp/wall with space.png".into(),"DP-1".into()));let mut c=config::Config::default();c.features.wallpapers=Some(false);let d=Daemon::new(c);assert_eq!(dispatch(&d,"wallpaper random"),"err wallpaper: wallpapers module is disabled");}}
+#[cfg(test)]mod tests{use super::*;use std::fs;use std::time::{SystemTime,UNIX_EPOCH};#[test]fn grammar_type_and_screen(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let root=std::env::temp_dir().join(format!("toren-verbs-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));let _env=crate::TestEnv::set("XDG_CACHE_HOME",&root);assert_eq!(type_of("x.gif"),"video");assert_eq!(type_of("x.PNG"),"static");assert_eq!(extract_screen("set /tmp/wall with space.png --screen DP-1"),("set /tmp/wall with space.png".into(),"DP-1".into()));let mut c=config::Config::default();c.paths.cache=root.join("cache").display().to_string();c.features.wallpapers=Some(false);let d=Daemon::new(c);assert_eq!(dispatch(&d,"wallpaper random"),"err wallpaper: wallpapers module is disabled");let _=fs::remove_dir_all(root);}}

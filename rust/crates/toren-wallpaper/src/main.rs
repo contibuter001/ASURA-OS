@@ -2,6 +2,7 @@ mod apply;
 mod compositor;
 mod config;
 mod daemon;
+#[cfg(test)]
 mod daynight;
 mod desktop;
 mod effects;

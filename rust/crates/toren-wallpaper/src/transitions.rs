@@ -23,12 +23,33 @@ fn wall_config()->PathBuf{let p=std::env::var_os("XDG_CONFIG_HOME").map(PathBuf:
 fn prefs()->UITransition{let v:Value=load_json(&wall_config());let x=&v["transition"];UITransition{enabled:x.get("enabled").and_then(Value::as_bool),shader:x.get("shader").and_then(Value::as_str).unwrap_or("random").to_string(),duration_ms:x.get("durationMs").and_then(Value::as_i64).filter(|x|(50..=10000).contains(x)).unwrap_or(600)as i32}}
 fn resolve(p:Preset)->PickedTransition{let (x,y)=match p.pos{"top"=>(0.5,0.),"bottom"=>(0.5,1.),"left"=>(0.,0.5),"right"=>(1.,0.5),"top-left"=>(0.,0.),"top-right"=>(1.,0.),"bottom-left"=>(0.,1.),"bottom-right"=>(1.,1.),_ if p.kind=="any"=>(random(),random()),_=>(0.5,0.5)};PickedTransition{name:p.name.into(),kind:p.kind.into(),angle:p.angle,wave_amp:p.wave,origin_x:x,origin_y:y,bezier:p.bezier,edge_softness:p.edge,duration_ms:TRANSITION_DURATION_MS,seed:random(),shader:String::new()}}
 fn named(name:&str)->Option<Preset>{PRESETS.iter().copied().find(|p|p.name==name)}
-pub fn transition_for(last:&mut isize,mode:&str)->Option<PickedTransition>{if mode=="init"||mode=="live-reload"{return None;}let p=prefs();if p.enabled==Some(false){return None;}if SHADERS.contains(&p.shader.as_str()){return Some(PickedTransition{name:"skwd".into(),kind:"skwd".into(),angle:0.,wave_amp:0.,origin_x:0.,origin_y:0.,bezier:[0.;4],edge_softness:0.,duration_ms:p.duration_ms,seed:random(),shader:p.shader});}
-    if p.shader!=TRANSITION_RANDOM{if let Some(x)=named(&p.shader){return Some(resolve(x));}}
+pub fn transition_for(last:&mut isize,mode:&str)->Option<PickedTransition>{
+    if mode=="init"||mode=="live-reload"{return None;}
+    let p=prefs();
+    if p.enabled==Some(false){return None;}
+    if p.shader==TRANSITION_RANDOM{return pick_merged(last,p.duration_ms);}
+    if SHADERS.contains(&p.shader.as_str()){return Some(PickedTransition{name:"skwd".into(),kind:"skwd".into(),angle:0.,wave_amp:0.,origin_x:0.,origin_y:0.,bezier:[0.;4],edge_softness:0.,duration_ms:p.duration_ms,seed:random(),shader:p.shader});}
+    if let Some(x)=named(&p.shader){return Some(resolve(x));}
     if let Some(x)=named(&p.shader_shell_pin()){return Some(resolve(x));}
-    let total=SHADERS.len()+PRESETS.len();let mut i=(random()*total as f64)as usize;if total>1&&i as isize==*last{i=(i+1+(random()*(total-1)as f64)as usize)%total;}*last=i as isize;
-    if i<SHADERS.len(){Some(PickedTransition{name:"skwd".into(),kind:"skwd".into(),angle:0.,wave_amp:0.,origin_x:0.,origin_y:0.,bezier:[0.;4],edge_softness:0.,duration_ms:p.duration_ms,seed:random(),shader:SHADERS[i].into()})}else{Some(resolve(PRESETS[i-SHADERS.len()]))}
+    pick_reveal(last)
+}
+fn pick_merged(last:&mut isize,duration_ms:i32)->Option<PickedTransition>{
+    let total=SHADERS.len()+PRESETS.len();
+    if total==0{return None;}
+    let mut i=(random()*total as f64)as usize;
+    if total>1&&i as isize==*last{i=(i+1+(random()*(total-1)as f64)as usize)%total;}
+    *last=i as isize;
+    if i<SHADERS.len(){Some(PickedTransition{name:"skwd".into(),kind:"skwd".into(),angle:0.,wave_amp:0.,origin_x:0.,origin_y:0.,bezier:[0.;4],edge_softness:0.,duration_ms,seed:random(),shader:SHADERS[i].into()})}else{Some(resolve(PRESETS[i-SHADERS.len()]))}
+}
+fn pick_reveal(last:&mut isize)->Option<PickedTransition>{
+    let total=PRESETS.len();
+    if total==0{return None;}
+    let mut i=(random()*total as f64)as usize;
+    if total>1&&i as isize==*last{i=(i+1+(random()*(total-1)as f64)as usize)%total;}
+    *last=i as isize;
+    Some(resolve(PRESETS[i]))
 }
 impl UITransition{fn shader_shell_pin(&self)->String{let v:Value=load_json(&config_home().join("toren/shell.json"));v.pointer("/wallpaper/transition_preset").and_then(Value::as_str).unwrap_or(TRANSITION_RANDOM).to_string()}}
+#[cfg(test)]
 pub fn transition_names()->Vec<&'static str>{PRESETS.iter().map(|p|p.name).collect()}
-#[cfg(test)]mod tests{use super::*;use std::fs;use std::time::{SystemTime,UNIX_EPOCH};fn config(shader:&str)->(PathBuf,crate::TestEnv){let d=std::env::temp_dir().join(format!("toren-trans-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));let p=d.join("toren-wallpaper-wall/config.json");fs::create_dir_all(p.parent().unwrap()).unwrap();fs::write(&p,serde_json::json!({"transition":{"enabled":true,"shader":shader}}).to_string()).unwrap();let env=crate::TestEnv::set("XDG_CONFIG_HOME",&d);(p,env)}#[test]fn merged_pool_resolves_pinned_and_random_engines(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let(_p,_env)=config("morph");let mut last=-1;let a=transition_for(&mut last,"switch").unwrap();assert_eq!(a.shader,"morph");let(_p,_env)=config("silk_fade");let b=transition_for(&mut last,"switch").unwrap();assert_eq!(b.name,"silk_fade");assert_eq!(b.kind,"fade");let(_p,_env)=config("random");let mut shader=false;let mut reveal=false;for _ in 0..400{let t=transition_for(&mut last,"switch").unwrap();if t.shader.is_empty(){reveal=true}else{shader=true}if shader&&reveal{break;}}assert!(shader&&reveal);}}
+#[cfg(test)]mod tests{use super::*;use std::fs;use std::time::{SystemTime,UNIX_EPOCH};fn config(shader:&str)->(PathBuf,crate::TestEnv){let d=std::env::temp_dir().join(format!("toren-trans-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));let p=d.join("toren-wallpaper-wall/config.json");fs::create_dir_all(p.parent().unwrap()).unwrap();fs::write(&p,serde_json::json!({"transition":{"enabled":true,"shader":shader}}).to_string()).unwrap();let env=crate::TestEnv::set("XDG_CONFIG_HOME",&d);(p,env)}#[test]fn merged_pool_resolves_pinned_and_random_engines(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let(_p,_env)=config("morph");let mut last=-1;let a=transition_for(&mut last,"switch").unwrap();assert_eq!(a.shader,"morph");let(_p,_env)=config("silk_fade");let b=transition_for(&mut last,"switch").unwrap();assert_eq!(b.name,"silk_fade");assert_eq!(b.kind,"fade");assert!(transition_names().contains(&"silk_fade"));let(_p,_env2)=config("random");let mut shader=false;let mut reveal=false;for _ in 0..400{let t=transition_for(&mut last,"switch").unwrap();if t.shader.is_empty(){reveal=true}else{shader=true}if shader&&reveal{break;}}assert!(shader&&reveal);let(_p,_env3)=config("not-a-transition");let u=transition_for(&mut last,"switch").unwrap();assert!(u.shader.is_empty());assert!(!u.name.is_empty());}}

@@ -1,4 +1,4 @@
-use crate::effects_themes::{palettes,theme_lookup};
+use crate::effects_themes::{theme_lookup,theme_names};
 use crate::image_codec::{read_png,write_png,RgbaImage};
 use serde_json::{json,Value};
 use std::fs;
@@ -6,7 +6,7 @@ use std::path::{Path,PathBuf};
 use std::time::{SystemTime,UNIX_EPOCH};
 
 pub fn effects_list()->Vec<Value>{
-    let theme_options:Vec<Value>=palettes().iter().map(|p|json!({"mode":p.name,"label":p.name})).collect();
+    let theme_options:Vec<Value>=theme_names().iter().map(|n|json!({"mode":n,"label":n})).collect();
     vec![schema("theme","Theme recolor","Snap every pixel to its nearest colour in a built-in palette.","Colour",vec![json!({"id":"theme","label":"Theme","type":"dropdown","default":"Catppuccin","options":theme_options})]),
     schema("invert","Invert","Invert every colour channel.","Adjust",vec![]),schema("flip","Flip","Flip the image vertically.","Transform",vec![]),schema("mirror","Mirror","Mirror the image horizontally.","Transform",vec![]),schema("grayscale","Grayscale","Drop colour, keep luminance.","Adjust",vec![]),
     schema("brightness","Brightness","Multiply pixel luminance.","Adjust",vec![json!({"id":"factor","label":"Factor","type":"number","min":0.1,"max":10.0,"step":0.05,"decimals":2,"default":1.1})]),
@@ -50,9 +50,26 @@ pub fn build_palette_lut(pal:&[[u8;3]],sigma:f64)->Vec<[u8;3]>{let mut lut=vec![
 use super::*;use std::time::{SystemTime,UNIX_EPOCH};
 fn temp()->PathBuf{let p=std::env::temp_dir().join(format!("toren-effects-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));fs::create_dir_all(&p).unwrap();p}
 fn sample()->RgbaImage{let mut i=RgbaImage::new(24,18);for y in 0..18{for x in 0..24{let p=(y*24+x)*4;i.pixels[p..p+4].copy_from_slice(&[(x*9)as u8,(y*11)as u8,((x+y)*5)as u8,255]);}}i}
-#[test]fn list_shape(){let xs=effects_list();assert!(xs.len()>=10);for x in &xs{assert!(x["id"].as_str().is_some());assert!(x["label"].as_str().is_some());assert!(x["description"].as_str().is_some());assert!(x["category"].as_str().is_some());assert!(x["params"].is_array());}for id in ["theme","invert","grayscale","brightness","contrast","saturation"]{assert!(xs.iter().any(|x|x["id"]==id));}}
+#[test]fn list_shape(){let xs=effects_list();assert!(xs.len()>=10);for x in &xs{assert!(x["id"].as_str().is_some());assert!(x["label"].as_str().is_some());assert!(x["description"].as_str().is_some());assert!(x["category"].as_str().is_some());assert!(x["params"].is_array());for p in x["params"].as_array().unwrap(){assert!(p["id"].is_string(),"param id in {}",x["id"]);assert!(p["label"].is_string(),"param label in {}",x["id"]);assert!(p["type"].is_string(),"param type in {}",x["id"]);}}for id in ["theme","invert","grayscale","brightness","contrast","saturation"]{assert!(xs.iter().any(|x|x["id"]==id));}let theme=xs.iter().find(|x|x["id"]=="theme").unwrap();assert_eq!(theme["category"],"Colour");}
 #[test]fn tone_effects_change_pixels(){for (name,p) in [("invert",json!({})),("grayscale",json!({})),("brightness",json!({"factor":1.5})),("contrast",json!({"mode":"normal","factor":60})),("saturation",json!({"percentage":-100})),("gamma",json!({"gamma":2.2}))]{let i=sample();let out=render_effect(name,i.clone(),&p).unwrap();assert_ne!(out.pixels,i.pixels,"{}",name);}}
 #[test]fn theme_moves_toward_palette(){let pal=theme_lookup("Nord").unwrap();let mut i=RgbaImage::new(8,8);for p in i.pixels.chunks_exact_mut(4){p.copy_from_slice(&[200,20,180,255]);}let before=nearest(pal,[200,20,180]);let out=render_effect("theme",i,&json!({"theme":"Nord"})).unwrap();let c=[out.pixels[0],out.pixels[1],out.pixels[2]];assert!(nearest(pal,c)<before);}
-#[test]fn preview_commit_discard_and_paths(){let root=temp();let cache=root.join("cache");let input=root.join("wall/pic.png");fs::create_dir_all(input.parent().unwrap()).unwrap();write_png(&sample(),&input).unwrap();let preview=effects_preview(&cache,&input,"invert",&json!({})).unwrap();assert_eq!(preview.parent().unwrap(),preview_dir(&cache));assert!(preview.file_name().unwrap().to_string_lossy().ends_with("-pic-invert.png"));let orig=read_png(&input).unwrap();let prev=read_png(&preview).unwrap();assert_eq!(prev.pixels[0],255-orig.pixels[0]);let finalp=effects_commit(&preview,&input,"invert",&json!({})).unwrap();assert_eq!(finalp,root.join("wall/effects/pic-invert.png"));assert!(finalp.exists());assert!(!preview.exists());let discard=effects_preview(&cache,&input,"grayscale",&json!({})).unwrap();effects_discard(&discard).unwrap();effects_discard(&discard).unwrap();assert!(!discard.exists());assert_eq!(effect_suffix("theme",&json!({"theme":"Tokyo Moon"})),"theme-tokyo-moon");assert_eq!(effect_suffix("theme",&json!({})),"theme-catppuccin");assert_eq!(library_path(Path::new("/wall/pic.png"),"invert").unwrap(),PathBuf::from("/wall/effects/pic-invert.png"));assert!(library_path(Path::new("/"),"x").is_err());assert!(preview_path(Path::new("/c"),Path::new("/"),"x").is_err());let _=fs::remove_dir_all(root);}
+#[test]fn preview_commit_discard_and_paths(){let root=temp();let cache=root.join("cache");let input=root.join("wall/pic.png");fs::create_dir_all(input.parent().unwrap()).unwrap();write_png(&sample(),&input).unwrap();let preview=effects_preview(&cache,&input,"invert",&json!({})).unwrap();assert_eq!(preview.parent().unwrap(),preview_dir(&cache));assert!(preview.file_name().unwrap().to_string_lossy().ends_with("-pic-invert.png"));let orig=read_png(&input).unwrap();let prev=read_png(&preview).unwrap();assert_eq!(prev.pixels[0],255-orig.pixels[0]);let finalp=effects_commit(&preview,&input,"invert",&json!({})).unwrap();assert_eq!(finalp,root.join("wall/effects/pic-invert.png"));assert!(finalp.exists());assert!(!preview.exists());let discard=effects_preview(&cache,&input,"grayscale",&json!({})).unwrap();effects_discard(&discard).unwrap();effects_discard(&discard).unwrap();assert!(!discard.exists());assert_eq!(effect_suffix("theme",&json!({"theme":"Tokyo Moon"})),"theme-tokyo-moon");assert_eq!(effect_suffix("theme",&json!({})),"theme-catppuccin");assert_eq!(effect_suffix("invert",&json!({})),"invert");assert_eq!(library_path(Path::new("/wall/pic.png"),"invert").unwrap(),PathBuf::from("/wall/effects/pic-invert.png"));assert!(library_path(Path::new("/"),"x").is_err());assert!(preview_path(Path::new("/c"),Path::new("/"),"x").is_err());let _=fs::remove_dir_all(root);}
 fn nearest(pal:&[[u8;3]],c:[u8;3])->i32{pal.iter().map(|p|{let d0=c[0]as i32-p[0]as i32;let d1=c[1]as i32-p[1]as i32;let d2=c[2]as i32-p[2]as i32;d0*d0+d1*d1+d2*d2}).min().unwrap()}
+
+#[test]fn transform_effects_resize_and_orient_pixels(){
+    let img=sample();
+    let flipped=render_effect("flip",img.clone(),&json!({})).unwrap();
+    assert_ne!(flipped.pixels,img.pixels);
+    let mirrored=render_effect("mirror",img.clone(),&json!({})).unwrap();
+    assert_ne!(mirrored.pixels,img.pixels);
+    let pix=render_effect("pixelate",img.clone(),&json!({"scale":4})).unwrap();
+    assert_eq!(pix.pixels.len(),img.pixels.len());
+    assert_ne!(pix.pixels,img.pixels);
+    let bordered=render_effect("border",img.clone(),&json!({"thickness":3,"color":"#ff0000"})).unwrap();
+    assert_eq!((bordered.width,bordered.height),(img.width+6,img.height+6));
+    assert_eq!(&bordered.pixels[0..4],&[255,0,0,255]);
+    let rounded=render_effect("round",img.clone(),&json!({"radius":5})).unwrap();
+    assert_eq!(rounded.pixels.len(),img.pixels.len());
+    assert!(render_effect("nope",img,&json!({})).is_err());
+}
 }
