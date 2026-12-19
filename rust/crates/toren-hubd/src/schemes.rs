@@ -99,8 +99,12 @@ pub fn current_scheme() -> String {
     "custom".into()
 }
 
-fn select_shell_theme(name: &str) {
+pub fn select_shell_theme(name: &str) {
     run_cmd_ok("toren-shell", &["theme", name]);
+}
+
+pub fn kitty_theme_path() -> PathBuf {
+    config_home().join("kitty").join("current-theme.conf")
 }
 
 pub fn apply_scheme(mode: &str) -> Result<()> {

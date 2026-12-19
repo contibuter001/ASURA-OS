@@ -1,24 +1,42 @@
-//! toren-hubd: Settings GUI backend. Phase 1 ports the core CLI, config, and
-//! desktop/settings handlers. Hardware, rice, import, and lighting stay deferred.
+//! toren-hubd: Settings GUI backend.
 
 pub mod apps;
+pub mod aura;
 pub mod autostart;
 pub mod clipboard;
 pub mod config;
+pub mod cputune;
 pub mod daemonclient;
 pub mod deferred;
 pub mod desktop;
 pub mod desktop_enum;
 pub mod env;
 pub mod error;
+pub mod fastfetch;
+pub mod gpu;
+pub mod gpumode;
+pub mod gpumux;
+pub mod gpupreset;
+pub mod gputune;
+pub mod hwcaps;
+pub mod import;
+pub mod import_apply;
+pub mod import_parse;
+pub mod import_types;
+pub mod import_undo;
 pub mod keybinds;
+pub mod lighting;
+pub mod lightingfx;
 pub mod lock;
 pub mod look;
 pub mod matugen;
+pub mod openrgb;
 pub mod outputs;
 pub mod palettebridge;
 pub mod profile;
 pub mod reloadcover;
+pub mod rice;
+pub mod ricecompat;
 pub mod rules;
 pub mod schemes;
 pub mod sharestatus;
