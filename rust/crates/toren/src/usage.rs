@@ -185,6 +185,8 @@ pub const CLIPBOARD_USAGE: &str = r#"Usage: toren clipboard <command> [args] [--
 The shell daemon owns the clipboard history; this command talks to it.
 "#;
 
+pub const APPS_USAGE: &str = "Usage: toren apps\n       toren apps defaults [--check]\n\nPrints the applications on this machine as JSON, for the launcher.\n";
+
 pub const ICONS_USAGE: &str = r#"toren icons — the icon index the shell draws from
 
 Usage:

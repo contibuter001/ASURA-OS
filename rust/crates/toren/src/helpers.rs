@@ -4,9 +4,7 @@ use std::env;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
 
 use walkdir::WalkDir;
 
@@ -242,65 +240,8 @@ pub fn hooks_base_dir() -> String {
     Path::new(&base).join("toren/hooks").to_string_lossy().into()
 }
 
-fn hooks_log_path() -> String {
-    let base = env::var("XDG_STATE_HOME").unwrap_or_else(|_| {
-        Path::new(&home_dir())
-            .join(".local/state")
-            .to_string_lossy()
-            .into()
-    });
-    Path::new(&base)
-        .join("toren/hooks.log")
-        .to_string_lossy()
-        .into()
-}
-
 pub fn run_user_hooks(event: &str, extra_env: &[(&str, &str)]) {
-    const VALID: &[&str] = &["pre-update", "post-update", "post-theme", "post-login"];
-    if !VALID.contains(&event) {
-        eprintln!("toren hook: unsupported event {event:?}");
-        return;
-    }
-    let dir = Path::new(&hooks_base_dir()).join(event);
-    let entries = match fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(_) => return,
-    };
-    let mut scripts = Vec::new();
-    for entry in entries.flatten() {
-        if entry.path().is_dir() {
-            continue;
-        }
-        if let Ok(meta) = entry.metadata() {
-            use std::os::unix::fs::PermissionsExt;
-            if meta.permissions().mode() & 0o111 != 0 {
-                scripts.push(entry.path());
-            }
-        }
-    }
-    scripts.sort();
-    if scripts.is_empty() {
-        return;
-    }
-    let mut user = env::var("USER").unwrap_or_default();
-    if let Ok(sudo) = env::var("SUDO_USER") {
-        if !sudo.is_empty() {
-            user = sudo;
-        }
-    }
-    let log_file = hooks_log_path();
-    let _ = fs::create_dir_all(Path::new(&log_file).parent().unwrap_or(Path::new(".")));
-    for script in scripts {
-        let mut cmd = Command::new(&script);
-        cmd.env("ASURA_EVENT", event)
-            .env("ASURA_HOOK_DIR", &dir)
-            .env("ASURA_USER", &user);
-        for (k, v) in extra_env {
-            cmd.env(k, v);
-        }
-        let _ = cmd.status();
-        let _ = Duration::from_secs(30);
-    }
+    crate::hooks::run_user_hooks(event, extra_env);
 }
 
 pub fn look_path(name: &str) -> Option<PathBuf> {

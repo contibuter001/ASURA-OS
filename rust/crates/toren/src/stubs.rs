@@ -5,31 +5,15 @@ use crate::helpers::{EXIT_FAIL, EXIT_USAGE};
 
 pub const DEFERRED: &str = "not implemented yet (deferred to Phase 2)";
 
-/// Commands deferred to Phase 2, including the extra names those families
+/// Commands deferred to Phase 2B, including the extra names those families
 /// register (`map` for machinemap, `hook` for hooks, `enable`/`disable` for
 /// services, `unhold` for hold, `firmware`/`clean`/`notify-updates` for upkeep).
 pub const PHASE2_COMMANDS: &[(&str, &str)] = &[
-    ("adopt", "adopt ASURA shell on existing Void Linux glibc installation"),
-    ("apps", "the applications on this machine, as JSON, for the launcher"),
-    ("bundle", "install a curated set of apps"),
-    ("channel", "the channel updates follow (get, or set stable|unstable)"),
     ("clean", "remove orphaned packages and the downloaded package cache"),
     ("disable", "switch an optional service off"),
-    ("doctor", "check this machine: config drift, services, session, desktop"),
     ("enable", "switch an optional service on (docker, bluetooth, ssh, ...)"),
-    ("fingerprint", "manage fingerprint reader, enrolment, and PAM authentication"),
     ("firmware", "check or install device firmware updates (fwupd)"),
-    ("gpu", "inspect GPUs and run commands offloaded to discrete graphics"),
-    ("greeter", "turn the Toren login screen on or off, or try it"),
-    ("hardware", "read this machine, and the profile database"),
-    ("hibernate", "manage system hibernation, swapfile, and resume configuration"),
-    ("hold", "hold packages back from updates, or list held packages"),
     ("hook", "run or list user extension hooks"),
-    ("hooks", "run or list user extension hooks"),
-    ("install", "launch guided Toren Linux system installer"),
-    ("kernel", "manage Void Linux kernel series (list, set, remove)"),
-    ("layout", "the current workspace's layout"),
-    ("machinemap", "write a readable map of this machine for people and AI agents"),
     ("manage", "manage this machine"),
     ("manual", "read the ASURA user manual"),
     ("map", "write a readable map of this machine for people and AI agents"),
