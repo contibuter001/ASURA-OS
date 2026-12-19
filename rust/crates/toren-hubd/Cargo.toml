@@ -1,0 +1,27 @@
+[package]
+name = "toren-hubd"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "toren-hubd"
+path = "src/main.rs"
+
+[lib]
+name = "toren_hubd"
+path = "src/lib.rs"
+
+[dependencies]
+toren-hubd-wm = { path = "../toren-hubd-wm" }
+toren-hypr = { path = "../toren-hypr" }
+toren-theme = { path = "../toren-theme" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
+toml = "=0.8.2"
+regex = "=1.13.2"
+sha2 = "=0.10.9"
+hex = "=0.4.3"
+base64 = "=0.22.1"
+url = "=2.5.9"
+libc = "=0.2.191"
+getrandom = "=0.2.17"
