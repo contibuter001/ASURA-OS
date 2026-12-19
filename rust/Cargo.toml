@@ -20,4 +20,5 @@ members = [
     "crates/toren-settings",
     "crates/toren-hub",
     "crates/toren-hubd-wm",
+    "crates/toren-shell",
 ]
