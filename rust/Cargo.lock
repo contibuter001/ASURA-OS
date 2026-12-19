@@ -690,6 +690,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-hubd-wm"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "toren-hypr",
+]
+
+[[package]]
 name = "toren-hypr"
 version = "0.1.0"
 dependencies = [
