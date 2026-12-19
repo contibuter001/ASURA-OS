@@ -10,4 +10,7 @@ members = [
     "crates/toren-wm",
     "crates/toren-wallpaper",
     "crates/toren-theme",
+    "crates/toren-desktopstate",
+    "crates/toren-runner",
+    "crates/toren-svcmgr",
 ]
