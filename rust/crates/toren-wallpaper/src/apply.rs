@@ -27,6 +27,43 @@ fn key_for(d:&Daemon,name:&str,key:&str)->String{if d.inner.store.get(key).is_so
 fn frame_audio(outputs:&[String],mute:&HashMap<String,bool>,volume:&HashMap<String,i32>)->WallAudio{let key=outputs.first().filter(|_|!outputs.is_empty()&&!outputs.iter().any(|x|x=="*")).map(String::as_str).unwrap_or("*");config::effective_audio(key,mute,volume,config::wall_audio_defaults())}
 fn save_outputs(d:&Daemon,outputs:&[String],kind:&str,path:&str,mute:&HashMap<String,bool>,volume:&HashMap<String,i32>){let mut state=d.outputs_state_raw();let keys:Vec<String>=if outputs.is_empty()||outputs.iter().any(|x|x=="*"){state.clear();vec!["*".into()]}else{state.remove("*");outputs.to_vec()};let def=config::wall_audio_defaults();for k in keys{let a=config::effective_audio(&k,mute,volume,def);state.insert(k,Map::from_iter([("type".into(),json!(kind)),("path".into(),json!(path)),("mute".into(),json!(a.mute)),("volume".into(),json!(a.volume))]));}d.save_outputs_raw(&state)}
 pub fn sync_wall_state(state:&HashMap<String,Map<String,Value>>){let path=config::state_home().join("toren-wallpaper");let _=fs::create_dir_all(config::state_home());let selected=state.get("*").and_then(|e|e.get("path")).and_then(Value::as_str).filter(|s|!s.is_empty()).map(str::to_owned).or_else(||{let mut keys:Vec<_>=state.keys().collect();keys.sort();keys.into_iter().filter_map(|k|state[k].get("path").and_then(Value::as_str).filter(|s|!s.is_empty()).map(str::to_owned)).next()}).unwrap_or_default();let _=fs::write(path,format!("{selected}\n"));}
+const WEBP_HEAL_REV:&str="1";
+// heal_animated_webp reclassifies webps an older classifier promoted to video.
+// A single-frame webp becomes a still again and the stored choice drops its
+// video type; a genuinely animated webp keeps its video type. The revision
+// flag makes the pass a no-op on later boots.
+pub fn heal_animated_webp(d:&Daemon){
+    if d.store().state_get("webpHealRev").as_deref()==Some(WEBP_HEAL_REV){return;}
+    let cfg=d.config();
+    let mut healed=0usize;
+    for e in d.store().list(false){
+        if e.kind!="video"||!Path::new(&e.name).extension().and_then(|x|x.to_str()).map(|x|x.eq_ignore_ascii_case("webp")).unwrap_or(false){continue;}
+        let src=cfg.wallpaper_dir().join(&e.name);
+        if !src.is_file()||scan::is_animated_image(&src){continue;}
+        let _=d.store().mutate(&e.key,|en|{en.kind="static".into();en.video_file.clear();});
+        healed+=1;
+    }
+    let cache=cfg.cache_dir();
+    let outputs_path=cache.join("outputs.json");
+    let mut outputs:HashMap<String,Map<String,Value>>=config::load_json(&outputs_path);
+    let mut changed=false;
+    for e in outputs.values_mut(){
+        let path=e.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        let is_video=e.get("type").and_then(Value::as_str)==Some("video");
+        let is_webp=Path::new(&path).extension().and_then(|x|x.to_str()).map(|x|x.eq_ignore_ascii_case("webp")).unwrap_or(false);
+        if is_video&&is_webp&&Path::new(&path).is_file()&&!scan::is_animated_image(Path::new(&path)){
+            e.insert("type".into(),json!("static"));
+            changed=true;
+        }
+    }
+    if changed{
+        let _=fs::create_dir_all(&cache);
+        config::save_json(&outputs_path,&outputs);
+        sync_wall_state(&outputs);
+    }
+    if healed>0||changed{eprintln!("toren-wallpaper: reclassified {healed} static webp(s) off the video path");}
+    d.store().state_set("webpHealRev",Some(WEBP_HEAL_REV.into()));
+}
 pub fn default_wallpaper(d:&Daemon)->PathBuf{let dir=d.config().wallpaper_dir();if dir.join("wallhaven-jeeq.png").exists(){return dir.join("wallhaven-jeeq.png");}let Ok(entries)=fs::read_dir(&dir)else{return PathBuf::new()};let mut names:Vec<_>=entries.flatten().filter_map(|e|{let n=e.file_name().to_string_lossy().to_string();let ext=e.path().extension().and_then(|x|x.to_str()).unwrap_or("").to_lowercase();if e.path().is_file()&&!n.starts_with('.')&&scan::IMAGE_EXTS.contains(&ext.as_str())&&!crate::verbs::is_video_path(&e.path()){Some(n)}else{None}}).collect();names.sort();names.first().map(|n|dir.join(n)).unwrap_or_default()}
 pub fn apply_default_wallpaper(d:&Daemon){let mut pick=settings_wallpaper();if pick.is_empty(){pick=default_wallpaper(d).display().to_string();}if !pick.is_empty(){if let Err(e)=apply_wallpaper(d,"static",&pick,"init",&[],&HashMap::new(),&HashMap::new()){eprintln!("toren-wallpaper: default wallpaper {pick}: {e}");}}}
 fn settings_wallpaper()->String{if headless(){return String::new();}settings_wallpaper_with(|schema,key|CommandGet::get(schema,key))}
@@ -46,7 +83,7 @@ pub fn outputs_state(d:&Daemon)->Value{d.outputs_state()}
 pub fn set_audio(d:&Daemon,mute:Option<bool>,volume:Option<i32>,outputs:&[String]){let mut s:HashMap<String,Map<String,Value>>=d.outputs_state_raw();for(k,e)in s.iter_mut(){if !outputs.is_empty()&&!outputs.iter().any(|x|x==k){continue;}if let Some(v)=mute{e.insert("mute".into(),json!(v));}if let Some(v)=volume{e.insert("volume".into(),json!(config::clamp_volume(v)));}}d.save_outputs_raw(&s);d.inner.surface.set_audio(mute,volume.map(config::clamp_volume),outputs);}
 
 use crate::scan;
-#[cfg(test)]mod tests{use super::*;use crate::config::Config;use std::time::{SystemTime,UNIX_EPOCH};fn temp()->PathBuf{let p=std::env::temp_dir().join(format!("toren-apply-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));fs::create_dir_all(&p).unwrap();p}
+#[cfg(test)]mod tests{use super::*;use crate::config::Config;use crate::store::Entry;use std::time::{SystemTime,UNIX_EPOCH};fn temp()->PathBuf{let p=std::env::temp_dir().join(format!("toren-apply-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));fs::create_dir_all(&p).unwrap();p}
 #[test]fn state_sync_restore_and_default_selection(){let _lock=crate::TEST_ENV_LOCK.lock().unwrap();let root=temp();let _home=crate::TestEnv::set("HOME",&root);let _state=crate::TestEnv::set("XDG_STATE_HOME",root.join("state"));let _config=crate::TestEnv::set("XDG_CONFIG_HOME",root.join("config"));let _cache=crate::TestEnv::set("XDG_CACHE_HOME",root.join("cache"));let _headless=crate::TestEnv::set("ASURA_WALLPAPER_HEADLESS","1");let mut c=Config::default();c.paths.cache=root.join("cache").display().to_string();c.paths.wallpaper=root.join("walls").display().to_string();fs::create_dir_all(&c.wallpaper_dir()).unwrap();let pic=c.wallpaper_dir().join("b.png");crate::image_codec::write_png(&crate::image_codec::RgbaImage::new(2,2),&pic).unwrap();fs::write(c.wallpaper_dir().join("0.gif"),b"x").unwrap();let d=Daemon::new(c);assert_eq!(default_wallpaper(&d),pic);apply_wallpaper(&d,"static",pic.to_str().unwrap(),"init",&[],&HashMap::new(),&HashMap::new()).unwrap();assert_eq!(fs::read_to_string(root.join("state/toren-wallpaper")).unwrap().trim(),pic.to_str().unwrap());assert_eq!(restore_outputs(&d),(1,1));let _=fs::remove_dir_all(root);}
 fn isolated()->(PathBuf,Vec<crate::TestEnv>){
     let root=temp();
@@ -221,6 +258,50 @@ fn set_audio_persists_and_updates_frame_without_bumping_revision(){
     assert!(!frame.default.mute);
     assert_eq!(frame.default.volume,100);
     assert_eq!(frame.default.revision,rev);
+    let _=fs::remove_dir_all(root);
+}
+#[test]
+fn heal_animated_webp_reclassifies_stills_once(){
+    let _lock=crate::TEST_ENV_LOCK.lock().unwrap();
+    let(root,_envs)=isolated();
+    let bin=root.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ffprobe=bin.join("ffprobe");
+    fs::write(&ffprobe,"#!/bin/sh\nlast=\"\"\nfor a in \"$@\"; do last=\"$a\"; done\ncase \"$last\" in *still*) printf '1\\n';; *) printf '12\\n';; esac\n").unwrap();
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&ffprobe,fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let old_path=std::env::var("PATH").unwrap_or_default();
+    let _path=crate::TestEnv::set("PATH",format!("{}:{old_path}",bin.display()));
+    let wall=root.join("walls");
+    fs::create_dir_all(&wall).unwrap();
+    let still=wall.join("still.webp");
+    let motion=wall.join("motion.webp");
+    fs::write(&still,b"x").unwrap();
+    fs::write(&motion,b"x").unwrap();
+    let d=daemon_at(&root,&wall);
+    {
+        let mut s=d.store().inner.lock().unwrap();
+        s.entries.insert("still.webp".into(),Entry{key:"still.webp".into(),name:"still.webp".into(),kind:"video".into(),video_file:"anim/still.mp4".into(),..Default::default()});
+        s.entries.insert("motion.webp".into(),Entry{key:"motion.webp".into(),name:"motion.webp".into(),kind:"video".into(),video_file:"anim/motion.mp4".into(),..Default::default()});
+    }
+    let mut outputs:HashMap<String,Map<String,Value>>=HashMap::new();
+    outputs.insert("*".into(),Map::from_iter([("type".into(),json!("video")),("path".into(),json!(still.display().to_string()))]));
+    config::save_json(&d.config().cache_dir().join("outputs.json"),&outputs);
+    d.heal_animated_webp();
+    let still_entry=d.store().get("still.webp").unwrap();
+    assert_eq!(still_entry.kind,"static");
+    assert_eq!(still_entry.video_file,"");
+    assert_eq!(d.store().get("motion.webp").unwrap().kind,"video");
+    let out:HashMap<String,Map<String,Value>>=config::load_json(&d.config().cache_dir().join("outputs.json"));
+    assert_eq!(out["*"]["type"],json!("static"));
+    assert_eq!(d.store().state_get("webpHealRev").as_deref(),Some("1"));
+    d.store().mutate("still.webp",|e|{e.kind="video".into();e.video_file="anim/still.mp4".into();});
+    d.heal_animated_webp();
+    let again=d.store().get("still.webp").unwrap();
+    assert_eq!(again.kind,"video");
+    assert_eq!(again.video_file,"anim/still.mp4");
     let _=fs::remove_dir_all(root);
 }
 }
