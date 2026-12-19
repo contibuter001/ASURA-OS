@@ -1,0 +1,25 @@
+[package]
+name = "toren-shell-p2b-dbus"
+version = "0.1.0"
+edition = "2021"
+description = "D-Bus integrations for toren-shell Phase 2B: power profiles, keyring prompter, polkit, tray, NetworkManager, and sleep/wake"
+license = "MIT"
+
+[workspace]
+
+[lib]
+name = "toren_shell_p2b_dbus"
+path = "src/lib.rs"
+
+[dependencies]
+aes = "=0.8.4"
+base64 = "=0.22.1"
+cipher = "=0.4.4"
+dbus = "=0.9.12"
+getrandom = "=0.2.15"
+hmac = "=0.12.1"
+libc = "=0.2.191"
+num-bigint = "=0.4.8"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.10.9"

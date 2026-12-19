@@ -1,4 +1,4 @@
-//! User extension hooks. CLI name `hooks` is Phase 2A; `hook` stays deferred.
+//! User extension hooks. CLI names `hooks` and `hook`.
 
 use std::env;
 use std::fs;

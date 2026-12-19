@@ -1,4 +1,4 @@
-//! Shared helpers used by Phase 1 commands.
+//! Shared helpers used by Phase 1 and Phase 2 commands.
 
 use std::env;
 use std::fs;

@@ -1,11 +1,14 @@
 use crate::actions::{self, menu_id};
 use crate::control::parse_bar_edge;
 use crate::crashenv::scrub_quickshell_crash_env;
-use crate::deferred::{self, KeypressManager, PowerProfilesHook};
+use crate::clipboard::ClipState;
+use crate::deferred::{self, PowerProfilesHook};
+use crate::keypress::KeypressManager;
 use crate::hooks;
 use crate::icons::run_icons;
 use crate::paths::{shell_root, sock_path};
 use crate::qsruntime::runtime_janitor;
+use crate::settings_store::SettingsStore;
 use crate::sounds::known_sound;
 use crate::statestream::{call_reply, parse_call_line, CallFunc, CallTable, StateTopic};
 use crate::sun::day_sun;
@@ -68,7 +71,9 @@ pub struct Daemon {
     calls: CallTable,
     pub voice: Mutex<VoiceState>,
     pub keypress: Mutex<Option<Arc<KeypressManager>>>,
+    pub clip: Mutex<Option<Arc<ClipState>>>,
     pub pp: Mutex<Option<Arc<PowerProfilesHook>>>,
+    pub settings: Mutex<Option<Arc<SettingsStore>>>,
     listener: Mutex<Option<UnixListener>>,
     sock: Mutex<PathBuf>,
 }
@@ -87,7 +92,9 @@ impl Daemon {
                 stop: None,
             }),
             keypress: Mutex::new(None),
+            clip: Mutex::new(None),
             pp: Mutex::new(None),
+            settings: Mutex::new(None),
             listener: Mutex::new(None),
             sock: Mutex::new(PathBuf::new()),
         }
@@ -149,17 +156,25 @@ impl Daemon {
         self.pp.lock().unwrap().clone()
     }
 
+    pub fn settings_store(&self) -> Option<Arc<SettingsStore>> {
+        self.settings.lock().unwrap().clone()
+    }
+
+    pub fn set_settings_store(&self, store: Arc<SettingsStore>) {
+        *self.settings.lock().unwrap() = Some(store);
+    }
+
     pub fn bootstrap(self: &Arc<Self>) {
         deferred::start_settings(self);
-        deferred::start_keypress(self);
-        deferred::start_clipboard(self);
+        crate::keypress::start(self);
+        crate::clipboard::start(self);
         deferred::start_tray(self);
-        deferred::start_weather(self);
+        crate::weather::start(self);
         deferred::start_music(self);
         crate::calendar::start_calendar(self);
         deferred::start_power_profiles(self);
         deferred::start_network(self);
-        deferred::start_nightlight(self);
+        let _ = crate::nightlight::start(self);
         {
             let d = self.clone();
             thread::spawn(move || deferred::watch_sun_mode(d));
@@ -208,31 +223,36 @@ impl Daemon {
             return;
         }
         let cmd = line.trim().to_string();
-        let mut conn = reader.into_inner();
         if cmd.starts_with("keyring-respond") {
             let mut secret = String::new();
-            let mut r = BufReader::new(&conn);
-            let _ = r.read_line(&mut secret);
+            let _ = reader.read_line(&mut secret);
             let reply = deferred::keyring_respond(&cmd, secret.trim_end_matches(['\r', '\n']));
+            let mut conn = reader.into_inner();
             let _ = writeln!(conn, "{reply}");
             return;
         }
         if cmd.starts_with("subscribe ") {
+            let conn = reader.into_inner();
             self.serve_subscription(conn, &cmd);
             return;
         }
         if cmd.starts_with("call ") {
+            let conn = reader.into_inner();
             self.serve_calls(conn, &cmd);
             return;
         }
         if cmd.starts_with("clip-ingest ") {
-            let _ = writeln!(conn, "{}", deferred::clip_ingest(&cmd));
+            let reply = crate::clipboard::clip_ingest(self, &cmd, &mut reader);
+            let mut conn = reader.into_inner();
+            let _ = writeln!(conn, "{reply}");
             return;
         }
         if cmd.starts_with("clip-copy ") {
-            let _ = writeln!(conn, "{}", deferred::clip_copy(&cmd));
+            let mut conn = reader.into_inner();
+            let _ = writeln!(conn, "{}", crate::clipboard::clip_copy(self, &cmd));
             return;
         }
+        let mut conn = reader.into_inner();
         let _ = writeln!(conn, "{}", self.dispatch(&cmd));
     }
 
@@ -348,15 +368,15 @@ impl Daemon {
                 }
             },
             "bar" => {
-                if args.first().map(|a| deferred::is_bar_cli_verb(a)).unwrap_or(false) {
-                    return deferred::bar_cli(&args);
+                if args.first().map(|a| crate::bar::is_bar_cli_verb(a)).unwrap_or(false) {
+                    return crate::bar::bar_cli(self, &args);
                 }
                 let Some((edge, action)) = parse_bar_edge(&args) else {
                     return "err bar: expected <top|bottom|left|right|all> <toggle|reveal|hide>, or a widget verb (list|catalog|move|show|hide|set|position|form|defaults|settings)".into();
                 };
                 return self.bar_toggle(&edge, &action);
             }
-            "dock" => return deferred::dock_cli(&args),
+            "dock" => return crate::bar::dock_cli(self, &args),
             _ => {}
         }
         if route(&route_cmd).is_some() {
@@ -785,13 +805,12 @@ pub fn run_cli(args: &[String]) -> i32 {
             return 0;
         }
         "__clip-ingest" => {
-            deferred::run_clip_ingest();
-            eprintln!("toren-shell: __clip-ingest: {}", deferred::PHASE2);
-            return 1;
+            crate::clipboard::run_clip_ingest();
+            return 0;
         }
         "theme" if args.len() == 2 && args[1] == "catalog" => {
-            eprintln!("toren-shell: theme catalog: {}", deferred::PHASE2);
-            return 1;
+            println!("{}", crate::themecatalog::theme_catalog_json());
+            return 0;
         }
         "matugen-preview" if args.len() == 2 => {
             if let Err(e) = deferred::matugen_preview(&args[1]) {
@@ -1036,8 +1055,6 @@ mod tests {
     fn deferred_handlers_do_not_fake_success() {
         let d = Daemon::new_for_test();
         for cmd in [
-            "bar list",
-            "dock list",
             "theme Default",
             "gtk apply dark",
             "stage status",

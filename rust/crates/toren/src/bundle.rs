@@ -180,9 +180,7 @@ fn default_has_xbps() -> bool {
 }
 
 fn default_enable(name: &str) -> i32 {
-    eprintln!("toren enable: not implemented yet (deferred to Phase 2)");
-    let _ = name;
-    EXIT_FAIL
+    crate::services::toren_enable(&[name.to_string()])
 }
 
 static SEAMS: Mutex<Option<BundleSeams>> = Mutex::new(None);

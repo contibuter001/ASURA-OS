@@ -370,7 +370,7 @@ fn run_fingerprint_status() -> i32 {
     EXIT_OK
 }
 
-fn run_fingerprint_enable() -> i32 {
+pub fn run_fingerprint_enable() -> i32 {
     let (has_reader, desc) = has_supported_fingerprint_reader();
     if !has_reader {
         eprintln!("toren enable fingerprint: refused — {desc}");
@@ -409,7 +409,7 @@ fn run_fingerprint_enable() -> i32 {
     EXIT_OK
 }
 
-fn run_fingerprint_disable() -> i32 {
+pub fn run_fingerprint_disable() -> i32 {
     for target in target_pam_files() {
         if let Err(err) = revert_pam_from_target(&target) {
             eprintln!("toren disable fingerprint: reverting {target}: {err}");

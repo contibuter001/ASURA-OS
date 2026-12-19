@@ -187,6 +187,13 @@ The shell daemon owns the clipboard history; this command talks to it.
 
 pub const APPS_USAGE: &str = "Usage: toren apps\n       toren apps defaults [--check]\n\nPrints the applications on this machine as JSON, for the launcher.\n";
 
+pub const UPDATE_USAGE: &str = crate::update::UPDATE_USAGE;
+pub const ROLLBACK_USAGE: &str = crate::rollback::ROLLBACK_USAGE;
+pub const MATERIALIZE_USAGE: &str = crate::manage::MATERIALIZE_USAGE;
+pub const RESET_USAGE: &str = crate::reset::RESET_USAGE;
+pub const REINSTALL_USAGE: &str = crate::reinstall::REINSTALL_USAGE;
+pub const RECOVERY_USAGE: &str = crate::recovery::RECOVERY_USAGE;
+
 pub const ICONS_USAGE: &str = r#"toren icons — the icon index the shell draws from
 
 Usage:

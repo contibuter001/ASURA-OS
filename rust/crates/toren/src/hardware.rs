@@ -1,4 +1,4 @@
-//! `toren hardware` — report, match, lint-profiles, capture. `quirks` stays deferred.
+//! `toren hardware` — report, match, lint-profiles, capture, and quirks.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -643,10 +643,7 @@ pub fn toren_hardware(args: &[String]) -> i32 {
         "match" => hardware_match(&args[1..]),
         "lint-profiles" => hardware_lint_profiles(&args[1..]),
         "capture" => hardware_capture(&args[1..]),
-        "quirks" => {
-            eprintln!("toren hardware quirks: not implemented yet (deferred to Phase 2)");
-            EXIT_FAIL
-        }
+        "quirks" => crate::quirks::hardware_quirks(&args[1..]),
         other => {
             eprint!("toren hardware: unknown subcommand {other:?}\n\n{HARDWARE_USAGE}");
             EXIT_USAGE

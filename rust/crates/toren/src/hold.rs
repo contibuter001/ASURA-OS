@@ -115,3 +115,8 @@ pub fn unhold_main<W: Write, E: Write, R: Runner>(
         }
     }
 }
+
+pub fn toren_unhold(args: &[String]) -> i32 {
+    let run = exec(std::time::Duration::from_secs(30 * 60));
+    unhold_main(args, &mut std::io::stdout(), &mut std::io::stderr(), &run)
+}

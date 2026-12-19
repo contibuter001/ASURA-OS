@@ -1,11 +1,10 @@
-use crate::statestream::StateTopic;
 use crate::sun::{day_sun, in_nocturnal_window};
 use crate::timeutil::LocalTime;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+pub use crate::nightlight::{NightlightState, ERR_NIGHTLIGHT_UNAVAILABLE};
 
 pub const NL_SCHED_OFF: &str = "off";
 pub const NL_SCHED_SUN: &str = "sun";
@@ -21,35 +20,24 @@ struct NightlightSchedule {
     margin_min: i32,
 }
 
-pub struct NightlightState {
-    pub topic: Option<Arc<StateTopic>>,
-    pub state_dir: PathBuf,
-    pub temp_file: PathBuf,
-    pub sched_file: PathBuf,
-    sched: Mutex<SchedInner>,
+pub(crate) struct SchedInner {
+    pub(crate) mode: String,
+    pub(crate) margin_min: i32,
+    pub(crate) last_desire: bool,
 }
 
-struct SchedInner {
-    mode: String,
-    margin_min: i32,
-    last_desire: bool,
+impl Default for SchedInner {
+    fn default() -> Self {
+        Self {
+            mode: NL_SCHED_OFF.into(),
+            margin_min: NL_DEFAULT_MARGIN_MIN,
+            last_desire: false,
+        }
+    }
 }
 
 impl NightlightState {
-    pub fn new() -> Self {
-        Self {
-            topic: None,
-            state_dir: PathBuf::new(),
-            temp_file: PathBuf::new(),
-            sched_file: PathBuf::new(),
-            sched: Mutex::new(SchedInner {
-                mode: NL_SCHED_OFF.into(),
-                margin_min: NL_DEFAULT_MARGIN_MIN,
-                last_desire: false,
-            }),
-        }
-    }
-
+    /// Report the live schedule mode under the lock.
     pub fn schedule_mode(&self) -> String {
         self.sched.lock().unwrap().mode.clone()
     }
@@ -58,6 +46,8 @@ impl NightlightState {
         self.sched.lock().unwrap().margin_min
     }
 
+    /// Restore the persisted schedule mode at daemon start. A missing or
+    /// unreadable file is the default: schedule off.
     pub fn load_schedule(&self) {
         if self.sched_file.as_os_str().is_empty() {
             return;
@@ -80,6 +70,8 @@ impl NightlightState {
         g.last_desire = false;
     }
 
+    /// Move the mode and margin, persisting the pair. Unknown modes are
+    /// refused by name so a UI bug cannot silently disable the schedule.
     pub fn set_schedule(&self, mode: &str, margin_min: Option<i32>) -> Result<(), String> {
         if mode != NL_SCHED_OFF && mode != NL_SCHED_SUN {
             return Err(ERR_NIGHTLIGHT_SCHEDULE.into());
@@ -107,6 +99,21 @@ impl NightlightState {
         fs::write(&self.sched_file, b).map_err(|e| e.to_string())
     }
 
+    /// Tick the follow-the-sun edge check for the life of the daemon: once
+    /// immediately, then every five minutes.
+    pub fn run_schedule(&self) {
+        self.tick_schedule();
+        loop {
+            if self.wait_for_stop(NL_TICK_EVERY) {
+                return;
+            }
+            self.tick_schedule();
+        }
+    }
+
+    /// Apply the schedule when it is on and the desired state moved. Fails safe
+    /// without sun data, never repeats a successful desire, and only records a
+    /// desired state after the intent succeeded.
     pub fn tick_schedule(&self) {
         let (mode, margin, last) = {
             let g = self.sched.lock().unwrap();
@@ -139,36 +146,6 @@ impl NightlightState {
         }
         self.sched.lock().unwrap().last_desire = want;
     }
-
-    /// Phase 2 owns the live night-light backend. Schedule ticks call this hook.
-    pub fn intent(&self, _verb: &str) -> Result<(), String> {
-        Err("nightlight: not implemented yet".into())
-    }
-
-    pub fn saved_temp(&self) -> i32 {
-        let Ok(b) = fs::read_to_string(&self.temp_file) else {
-            return NL_DEFAULT_TEMP;
-        };
-        match b.trim().parse::<i32>() {
-            Ok(v) if v > 0 => v,
-            _ => NL_DEFAULT_TEMP,
-        }
-    }
-
-    pub fn publish(&self, on: bool) {
-        let Some(topic) = &self.topic else {
-            return;
-        };
-        let frame = serde_json::json!({
-            "on": on,
-            "temperature": self.saved_temp(),
-            "schedule": self.schedule_mode(),
-            "marginMin": self.sched_margin_min(),
-        });
-        if let Ok(b) = serde_json::to_vec(&frame) {
-            topic.publish(b);
-        }
-    }
 }
 
 #[cfg(test)]
@@ -176,37 +153,26 @@ mod tests {
     use super::*;
     use crate::statestream::StateTopic;
     use crate::sun::day_sun;
-    use crate::testutil::temp_dir;
+    use crate::testutil::{temp_dir, test_lock};
+    use std::path::PathBuf;
     use std::time::Duration;
 
     #[test]
     fn nightlight_schedule_round_trip() {
+        let _g = test_lock();
         let dir = temp_dir();
-        let n = NightlightState {
-            topic: None,
-            state_dir: dir.clone(),
-            temp_file: PathBuf::new(),
-            sched_file: dir.join("toren-nightlight-schedule.json"),
-            sched: Mutex::new(SchedInner {
-                mode: NL_SCHED_OFF.into(),
-                margin_min: NL_DEFAULT_MARGIN_MIN,
-                last_desire: false,
-            }),
-        };
+        let sched = dir.join("toren-nightlight-schedule.json");
+        let n = NightlightState::new_with(
+            None,
+            None,
+            dir.clone(),
+            PathBuf::new(),
+            sched.clone(),
+        );
         assert_eq!(n.schedule_mode(), NL_SCHED_OFF);
         n.set_schedule(NL_SCHED_SUN, Some(30)).unwrap();
         assert_eq!(n.schedule_mode(), NL_SCHED_SUN);
-        let m = NightlightState {
-            topic: None,
-            state_dir: dir.clone(),
-            temp_file: PathBuf::new(),
-            sched_file: n.sched_file.clone(),
-            sched: Mutex::new(SchedInner {
-                mode: NL_SCHED_OFF.into(),
-                margin_min: NL_DEFAULT_MARGIN_MIN,
-                last_desire: false,
-            }),
-        };
+        let m = NightlightState::new_with(None, None, dir.clone(), PathBuf::new(), sched);
         m.load_schedule();
         assert_eq!(m.schedule_mode(), NL_SCHED_SUN);
         assert_eq!(m.sched_margin_min(), 30);
@@ -218,23 +184,21 @@ mod tests {
 
     #[test]
     fn nightlight_tick_fails_safe_without_sun() {
+        let _g = test_lock();
         if day_sun().window_observed() {
             return;
         }
         let dir = temp_dir();
         let topic = StateTopic::new_state();
         let sub = topic.subscribe();
-        let n = NightlightState {
-            topic: Some(topic.clone()),
-            state_dir: dir.clone(),
-            temp_file: PathBuf::new(),
-            sched_file: dir.join("toren-nightlight-schedule.json"),
-            sched: Mutex::new(SchedInner {
-                mode: NL_SCHED_SUN.into(),
-                margin_min: 0,
-                last_desire: false,
-            }),
-        };
+        let n = NightlightState::new_with(
+            Some(topic.clone()),
+            None,
+            dir.clone(),
+            PathBuf::new(),
+            dir.join("toren-nightlight-schedule.json"),
+        );
+        n.set_schedule(NL_SCHED_SUN, Some(0)).unwrap();
         n.tick_schedule();
         assert!(sub.recv_timeout(Duration::from_millis(50)).is_none());
         topic.unsubscribe(&sub);
@@ -242,24 +206,23 @@ mod tests {
 
     #[test]
     fn nightlight_schedule_frame_shape() {
+        let _g = test_lock();
         let dir = temp_dir();
         let topic = StateTopic::new_state();
         let sub = topic.subscribe();
-        let n = NightlightState {
-            topic: Some(topic.clone()),
-            state_dir: dir.clone(),
-            temp_file: dir.join("toren-nightlight"),
-            sched_file: dir.join("toren-nightlight-schedule.json"),
-            sched: Mutex::new(SchedInner {
-                mode: NL_SCHED_SUN.into(),
-                margin_min: 45,
-                last_desire: false,
-            }),
-        };
+        let n = NightlightState::new_with(
+            Some(topic.clone()),
+            None,
+            dir.clone(),
+            dir.join("toren-nightlight"),
+            dir.join("toren-nightlight-schedule.json"),
+        );
+        n.set_schedule(NL_SCHED_SUN, Some(45)).unwrap();
         n.publish(true);
         let frame = sub.recv_timeout(Duration::from_secs(1)).unwrap();
         let got: serde_json::Value = serde_json::from_slice(&frame).unwrap();
         assert_eq!(got["on"], true);
+        assert_eq!(got["temperature"], NL_DEFAULT_TEMP);
         assert_eq!(got["schedule"], "sun");
         assert_eq!(got["marginMin"], 45);
         topic.unsubscribe(&sub);

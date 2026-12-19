@@ -11,13 +11,13 @@ pub fn not_implemented(verb: &str) -> String {
 
 /// deferred to Phase 2
 pub fn start_settings(_d: &Daemon) {}
-/// deferred to Phase 2
+/// Phase 2A: daemon bootstrap calls `crate::keypress::start`.
 pub fn start_keypress(_d: &Daemon) {}
-/// deferred to Phase 2
+/// Phase 2A: daemon bootstrap calls `crate::clipboard::start`.
 pub fn start_clipboard(_d: &Daemon) {}
 /// deferred to Phase 2
 pub fn start_tray(_d: &Daemon) {}
-/// deferred to Phase 2
+/// Phase 2A: daemon bootstrap calls `crate::weather::start`.
 pub fn start_weather(_d: &Daemon) {}
 /// deferred to Phase 2
 pub fn start_music(_d: &Daemon) {}
@@ -25,7 +25,7 @@ pub fn start_music(_d: &Daemon) {}
 pub fn start_power_profiles(_d: &Daemon) {}
 /// deferred to Phase 2
 pub fn start_network(_d: &Daemon) {}
-/// deferred to Phase 2
+/// Phase 2A: daemon bootstrap calls `crate::nightlight::start`.
 pub fn start_nightlight(_d: &Daemon) {}
 /// deferred to Phase 2
 pub fn start_keyring_prompter(_d: &Daemon) {}
@@ -46,11 +46,11 @@ pub fn leds_worker(_d: std::sync::Arc<Daemon>) {}
 /// deferred to Phase 2
 pub fn watch_sun_mode(_d: std::sync::Arc<Daemon>) {}
 
-/// deferred to Phase 2
+/// Phase 2A: daemon dispatch calls `crate::bar::bar_cli`.
 pub fn bar_cli(_args: &[String]) -> String {
     not_implemented("bar")
 }
-/// deferred to Phase 2
+/// Phase 2A: daemon dispatch calls `crate::bar::dock_cli`.
 pub fn dock_cli(_args: &[String]) -> String {
     not_implemented("dock")
 }
@@ -86,19 +86,19 @@ pub fn suspend_cancel_cli(_args: &[String]) -> String {
 pub fn keyring_respond(_cmd: &str, _secret: &str) -> String {
     not_implemented("keyring-respond")
 }
-/// deferred to Phase 2
+/// Phase 2A: daemon handle calls `crate::clipboard::clip_ingest`.
 pub fn clip_ingest(_cmd: &str) -> String {
     not_implemented("clip-ingest")
 }
-/// deferred to Phase 2
+/// Phase 2A: daemon handle calls `crate::clipboard::clip_copy`.
 pub fn clip_copy(_cmd: &str) -> String {
     not_implemented("clip-copy")
 }
-/// deferred to Phase 2
+/// Phase 2A: CLI calls `crate::clipboard::run_clip_ingest`.
 pub fn run_clip_ingest() {}
-/// deferred to Phase 2
+/// Phase 2A: CLI prints `crate::themecatalog::theme_catalog_json`.
 pub fn theme_catalog_json() -> String {
-    String::new()
+    crate::themecatalog::theme_catalog_json()
 }
 /// deferred to Phase 2
 pub fn matugen_preview(_img: &str) -> Result<(), String> {

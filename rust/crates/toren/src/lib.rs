@@ -1,10 +1,7 @@
-//! Toren control tool — Phase 1 and Phase 2A CLI.
+//! Toren control tool — Phase 1, Phase 2A, and Phase 2B CLI.
 //!
-//! Built-in commands, the user-creation commands, and the Phase 2A commands
-//! (`adopt`, `apps`, `bundle`, `channel`, `doctor`, `fingerprint`, `gpu`,
-//! `greeter`, `hardware`, `hibernate`, `hold`, `hooks`, `install`, `kernel`,
-//! `layout`, `machinemap`) are implemented. Remaining registered names refuse
-//! with `not implemented yet (deferred to Phase 2)`.
+//! Built-in commands, the user-creation commands, the Phase 2A commands, and
+//! the remaining Phase 2B commands are implemented.
 
 #![deny(warnings)]
 
@@ -37,7 +34,17 @@ pub mod ipc;
 pub mod kernel;
 pub mod layout;
 pub mod machinemap;
+pub mod manage;
+pub mod manual;
+pub mod menu;
+pub mod migrate;
+pub mod mirror;
 pub mod page;
+pub mod pamblock;
+pub mod passkey;
+pub mod pkg;
+pub mod pkg_catalog;
+pub mod power;
 pub mod plugin;
 pub mod plugin_audit;
 pub mod plugin_builtin;
@@ -46,19 +53,33 @@ pub mod plugin_env;
 pub mod plugin_hosts;
 pub mod plugin_new;
 pub mod portal_check;
+pub mod quirks;
+pub mod recovery;
+pub mod refresh;
+pub mod reinstall;
+pub mod reload;
+pub mod reset;
+pub mod role;
+pub mod rollback;
+pub mod services;
+pub mod share;
+pub mod snapshot;
 pub mod state;
 pub mod status;
 pub mod stubs;
 pub mod sys;
 pub mod theme;
 pub mod theme_set;
+pub mod update;
+pub mod updateui;
+pub mod upkeep;
 pub mod usage;
 pub mod values;
 pub mod windows;
 pub mod wm;
 
 use crate::helpers::{applied_commit, or_unknown, EXIT_FAIL, EXIT_OK, EXIT_USAGE, VERSION};
-use crate::stubs::{is_phase2, run_stub, PHASE2_COMMANDS};
+use crate::stubs::PHASE2_COMMANDS;
 
 const EXTRA_COMMANDS: &[(&str, &str)] = &[
     ("adopt", "adopt ASURA shell on existing Void Linux glibc installation"),
@@ -138,7 +159,37 @@ pub fn run(args: &[String]) -> i32 {
         "kernel" => kernel::toren_kernel(&args[1..]),
         "layout" => layout::toren_layout(&args[1..]),
         "machinemap" => machinemap::toren_machinemap(&args[1..]),
-        name if is_phase2(name) => run_stub(name, &args[1..]),
+        "map" => machinemap::toren_machinemap(&args[1..]),
+        "hook" => hooks::toren_hooks(&args[1..]),
+        "unhold" => hold::toren_unhold(&args[1..]),
+        "enable" => services::toren_enable(&args[1..]),
+        "disable" => services::toren_disable(&args[1..]),
+        "clean" => upkeep::toren_clean(&args[1..]),
+        "firmware" => upkeep::toren_firmware(&args[1..]),
+        "notify-updates" => upkeep::toren_notify_updates(&args[1..]),
+        "manage" => manage::toren_manage(&args[1..]),
+        "manual" => manual::toren_manual(&args[1..]),
+        "materialize" => manage::toren_materialize(&args[1..]),
+        "menu" => menu::toren_menu(&args[1..]),
+        "migrate" => migrate::toren_migrate(&args[1..]),
+        "mirror" => mirror::toren_mirror(&args[1..]),
+        "pamblock" => pamblock::toren_pamblock(&args[1..]),
+        "passkey" => passkey::toren_passkey(&args[1..]),
+        "pkg" => pkg::toren_pkg(&args[1..]),
+        "power" => power::toren_power(&args[1..]),
+        "quirks" => quirks::toren_quirks(&args[1..]),
+        "recovery" => recovery::toren_recovery(&args[1..]),
+        "refresh" => refresh::toren_refresh(&args[1..]),
+        "reinstall" => reinstall::toren_reinstall(&args[1..]),
+        "reload" => reload::toren_reload(&args[1..]),
+        "reset" => reset::toren_reset(&args[1..]),
+        "role" => role::toren_role(&args[1..]),
+        "rollback" => rollback::toren_rollback(&args[1..]),
+        "services" => services::toren_enable(&["--list".into()]),
+        "share" => share::toren_share(&args[1..]),
+        "snapshot" => snapshot::toren_snapshot(&args[1..]),
+        "update" => update::toren_update(&args[1..]),
+        "upkeep" => upkeep::toren_upkeep(&args[1..]),
         other => {
             eprintln!("toren: unknown command {other:?}\n");
             usage(false);
@@ -179,7 +230,33 @@ fn help_text(name: &str) -> Option<&'static str> {
         "install" => install::INSTALL_USAGE,
         "kernel" => kernel::KERNEL_USAGE,
         "layout" => layout::LAYOUT_USAGE,
-        "machinemap" => machinemap::MAP_USAGE,
+        "machinemap" | "map" => machinemap::MAP_USAGE,
+        "hook" => hooks::HOOK_USAGE,
+        "unhold" => hold::UNHOLD_USAGE,
+        "enable" | "disable" | "services" => services::ENABLE_USAGE,
+        "clean" => upkeep::CLEAN_USAGE,
+        "firmware" => upkeep::FIRMWARE_USAGE,
+        "manage" => manage::MANAGE_USAGE,
+        "manual" => manual::MANUAL_USAGE,
+        "materialize" => manage::MATERIALIZE_USAGE,
+        "menu" => menu::MENU_USAGE,
+        "migrate" => migrate::MIGRATE_USAGE,
+        "mirror" => mirror::MIRROR_USAGE,
+        "pamblock" => pamblock::PAMBLOCK_USAGE,
+        "passkey" => passkey::PASSKEY_USAGE,
+        "pkg" => pkg::PKG_USAGE,
+        "power" => power::POWER_USAGE,
+        "quirks" => quirks::QUIRKS_USAGE,
+        "recovery" => recovery::RECOVERY_USAGE,
+        "refresh" => refresh::REFRESH_USAGE,
+        "reinstall" => reinstall::REINSTALL_USAGE,
+        "reload" => reload::RELOAD_USAGE,
+        "reset" => reset::RESET_USAGE,
+        "role" => role::ROLE_USAGE,
+        "rollback" => rollback::ROLLBACK_USAGE,
+        "share" => share::SHARE_USAGE,
+        "snapshot" => snapshot::SNAPSHOT_USAGE,
+        "update" => update::UPDATE_USAGE,
         _ => return None,
     })
 }

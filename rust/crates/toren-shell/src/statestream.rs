@@ -137,6 +137,10 @@ impl StateTopic {
         self.inner.lock().unwrap().subs.is_empty()
     }
 
+    pub fn has_subscribers(&self) -> bool {
+        !self.empty()
+    }
+
     pub fn publish(&self, frame: Vec<u8>) {
         let mut g = self.inner.lock().unwrap();
         if !self.ordered {
