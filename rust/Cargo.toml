@@ -14,4 +14,9 @@ members = [
     "crates/toren-runner",
     "crates/toren-svcmgr",
     "crates/toren-backlight",
+    "crates/toren-overlay",
+    "crates/toren-portal",
+    "crates/toren-gschema",
+    "crates/toren-settings",
+    "crates/toren-hub",
 ]

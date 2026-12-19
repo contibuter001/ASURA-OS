@@ -1,0 +1,11 @@
+[package]
+name = "toren-hub"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+toren-settings = { path = "../toren-settings" }
+
+[dev-dependencies]
+serde_json = "=1.0.157"

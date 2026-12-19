@@ -1,0 +1,8 @@
+[package]
+name = "toren-portal"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "toren_portal"
+path = "src/lib.rs"

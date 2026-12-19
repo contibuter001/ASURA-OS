@@ -419,6 +419,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "quick-xml"
+version = "0.37.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f22f29bdff3987b4d8632ef95fd6424ec7e4e0a57e2f4fc63e489e75357f6a03"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -657,11 +666,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-gschema"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+]
+
+[[package]]
 name = "toren-hardware"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "toren-hub"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toren-settings",
 ]
 
 [[package]]
@@ -673,8 +698,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "toren-overlay"
+version = "0.1.0"
+
+[[package]]
+name = "toren-portal"
+version = "0.1.0"
+
+[[package]]
 name = "toren-runner"
 version = "0.1.0"
+
+[[package]]
+name = "toren-settings"
+version = "0.1.0"
+dependencies = [
+ "toren-gschema",
+]
 
 [[package]]
 name = "toren-svcmgr"
