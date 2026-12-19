@@ -23,4 +23,5 @@ members = [
     "crates/toren-shell",
     "crates/toren-hubd",
     "crates/toren-shell-lib",
+    "crates/toren",
 ]
