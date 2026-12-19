@@ -1,0 +1,16 @@
+[package]
+name = "toren-backlight"
+version = "0.1.0"
+edition = "2021"
+description = "Discover and set laptop, keyboard, and DDC/CI brightness"
+license = "MIT"
+
+[dependencies]
+dbus = "=0.9.12"
+glob = "=0.3.4"
+libc = "=0.2.191"
+regex = "=1.13.2"
+
+[lib]
+name = "toren_backlight"
+path = "src/lib.rs"
