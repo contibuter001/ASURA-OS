@@ -67,6 +67,7 @@ jobs:
 
       - name: The embedded backend passes the standalone repo's checks as-is
         run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/toren-store-target"
           cargo fmt --manifest-path desktop/cmd/toren-store/Cargo.toml --check
           cargo test --manifest-path desktop/cmd/toren-store/Cargo.toml --locked
 
