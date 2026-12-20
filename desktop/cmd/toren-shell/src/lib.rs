@@ -1,6 +1,6 @@
 #![deny(warnings)]
 
-//! toren-shell: core daemon, CLI/IPC, and Phase 2A non-D-Bus modules.
+//! toren-shell: desktop shell daemon, CLI/IPC, and runtime subsystems.
 
 pub mod actions;
 pub mod autoprofile;
@@ -10,7 +10,6 @@ pub mod clipboard;
 pub mod control;
 pub mod crashenv;
 pub mod daemon;
-pub mod deferred;
 pub mod hooks;
 pub mod http;
 pub mod icons;

@@ -224,16 +224,11 @@ fn state_and_windows_emit_json_headless() {
 }
 
 #[test]
-fn phase2_stubs_refuse() {
-    for name in toren::phase2_command_names() {
-        let out = bin().arg(name).output().unwrap();
-        assert_eq!(out.status.code(), Some(1), "{name}");
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            err.contains("not implemented yet (deferred to Phase 2)"),
-            "{name}: {err}"
-        );
-    }
+fn no_phase2_stubs_remain() {
+    assert!(
+        toren::phase2_command_names().is_empty(),
+        "expected no remaining deferred Phase 2 commands"
+    );
 }
 
 #[test]

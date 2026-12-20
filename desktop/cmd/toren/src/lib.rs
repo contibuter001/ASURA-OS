@@ -66,7 +66,6 @@ pub mod share;
 pub mod snapshot;
 pub mod state;
 pub mod status;
-pub mod stubs;
 pub mod sys;
 pub mod theme;
 pub mod theme_set;
@@ -79,7 +78,6 @@ pub mod windows;
 pub mod wm;
 
 use crate::helpers::{applied_commit, or_unknown, EXIT_FAIL, EXIT_OK, EXIT_USAGE, VERSION};
-use crate::stubs::PHASE2_COMMANDS;
 
 const EXTRA_COMMANDS: &[(&str, &str)] = &[
     ("adopt", "adopt ASURA shell on existing Void Linux glibc installation"),
@@ -325,7 +323,7 @@ fn run_version(args: &[String]) -> i32 {
     }
 }
 
-/// Names deferred to Phase 2, for tests and reports.
+/// Names deferred to Phase 2 (empty now that all commands are implemented).
 pub fn phase2_command_names() -> Vec<&'static str> {
-    PHASE2_COMMANDS.iter().map(|(n, _)| *n).collect()
+    Vec::new()
 }

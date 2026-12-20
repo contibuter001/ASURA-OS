@@ -18,10 +18,14 @@ use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
-use toren_shell_p2b_core::{matugen, settings as core_settings};
+use toren_shell_p2b_core::{matugen, music, settings as core_settings, stage};
 use toren_shell_p2b_dbus::login1::{self, Login1, Login1Inhibitor, Login1SleepDelay};
+use toren_shell_p2b_dbus::network as net;
+use toren_shell_p2b_dbus::polkit as pk;
 use toren_shell_p2b_dbus::powerprofiles as pp;
+use toren_shell_p2b_dbus::prompter as kp;
 use toren_shell_p2b_dbus::sleepwake as sw;
+use toren_shell_p2b_dbus::tray;
 use toren_wm::{
     ACTION_BORDER_COLORS, ACTION_CONFIG_RELOAD, ACTION_CURSOR_REASSERT, ACTION_OUTPUT_POWER,
     CAP_CONFIG_RELOAD, CAP_OUTPUT_POWER, CAP_PALETTE_BORDER,
@@ -29,6 +33,11 @@ use toren_wm::{
 
 /// The live power-profile integration the daemon and the auto-saver share.
 pub type PowerProfilesHook = pp::PowerProfilesState;
+pub type MusicHook = music::MusicState;
+pub type NetworkHook = net::NetworkState;
+pub type PolkitHook = pk::PolkitAgent;
+pub type TrayHook = tray::TrayState;
+pub type PrompterHook = kp::Prompter;
 
 /// A coalescing wake-up: any number of kicks before the worker runs collapse
 /// into one pass, like the Go daemon's one-slot signal channels.
@@ -416,6 +425,276 @@ pub fn game_mode_active() -> bool {
     pp::game_mode_active()
 }
 
+// ---------------------------------------------------------------- music
+
+pub fn start_music(d: &Daemon) {
+    let topic = d.register_topic("music");
+    let publish: music::PublishFn = Arc::new(move |f: &[u8]| topic.publish(f.to_vec()));
+    let state = Arc::new(music::MusicState::new(music::music_cache_dir()).with_publisher(publish));
+    state.publish();
+    *d.music.lock().unwrap() = Some(state);
+}
+
+// ---------------------------------------------------------------- stage
+
+pub fn start_stage(d: &Daemon) {
+    let topic = d.register_topic("stage");
+    stage::migrate_stage();
+    let payload = stage_status_json();
+    topic.publish(payload.into_bytes());
+}
+
+fn stage_status_json() -> String {
+    let walls = stage::load_stage_walls();
+    serde_json::json!({
+        "available": stage::stage_engine_available(),
+        "phase": stage::read_last_stage_phase(),
+        "walls": walls,
+    })
+    .to_string()
+}
+
+pub fn stage_cli(args: &[String]) -> String {
+    match args.first().map(|s| s.as_str()) {
+        Some("models") => stage::stage_models_json(),
+        Some("available") => serde_json::json!({
+            "available": stage::stage_engine_available(),
+        })
+        .to_string(),
+        Some("status") => stage_status_json(),
+        Some("cancel") => {
+            stage::stage_cancel();
+            "ok".into()
+        }
+        Some(other) => format!("err stage: unknown subcommand {other}"),
+        None => "err stage: expected models, available, status, or cancel".into(),
+    }
+}
+
+// ---------------------------------------------------------------- tray
+
+pub fn start_tray(d: &Daemon) {
+    let backend = match tray::DbusTrayBackend::connect_session_bus() {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("toren-shell: tray disabled: {e}");
+            return;
+        }
+    };
+    let topic = d.register_topic("tray");
+    let publish: toren_shell_p2b_dbus::PublishFn = Arc::new(move |f| topic.publish(f));
+    let state = tray::TrayState::new(
+        Arc::new(backend),
+        Some(publish),
+        tray::TrayState::default_cache_dir(),
+        Arc::new(|p| Path::new(p).exists()),
+    );
+    state.initialize(false);
+    *d.tray.lock().unwrap() = Some(state);
+}
+
+// ---------------------------------------------------------------- network
+
+pub fn start_network(d: &Daemon) {
+    let backend = match net::DbusNetwork::connect_system_bus() {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("toren-shell: network disabled: {e}");
+            return;
+        }
+    };
+    let topic = d.register_topic("network");
+    let publish: toren_shell_p2b_dbus::PublishFn = Arc::new(move |f| topic.publish(f));
+    let state = Arc::new(net::NetworkState::new(Arc::new(backend), Some(publish)));
+    *d.network.lock().unwrap() = Some(state.clone());
+    register_network_calls(d, state.clone());
+    state.publish();
+}
+
+fn str_field<'a>(raw: &'a Value, key: &str) -> &'a str {
+    raw.get(key).and_then(|v| v.as_str()).unwrap_or("")
+}
+
+fn bool_field(raw: &Value, key: &str) -> bool {
+    raw.get(key).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+fn unit_ok(r: Result<(), String>) -> Result<Value, String> {
+    r.map(|()| Value::Null)
+}
+
+fn register_network_calls(d: &Daemon, state: Arc<net::NetworkState>) {
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wifiSetEnabled",
+            Arc::new(move |raw| unit_ok(s.set_wireless_enabled(bool_field(&raw, "enabled")))),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call("network.wifiScan", Arc::new(move |_| unit_ok(s.wifi_scan())));
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wifiConnect",
+            Arc::new(move |raw| {
+                unit_ok(s.wifi_connect(
+                    str_field(&raw, "ssid"),
+                    str_field(&raw, "password"),
+                    str_field(&raw, "bssid"),
+                    bool_field(&raw, "hidden"),
+                ))
+            }),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wifiDisconnect",
+            Arc::new(move |_| unit_ok(s.wifi_disconnect())),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wifiForget",
+            Arc::new(move |raw| unit_ok(s.wifi_forget(str_field(&raw, "ssid")))),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wifiSetAutoconnect",
+            Arc::new(move |raw| {
+                unit_ok(s.wifi_set_autoconnect(str_field(&raw, "ssid"), bool_field(&raw, "enabled")))
+            }),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.dnsSet",
+            Arc::new(move |raw| {
+                let servers: Vec<String> = raw
+                    .get("servers")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|x| x.as_str().map(str::to_owned))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                unit_ok(s.set_dns(str_field(&raw, "provider"), &servers))
+            }),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wgActivate",
+            Arc::new(move |raw| unit_ok(s.wg_set_active(str_field(&raw, "uuid"), true))),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wgDeactivate",
+            Arc::new(move |raw| unit_ok(s.wg_set_active(str_field(&raw, "uuid"), false))),
+        );
+    }
+    {
+        let s = state.clone();
+        d.register_call(
+            "network.wgImport",
+            Arc::new(move |raw| unit_ok(s.wg_import(str_field(&raw, "path")))),
+        );
+    }
+    {
+        let s = state;
+        d.register_call(
+            "network.wgDelete",
+            Arc::new(move |raw| unit_ok(s.wg_delete(str_field(&raw, "uuid")))),
+        );
+    }
+}
+
+// ---------------------------------------------------------------- polkit
+
+pub fn start_polkit(d: &Daemon) {
+    let topic = d.register_topic("polkit");
+    let publish: toren_shell_p2b_dbus::PublishFn = Arc::new(move |f| topic.publish(f));
+    let agent = Arc::new(pk::PolkitAgent::new(Some(publish), Arc::new(pk::PasswdLookup)));
+    let plan = pk::start_polkit(
+        std::env::var("ASURA_POLKIT_AGENT").ok().as_deref(),
+        Path::new(pk::DEFAULT_HELPER_PATH).exists(),
+    );
+    if plan.register_agent {
+        eprintln!("toren-shell: polkit D-Bus agent registration requires system authority export");
+    }
+    *d.polkit.lock().unwrap() = Some(agent.clone());
+    {
+        let a = agent.clone();
+        d.register_call(
+            "polkit.submit",
+            Arc::new(move |raw| {
+                a.submit(str_field(&raw, "password"));
+                Ok(Value::Null)
+            }),
+        );
+    }
+    {
+        let a = agent.clone();
+        d.register_call(
+            "polkit.cancel",
+            Arc::new(move |_| {
+                a.cancel_current();
+                Ok(Value::Null)
+            }),
+        );
+    }
+    agent.publish();
+}
+
+// ---------------------------------------------------------------- keyring prompter
+
+pub fn start_keyring_prompter(d: &Arc<Daemon>) {
+    let topic = d.register_topic("keyring");
+    let show_topic = topic.clone();
+    let hide_topic = topic;
+    let weak_d = Arc::downgrade(d);
+    let bus: Option<Arc<dyn kp::PrompterBus>> = kp::DbusPrompterBus::connect_session_bus()
+        .ok()
+        .map(|b| Arc::new(b) as Arc<dyn kp::PrompterBus>);
+    let mon_weak = Arc::downgrade(d);
+    let prompter = kp::Prompter::new(
+        bus,
+        Some(Arc::new(move |id, ptype, props| {
+            let mon = weak_d
+                .upgrade()
+                .map(|d| d.active_monitor())
+                .unwrap_or_default();
+            let payload = kp::build_prompt_payload(id, ptype, props, &mon);
+            if let Ok(bytes) = serde_json::to_vec(&payload) {
+                show_topic.publish(bytes);
+            }
+        })),
+        Some(Arc::new(move || hide_topic.publish(b"{}".to_vec()))),
+        Some(Arc::new(move || {
+            mon_weak
+                .upgrade()
+                .map(|d| d.active_monitor())
+                .unwrap_or_default()
+        })),
+    );
+    *d.prompter.lock().unwrap() = Some(prompter);
+}
+
+pub fn keyring_respond(d: &Daemon, cmd: &str, secret: &str) -> String {
+    kp::handle_keyring_respond(d.prompter.lock().unwrap().as_deref(), cmd, secret)
+}
+
 // ---------------------------------------------------------------- sleep / wake
 
 /// `sleep-ready`.
@@ -769,5 +1048,32 @@ mod tests {
         apply_wallpaper_frame(&d, frame("/b.png"));
         assert!(d.paint.take());
         assert_eq!(d.wall.lock().unwrap().current_wall(), "/b.png");
+    }
+
+    #[test]
+    fn stage_cli_reports_status_and_rejects_unknown() {
+        let out = stage_cli(&["available".into()]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert!(v.get("available").and_then(|x| x.as_bool()).is_some());
+        let models = stage_cli(&["models".into()]);
+        assert!(
+            models.starts_with("err stage models:") || serde_json::from_str::<Value>(&models).is_ok(),
+            "unexpected stage models output: {models}"
+        );
+        assert!(stage_cli(&[]).starts_with("err stage:"));
+        assert!(stage_cli(&["nope".into()]).starts_with("err stage:"));
+    }
+
+    #[test]
+    fn polkit_and_keyring_wire_cleanly_without_bus() {
+        let d = Daemon::new_for_test();
+        start_polkit(&d);
+        assert!(d.topic("polkit").is_some());
+        assert!(d.handle_call(r#"call polkit.submit {"id":1,"password":"x"}"#).contains(r#""ok":true"#));
+        assert!(d.handle_call(r#"call polkit.cancel {"id":2}"#).contains(r#""ok":true"#));
+        assert_eq!(
+            keyring_respond(&d, "keyring-respond 1 ok 0", "secret"),
+            "err keyring prompter not running"
+        );
     }
 }

@@ -2,7 +2,6 @@ use crate::actions::{self, menu_id};
 use crate::control::parse_bar_edge;
 use crate::crashenv::scrub_quickshell_crash_env;
 use crate::clipboard::ClipState;
-use crate::deferred;
 use crate::wiring::{self, Kick, PowerProfilesHook};
 use crate::wallpaper::WallView;
 use toren_shell_p2b_dbus::sleepwake::{SleepCycle, SuspendRegistry};
@@ -76,6 +75,11 @@ pub struct Daemon {
     pub keypress: Mutex<Option<Arc<KeypressManager>>>,
     pub clip: Mutex<Option<Arc<ClipState>>>,
     pub pp: Mutex<Option<Arc<PowerProfilesHook>>>,
+    pub music: Mutex<Option<Arc<wiring::MusicHook>>>,
+    pub network: Mutex<Option<Arc<wiring::NetworkHook>>>,
+    pub polkit: Mutex<Option<Arc<wiring::PolkitHook>>>,
+    pub tray: Mutex<Option<Arc<wiring::TrayHook>>>,
+    pub prompter: Mutex<Option<Arc<wiring::PrompterHook>>>,
     pub settings: Mutex<Option<Arc<SettingsStore>>>,
     pub paint: Kick,
     pub leds: Kick,
@@ -102,6 +106,11 @@ impl Daemon {
             keypress: Mutex::new(None),
             clip: Mutex::new(None),
             pp: Mutex::new(None),
+            music: Mutex::new(None),
+            network: Mutex::new(None),
+            polkit: Mutex::new(None),
+            tray: Mutex::new(None),
+            prompter: Mutex::new(None),
             settings: Mutex::new(None),
             paint: Kick::new(),
             leds: Kick::new(),
@@ -181,27 +190,27 @@ impl Daemon {
         wiring::start_settings(self);
         crate::keypress::start(self);
         crate::clipboard::start(self);
-        deferred::start_tray(self);
+        wiring::start_tray(self);
         crate::weather::start(self);
-        deferred::start_music(self);
+        wiring::start_music(self);
         crate::calendar::start_calendar(self);
         wiring::start_power_profiles(self);
-        deferred::start_network(self);
+        wiring::start_network(self);
         let _ = crate::nightlight::start(self);
         {
             let d = self.clone();
             thread::spawn(move || wiring::watch_sun_mode(d));
         }
         crate::osd::start_osd(self);
-        deferred::start_keyring_prompter(self);
+        wiring::start_keyring_prompter(self);
         crate::session::start_session(self);
-        deferred::start_polkit(self);
+        wiring::start_polkit(self);
         crate::updates::start_updates(self);
         {
             let d = self.clone();
             thread::spawn(move || wiring::paint_worker(d));
         }
-        deferred::start_stage(self);
+        wiring::start_stage(self);
         {
             let d = self.clone();
             thread::spawn(move || wiring::watch_wallpaper(d));
@@ -239,7 +248,7 @@ impl Daemon {
         if cmd.starts_with("keyring-respond") {
             let mut secret = String::new();
             let _ = reader.read_line(&mut secret);
-            let reply = deferred::keyring_respond(&cmd, secret.trim_end_matches(['\r', '\n']));
+            let reply = wiring::keyring_respond(self, &cmd, secret.trim_end_matches(['\r', '\n']));
             let mut conn = reader.into_inner();
             let _ = writeln!(conn, "{reply}");
             return;
@@ -444,7 +453,7 @@ impl Daemon {
                 2 => self.hub(&args[0], &args[1]),
                 _ => "err hub: expected open [section] or close".into(),
             },
-            "stage" => deferred::stage_cli(&args),
+            "stage" => wiring::stage_cli(&args),
             "theme" => wiring::theme_cli(self, &args),
             "gtk" => wiring::gtk_cli(&args),
             "reload" => self.reload(),
@@ -1065,9 +1074,10 @@ mod tests {
     }
 
     #[test]
-    fn deferred_handlers_do_not_fake_success() {
+    fn wired_handlers_refuse_cleanly_when_unready() {
         let d = Daemon::new_for_test();
-        assert!(d.dispatch("stage status").contains("not implemented yet"));
+        assert!(d.dispatch("stage bogus").starts_with("err stage:"));
+        assert!(wiring::keyring_respond(&d, "keyring-respond 1 ok 0", "").starts_with("err "));
         // wired, but with no settings store or sleep guard they must refuse
         for cmd in ["theme Default", "barstyle foo", "sleep-ready", "suspend"] {
             let got = d.dispatch(cmd);
