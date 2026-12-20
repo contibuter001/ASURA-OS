@@ -37,6 +37,7 @@ impl TopicSubscriber {
         let deadline = std::time::Instant::now() + timeout;
         loop {
             if let Some(f) = g.frames.pop_front() {
+                self.cv.notify_one();
                 return Some(f);
             }
             if g.done {
@@ -52,7 +53,12 @@ impl TopicSubscriber {
     }
 
     pub fn try_recv(&self) -> Option<Vec<u8>> {
-        self.inner.lock().unwrap().frames.pop_front()
+        let mut g = self.inner.lock().unwrap();
+        let f = g.frames.pop_front();
+        if f.is_some() {
+            self.cv.notify_one();
+        }
+        f
     }
 
     fn push_coalesced(&self, frame: Vec<u8>) {
