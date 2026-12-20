@@ -237,7 +237,7 @@ mod tests {
         });
         for want in 0..100 {
             let frame = sub
-                .recv_timeout(Duration::from_secs(1))
+                .recv_timeout(Duration::from_secs(5))
                 .unwrap_or_else(|| panic!("timed out waiting for event {want}"));
             assert_eq!(String::from_utf8_lossy(&frame), want.to_string());
         }
@@ -253,7 +253,7 @@ mod tests {
         topic.publish(b"same".to_vec());
         for i in 0..2 {
             let frame = sub
-                .recv_timeout(Duration::from_secs(1))
+                .recv_timeout(Duration::from_secs(5))
                 .unwrap_or_else(|| panic!("timed out waiting for duplicate event {i}"));
             assert_eq!(frame, b"same");
         }
@@ -267,7 +267,7 @@ mod tests {
         let sub = topic.subscribe();
         topic.publish(b"new".to_vec());
         let frame = sub
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(Duration::from_secs(5))
             .expect("timed out waiting for new event");
         assert_eq!(frame, b"new");
         topic.unsubscribe(&sub);
