@@ -5,10 +5,10 @@
 # A command belongs here only when the caller really degrades visibly without it.
 # A command that is simply needed belongs in release/deps.d/<lane>.deps instead.
 toren-clamshell       # gated by command -v in session/hyprland/lid.conf
-toren-power           # unbuilt helper, gated by PATH check in cputune.go and CONTRACT.md
+toren-power           # unbuilt helper, gated by PATH check in cputune.rs and CONTRACT.md
 toren-docker          # gated by Stash.dockerState and stash-cobalt-server.sh
 toren-cursor-track    # gated by command -v in toren-cmd-studiorecord
-snapper                # Btrfs/snapper rollback in import_apply.go
+snapper                # Btrfs/snapper rollback in import_apply.rs
 steamcmd               # Steam workshop downloads in wallpaper-ui
 checkupdates           # Arch checkupdates fallback in Updates.qml
 kitty                  # terminal emulator fallback in qsbar
@@ -23,7 +23,7 @@ uv                     # Python package runner in toren-stage
 usbreset               # USB audio reset helper in toren-restart-audio
 docker                 # Docker engine in stash-cobalt-server.sh
 makoctl                # Mako notification daemon fallback in qsbar
-matugen                # Material theme generator fallback in schemes.go
+matugen                # Material theme generator fallback in schemes.rs
 nautilus               # GNOME Files fallback in CapturePopout.qml and Remotes.qml
 nvibrant               # NVIDIA digital vibrance tool in Devices.qml
 nvidia-smi             # NVIDIA System Management Interface in StatsFeed/GpuPage
@@ -36,7 +36,7 @@ swayidle               # idle management daemon in session/runit/services/toren-
 swaybg                 # Wayland wallpaper client, gated by command -v in session/hyprland/autostart.conf
 tlp                    # TLP power management utility, gated by LookPath in toren-sysd
 xbps-install           # Void Linux package installer, gated by LookPath in toren-sysd
-xbps-query             # Void Linux package query tool, gated in pkg.go
+xbps-query             # Void Linux package query tool, gated in pkg.rs
 zed                    # code editor, gated in toren-app
 bsdtar                 # archive extraction fallback, gated in stash-install.sh
 cava                   # audio visualizer, gated by command -v in QML
@@ -44,13 +44,13 @@ hypridle               # idle management daemon, optional on Void
 hyprpicker             # color picker tool, gated by have/command -v
 ddcutil                # external monitor DDC/CI control, gated in Devices.qml
 gtk-update-icon-cache  # icon cache updater, gated in toren-cmd-folders
-openrgb                # RGB lighting controller, gated by LookPath in lighting.go
-pamu2fcfg              # FIDO2 passkey enrolment helper from pam-u2f, gated by LookPath in passkey.go
+openrgb                # RGB lighting controller, gated by LookPath in lighting.rs
+pamu2fcfg              # FIDO2 passkey enrolment helper from pam-u2f, gated by LookPath in passkey.rs
 plocate                # fast file search, gated in Find.qml
 powerprofilesctl       # power profiles daemon client, gated in toren-cmd-game-mode
 qalc                   # calculator engine, gated in toren-cmd-calc
 toren-motion          # recording motion helper, gated in scripts
-secret-tool            # Secret service credential helper, gated in ssh.go
+secret-tool            # Secret service credential helper, gated in ssh.rs
 songrec                # song recognition utility, gated in toren-cmd-songrec
 tesseract              # OCR engine in toren-cmd-ocr
 voxtype                # speech recognition engine, gated by voiceEngine

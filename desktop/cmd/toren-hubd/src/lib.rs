@@ -7,7 +7,6 @@ pub mod clipboard;
 pub mod config;
 pub mod cputune;
 pub mod daemonclient;
-pub mod deferred;
 pub mod desktop;
 pub mod desktop_enum;
 pub mod env;
@@ -75,19 +74,19 @@ pub fn run(args: &[String]) -> i32 {
         "wm" => finish(wm::run_wm(&args[1..])),
         "outputs" => finish(outputs::run_outputs(&args[1..])),
         "lock" => finish(lock::run_lock(&args[1..])),
-        "gpu" => finish(deferred::run_gpu(&args[1..])),
-        "cpu" => finish(deferred::run_cpu(&args[1..])),
-        "lighting" => finish(deferred::run_lighting(&args[1..])),
+        "gpu" => finish(gpu::run_gpu(&args[1..])),
+        "cpu" => finish(cputune::run_cpu(&args[1..])),
+        "lighting" => finish(lighting::run_lighting(&args[1..])),
         "voxtype" => finish(util::unavailable(
             "voxtype",
             "dictation needs the voxtype engine, which Toren does not ship",
             &args[1..],
         )),
-        "rice" => finish(deferred::run_rice(&args[1..])),
-        "fastfetch" => finish(deferred::run_fastfetch(&args[1..])),
+        "rice" => finish(rice::run_rice(&args[1..])),
+        "fastfetch" => finish(fastfetch::run_fastfetch(&args[1..])),
         "profile" => finish(profile::run_profile(&args[1..])),
         "reload-cover" => finish(reloadcover::run_reload_cover(&args[1..])),
-        "import" => finish(deferred::run_import(&args[1..])),
+        "import" => finish(import::run_import(&args[1..])),
         "palette-bridge" => finish(palettebridge::run_palette_bridge(&args[1..])),
         "share" => finish(sharestatus::run_share(&args[1..])),
         "clipboard" => finish(clipboard::run_clipboard(&args[1..])),
@@ -172,10 +171,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn deferred_commands_error() {
-        for cmd in ["gpu", "cpu", "lighting", "rice", "fastfetch", "import"] {
-            let code = run(&[cmd.into()]);
-            assert_eq!(code, 1, "{cmd} should fail as deferred");
+    fn phase2_commands_are_wired() {
+        for cmd in ["lighting", "rice", "fastfetch", "import"] {
+            let code = run(&[cmd.into(), "bogus-subcommand".into()]);
+            assert_eq!(code, 1, "{cmd} should reject bogus subcommand");
+        }
+        // `gpu` and `cpu` report missing optional helpers (0) or reject bogus subcommands (1).
+        for cmd in ["gpu", "cpu"] {
+            let code = run(&[cmd.into(), "bogus-subcommand".into()]);
+            assert!(code == 0 || code == 1, "unexpected {cmd} exit {code}");
         }
     }
 }

@@ -32,7 +32,7 @@ runs:
       with:
         toolchain: stable
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@v5
       with:
         path: |
           ${{ runner.temp }}/toren-iso/xbps-cache
