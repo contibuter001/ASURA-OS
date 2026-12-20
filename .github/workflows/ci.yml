@@ -417,10 +417,8 @@ jobs:
     name: Packages — build, sign and publish
     needs:
       [
-        go-hardware,
-        go-desktop,
-        go-version-check,
         rust,
+        store,
         cli-smoke,
         session-tests,
         hyprland-config,
