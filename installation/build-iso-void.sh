@@ -655,7 +655,8 @@ echo "build-iso-void: building Toren control binaries..."
 	git config --global --add safe.directory '*' 2>/dev/null || true
 
 	RUST_TARGET=$(mktemp -d)
-	trap 'rm -rf "$RUST_TARGET" "$STORE_TARGET"' EXIT INT TERM
+	STORE_TARGET=""
+	trap 'rm -rf "$RUST_TARGET" "${STORE_TARGET:-}"' EXIT INT TERM
 	cargo build --release --locked \
 		--manifest-path "$REPO_ROOT/Cargo.toml" \
 		--target-dir "$RUST_TARGET" \

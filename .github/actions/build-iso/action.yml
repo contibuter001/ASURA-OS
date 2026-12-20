@@ -29,6 +29,8 @@ runs:
   using: composite
   steps:
     - uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: stable
 
     - uses: actions/cache@v4
       with:
@@ -59,7 +61,8 @@ runs:
       # shell: bash here is bash -eo pipefail, so the build's own exit status
       # counts, not tee's. The log is what ci.yml shows on a failure.
       run: |
-        sudo env "PATH=$PATH" ASURA_VERSION="$ASURA_VERSION" installation/build-iso-void.sh "$RUNNER_TEMP/toren-iso" 2>&1 |
+        rustup default stable
+        sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" ASURA_VERSION="$ASURA_VERSION" installation/build-iso-void.sh "$RUNNER_TEMP/toren-iso" 2>&1 |
           tee "$RUNNER_TEMP/iso-build.log"
         sudo chmod -R a+rwX "$RUNNER_TEMP/toren-iso/xbps-cache" "$RUNNER_TEMP/toren-iso/xbps-static" 2>/dev/null || true
 
