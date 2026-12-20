@@ -28,12 +28,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v6
-      with:
-        go-version-file: system/hardware/go.mod
-        cache-dependency-path: |
-          system/hardware/go.mod
-          desktop/go.mod
+    - uses: dtolnay/rust-toolchain@stable
 
     - uses: actions/cache@v4
       with:

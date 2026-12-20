@@ -49,10 +49,7 @@ And, for anything that is not documentation:
       under `/usr/bin/`, payload under `/usr/share/toren/`, runit services under `/etc/sv/`
       (`system/runit/`), and other configuration under `/etc/` (`installation/apply-repo.sh`)
 - [ ] Every new setting has exactly one owning tool
-- [ ] `gofmt -l .` is empty in both `desktop/` and `system/hardware/` (each is its own module;
-      there is no `go.mod` at the repository root)
-- [ ] `(cd desktop && go vet ./... && go test ./...)` and
-      `(cd system/hardware && go vet ./... && go test ./...)` are clean
+- [ ] `(cd rust && cargo fmt --all --check && cargo test --workspace --locked)` is clean
 - [ ] `glib-compile-schemas --strict --dry-run shell/` is clean (the schemas are
       `shell/org.toren.shell.gschema.xml` and `shell/org.toren.desktop.gschema.xml`)
 - [ ] `sh shell/shell_test.sh`, `sh session/session_test.sh`, `sh session/greeter_test.sh`,

@@ -55,7 +55,7 @@ relative to this directory.
 ## Settings & Standalone Applications
 
 - [`hub-backend.md`](hub-backend.md): `toren-hubd` Settings data plane (`desktop/cmd/toren-hubd`) and the compositor settings it renders.
-- [`store.md`](store.md): Toren Software Store: showroom UI (`shell/store/`), XBPS integration, and polkit privilege escalation (`desktop/cmd/toren-store`).
+- [`store.md`](store.md): Toren Software Store: Rust data plane (`desktop/cmd/toren-store`), showroom UI (`shell/store/`), XBPS integration, and polkit privilege escalation.
 - [`agent.md`](agent.md): Coding-assistant harness `toren-agent` (`desktop/cmd/toren-agent`), skill suites, and the knowledge vault.
 
 ---

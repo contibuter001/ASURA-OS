@@ -14,32 +14,26 @@ concurrency:
 
 jobs:
   suite:
-    name: Nightly — Go, contract & installer tests
-    timeout-minutes: 20
+    name: Nightly — Rust, contract & installer tests
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            desktop/go.mod
-            desktop/go.sum
-            system/hardware/go.mod
-            system/hardware/go.sum
-      - name: Hardware Go tests
-        working-directory: system/hardware
-        run: go test -race ./...
-      - name: Desktop Go tests
-        working-directory: desktop
-        run: go test -race ./...
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libgdk-pixbuf-2.0-dev zlib1g-dev
+      - name: Rust workspace tests
+        working-directory: rust
+        run: cargo test --workspace --locked
       - name: Installer & ISO script tests
         run: |
           sh installation/build-iso-void_test.sh
           sh installation/toren-installer_test.sh
           sh installation/apply-repo_test.sh
       - name: Contract test suite
-        run: sh tests/contract/run.sh
+        run: sh tests/contract/run.sh --no-cargo
 
   xbps-e2e:
     name: Nightly — signed XBPS repo E2E

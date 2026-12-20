@@ -2,9 +2,10 @@
 pkgname=toren-prowl
 version=0.2.0
 revision=1
-build_style=go
-go_import_path="github.com/Toren-Linux/prowl"
-go_package="./cmd/toren-prowl"
+build_style=cargo
+# The standalone repository is a root Rust crate (Cargo.toml and src/main.rs
+# at its top level); cargo install builds and installs the toren-prowl binary.
+make_install_args="--path . --bin toren-prowl"
 short_desc="Project search for AI coding tools, with secrets masked"
 maintainer="Toren Linux <dev@torenos.dev>"
 license="GPL-3.0-only"

@@ -56,11 +56,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0 # the package version counts the branch's commits
 
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.sum
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Stage everything an update installs
         run: |

@@ -5,7 +5,7 @@ Toren Store is the package and customization showroom window and CLI data plane 
 The canonical standalone repository is hosted at **[github.com/Toren-Linux/toren-store](https://github.com/Toren-Linux/toren-store)**.
 The tree in this repository keeps byte-identical mirrors of the standalone store:
 
-- `desktop/cmd/toren-store/` mirrors `cmd/toren-store/`
+- `desktop/cmd/toren-store/` mirrors `cmd/toren-store/` (a Rust crate mirror)
 - `shell/store/` and `shell/store.qml` mirror `ui/`
 - `desktop/catalog/` mirrors `catalog/`
 
@@ -13,7 +13,7 @@ CI parity is checked by `.github/workflows/store-sync.yml` on pushes and pull re
 
 | Component                     | Path                                                            | Function                                                                                   |
 | ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `toren-store` (`toren-store`) | `desktop/cmd/toren-store` (binary `/usr/bin/toren-store`)       | The Go data plane: catalogue, search, check, install, remove, open, settings.              |
+| `toren-store` (`toren-store`) | `desktop/cmd/toren-store` (binary `/usr/bin/toren-store`)       | The Rust data plane: catalogue, search, check, install, remove, open, settings.            |
 | Store Window                  | `shell/store.qml`, `shell/store/` (`/usr/share/toren/shell/store.qml`, `/usr/share/toren/shell/store/`) | Quickshell showroom window: discover stage, search shelf, product overlays. The launcher and `toren-store open` both start `/usr/share/toren/shell/store.qml`. |
 | Catalog                       | `desktop/catalog/` (`/usr/share/toren/store/catalog/`)          | Local catalogue JSON (`plugins/`, `themes/`). Updated without recompilation. |
 | Launcher                      | `session/toren-store` (`/usr/share/toren/session/toren-store`)  | Starts the store window under a single-instance lock.                                      |
@@ -93,7 +93,8 @@ Every freshly built catalog computes a deterministic revision hash (SHA-256 over
 
 ```sh
 # Data plane verification
-cd desktop && gofmt -l cmd/toren-store && go vet ./cmd/toren-store && go test ./cmd/toren-store
+cargo fmt --manifest-path desktop/cmd/toren-store/Cargo.toml --check
+cargo test --manifest-path desktop/cmd/toren-store/Cargo.toml --locked
 
 # UI logic verification
 node --test shell/store/lib/store.test.mjs

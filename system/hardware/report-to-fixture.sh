@@ -78,5 +78,5 @@ print(f"Fixture name: {name}")
 EOF
 
 echo "Running match check to compute matched layers..."
-cd "$REPO_ROOT/system/hardware"
-go test -count=1 ./quirks -run TestMachineFixtures -v || true
+cd "$REPO_ROOT/rust"
+cargo test -p toren-hardware --test ported -- --nocapture 2>/dev/null || true

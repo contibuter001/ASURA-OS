@@ -430,11 +430,11 @@ fi
 # so the wrapper set an override onto a path that resolves nowhere, and the Hub
 # started against an empty settings catalogue.
 #
-# The two paths are written in two languages, which is exactly how they came
+# The two paths are written in two places, which is exactly how they came
 # apart, so they are compared rather than trusted.
 hub_schema=$(grep -o 'ASURA_SCHEMA_DIR:-[^}]*' "$REPO_ROOT/session/toren-hub" |
     sed 's/.*:-//')
-tool_schema=$(grep -o 'const settingsDir = "[^"]*"'     "$REPO_ROOT/desktop/cmd/toren/config.go" | sed 's/.*"\(.*\)"/\1/')
+tool_schema=$(grep -o 'const SETTINGS_DIR: &str = "[^"]*"' "$REPO_ROOT/rust/crates/toren/src/config.rs" | sed 's/.*"\(.*\)"/\1/')
 rc=0
 if [ -z "$hub_schema" ] || [ "$hub_schema" != "$tool_schema" ]; then
     echo "  hub exports:   ${hub_schema:-<none>}"

@@ -27,7 +27,7 @@ The build workflow is driven by `packaging/xbps/build-repo.sh`.
 
 ### Package Build Pipeline
 
-1. **Compilation**: `installation/apply-repo.sh` compiles the Go tools with `go build` from `desktop/cmd/` (`toren`, `toren-store`, `tpm`, the daemons, and the VM helpers). `packaging/xbps/build-prowl.sh` builds `toren-prowl` with `-trimpath -ldflags="-s -w"`.
+1. **Compilation**: `installation/apply-repo.sh` builds the Rust control binaries with `cargo` from `rust/` (`toren`, `tpm`, the daemons, and the VM helpers), plus `toren-store` from its mirrored/standalone Rust crate and `toren-prowl` from its Rust crate.
 2. **Directory Staging**: Files are placed into target staging roots following Void filesystem hierarchy (`/usr/bin/`, `/usr/share/toren/`, `/etc/sv/`). `build-repo.sh` refuses a stage missing `usr/bin/toren`, `usr/bin/toren-session`, `usr/bin/toren-prowl`, `usr/share/toren/session/toren-activate`, `usr/share/toren/shell-desktop/shell.qml`, `usr/share/toren/hyprland/hyprland.lua`, `usr/share/toren/hyprland/hyprland.conf`, or `usr/share/toren/migrations`. `usr/bin/toren`, `usr/bin/toren-session`, `usr/bin/toren-prowl`, and `usr/share/toren/session/toren-activate` must be executable.
 3. **Metadata Specification** (from `build-repo.sh`):
    - `architecture`: `x86_64`

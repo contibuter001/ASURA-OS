@@ -183,7 +183,7 @@ hardware profile for your specific machine, and an updater that can roll back.
 | Desktop services | pipewire + wireplumber, tlp, NetworkManager, seatd                                                                                                                                        |
 | Portals          | `xdg-desktop-portal-hyprland` + `-gtk`, and `-lxqt` for Secret interface                                                                                                                  |
 | Package manager  | XBPS, with first-party repository `toren-xbps-repo`, plus `tpm` package manager frontend                                                                                                  |
-| Software Store   | [Toren Store](https://github.com/Toren-Linux/toren-store) — Graphical showroom window & Go data plane (`toren-store`), multi-provider XBPS/plugin/theme catalogue                         |
+| Software Store   | [Toren Store](https://github.com/Toren-Linux/toren-store) — Graphical showroom window & Rust data plane (`toren-store`), multi-provider XBPS/plugin/theme catalogue                         |
 | Login & lock     | [Toren Lock](https://github.com/Toren-Linux/toren-lock) — the default lock screen: a static-wallpaper Quickshell surface, vendored at `session/toren-lock/`, also used by the login screen             |
 | Resource Monitor | `btop` — Real-time telemetry, process manager & task manager with Toren adaptive color theming                                                                                            |
 | Agent layer      | OpenCode with the Toren skills wired in (`toren-agent`)                                                                                                                                   |

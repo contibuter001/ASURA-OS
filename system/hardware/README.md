@@ -146,9 +146,10 @@ cheapest. It needs one machine and no code.
 
 ## Detection order
 
-The probes live in [`probe/`](probe/) in this directory (`dmi.go`, `pci.go`, `usb.go`,
-`acpi.go`, `edid.go`, and `devicetree.go`). `toren hardware`
-(`desktop/cmd/toren/hardware.go`) drives them and merges a present device tree onto
+The probes now live in the Rust `toren-hardware` crate
+(`rust/crates/toren-hardware/src/probe/`: `dmi.rs`, `pci.rs`, `usb.rs`,
+`acpi.rs`, `edid.rs`, and `devicetree.rs`). `toren hardware`
+(`rust/crates/toren/src/hardware.rs`) drives them and merges a present device tree onto
 empty match-key fields, so DMI wins where both answer. Device tree is not its own step in
 `matching.probe_order`. [`docs/hardware-detection.md`](../../docs/hardware-detection.md)
 is their implementation record. The order below is `matching.probe_order` in

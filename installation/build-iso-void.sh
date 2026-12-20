@@ -26,7 +26,6 @@ else
 	ISO_NAME=toren-linux-x86_64
 fi
 ISO_TITLE="Toren Linux x86_64"
-export GOWORK=off
 
 # Pinned binary versions and checksum verification file
 OPENCODE_VERSION="2.2.6"
@@ -650,45 +649,44 @@ GDK_BACKEND=wayland
 MOZ_ENABLE_WAYLAND=1
 EOF
 
-# Build and copy Toren Go control binaries into include tree
-echo "build-iso-void: building Toren Go binaries..."
+# Build and copy Toren control binaries into include tree (all Rust)
+echo "build-iso-void: building Toren control binaries..."
 (
-	export GOWORK=off
-	export GOFLAGS="-buildvcs=false"
 	git config --global --add safe.directory '*' 2>/dev/null || true
-	cd "$REPO_ROOT/desktop"
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren" ./cmd/toren
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-sysd" ./cmd/toren-sysd
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-userd" ./cmd/toren-userd
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-hubd" ./cmd/toren-hubd
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-shell" ./cmd/toren-shell
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-wallpaper" ./cmd/toren-wallpaper
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/tpm" ./cmd/tpm
-	CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-agent" ./cmd/toren-agent
-	# Build Toren Store (prioritizing standalone repository https://github.com/Toren-Linux/toren-store)
+
+	RUST_TARGET=$(mktemp -d)
+	trap 'rm -rf "$RUST_TARGET" "$STORE_TARGET"' EXIT INT TERM
+	cargo build --release --locked \
+		--manifest-path "$REPO_ROOT/rust/Cargo.toml" \
+		--target-dir "$RUST_TARGET" \
+		-p toren -p toren-sysd -p toren-userd -p tpm \
+		-p toren-agent -p toren-hubd -p toren-shell -p toren-wallpaper
+	for b in toren toren-sysd toren-userd toren-hubd toren-shell toren-wallpaper tpm toren-agent; do
+		cp "$RUST_TARGET/release/$b" "$INCLUDE_DIR/usr/bin/$b"
+	done
+
+	# Build Toren Store as Rust, prioritizing the standalone repository
+	# (https://github.com/Toren-Linux/toren-store); otherwise use the in-tree
+	# mirror crate under desktop/cmd/toren-store.
 	STORE_SRC="${TOREN_STORE_SRC:-${ASURA_STORE_SRC:-}}"
-	if [ -z "$STORE_SRC" ]; then
-		if [ -d "$REPO_ROOT/../toren-store" ]; then
-			STORE_SRC="$REPO_ROOT/../toren-store"
-		fi
+	if [ -z "$STORE_SRC" ] && [ -d "$REPO_ROOT/../toren-store" ]; then
+		STORE_SRC="$REPO_ROOT/../toren-store"
 	fi
-	if [ -n "$STORE_SRC" ] && [ -d "$STORE_SRC/cmd/toren-store" ]; then
-		echo "build-iso-void: building toren-store from standalone repo ($STORE_SRC)..."
-		( cd "$STORE_SRC/cmd/toren-store" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$INCLUDE_DIR/usr/bin/toren-store" . )
-		if [ -d "$STORE_SRC/catalog" ]; then
-			mkdir -p "$INCLUDE_DIR/usr/share/toren/store/catalog"
-			cp -r "$STORE_SRC/catalog"/* "$INCLUDE_DIR/usr/share/toren/store/catalog/" 2>/dev/null || true
-		fi
-	elif [ -n "$STORE_SRC" ] && [ -d "$STORE_SRC/cmd/toren-store" ]; then
-		echo "build-iso-void: building toren-store from standalone repo ($STORE_SRC)..."
-		( cd "$STORE_SRC/cmd/toren-store" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$INCLUDE_DIR/usr/bin/toren-store" . )
-		if [ -d "$STORE_SRC/catalog" ]; then
-			mkdir -p "$INCLUDE_DIR/usr/share/toren/store/catalog"
-			cp -r "$STORE_SRC/catalog"/* "$INCLUDE_DIR/usr/share/toren/store/catalog/" 2>/dev/null || true
-		fi
+	STORE_ROOT=""
+	if [ -n "$STORE_SRC" ] && [ -f "$STORE_SRC/cmd/toren-store/Cargo.toml" ]; then
+		STORE_ROOT="$STORE_SRC"
+		STORE_MANIFEST="$STORE_ROOT/cmd/toren-store/Cargo.toml"
+		echo "build-iso-void: building toren-store from standalone repo ($STORE_ROOT)..."
 	else
+		STORE_MANIFEST="$REPO_ROOT/desktop/cmd/toren-store/Cargo.toml"
 		echo "build-iso-void: building toren-store from desktop tree..."
-		CGO_ENABLED=0 go build -o "$INCLUDE_DIR/usr/bin/toren-store" ./cmd/toren-store
+	fi
+	STORE_TARGET=$(mktemp -d)
+	cargo build --release --locked --manifest-path "$STORE_MANIFEST" --target-dir "$STORE_TARGET"
+	cp "$STORE_TARGET/release/toren-store" "$INCLUDE_DIR/usr/bin/toren-store"
+	if [ -n "$STORE_ROOT" ] && [ -d "$STORE_ROOT/catalog" ]; then
+		mkdir -p "$INCLUDE_DIR/usr/share/toren/store/catalog"
+		cp -r "$STORE_ROOT/catalog"/* "$INCLUDE_DIR/usr/share/toren/store/catalog/" 2>/dev/null || true
 	fi
 
 	# Build Prowl from its standalone org repository (https://github.com/Toren-Linux/Toren-prowl).

@@ -7,7 +7,8 @@
 #   REPO           an TOREN-OS checkout (toren update passes the one it pulled)
 #   ROOT           the system to apply to (default /); a directory for tests
 #   --no-packages  do not install packages new in system/packages-void.yaml
-#   --no-build     do not rebuild the Go tools
+#   --no-build     do not rebuild the control binaries (the Rust workspace
+#                  tools, toren-store, toren-prowl)
 #
 # Runs as root. Mirrors the repository-to-system copies in
 # installation/build-iso-void.sh; installation/apply-repo_test.sh fails if the
@@ -230,38 +231,67 @@ for svc in "$REPO"/system/runit/services/*; do
 	[ -f "$ROOT/etc/sv/$name/run" ] && chmod +x "$ROOT/etc/sv/$name/run"
 done
 
-# ── The Go tools ────────────────────────────────────────────────────────────
+# ── The control binaries ───────────────────────────────────────────────────
 if [ "$BUILD" -eq 1 ]; then
-	if command -v go >/dev/null 2>&1; then
-		log "building the Go tools"
-		out=$(mktemp -d)
-		(
-			cd "$REPO/desktop"
-			export GOWORK=off GOFLAGS=-buildvcs=false CGO_ENABLED=0
-			go build -o "$out/" ./cmd/toren ./cmd/toren-sysd ./cmd/toren-userd ./cmd/toren-hubd \
-				./cmd/toren-shell ./cmd/toren-wallpaper ./cmd/tpm ./cmd/toren-store ./cmd/toren-agent
-			# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as
-			# in the ISO build. The helper finds $TOREN_PROWL_SRC, a checkout
-			# beside this one, or a fresh clone. Offline with none of them, it
-			# leaves the binary as it is.
-			sh "$REPO/packaging/xbps/build-prowl.sh" "$out" ||
-				echo "apply-repo: toren-prowl did not build; keeping the installed one" >&2
-		) && for b in "$out"/*; do
+	out=$(mktemp -d)
+	target=$(mktemp -d)
+	if command -v cargo >/dev/null 2>&1; then
+		log "building the control binaries (Rust workspace)"
+		if [ -f "$REPO/rust/Cargo.toml" ]; then
+			if (
+				cd "$REPO/rust"
+				cargo build --release --locked --target-dir "$target" \
+					-p toren -p toren-sysd -p toren-userd -p tpm \
+					-p toren-agent -p toren-hubd -p toren-shell -p toren-wallpaper
+			); then
+				for b in toren toren-sysd toren-userd toren-hubd toren-shell toren-wallpaper tpm toren-agent; do
+					[ -f "$target/release/$b" ] && cp -f "$target/release/$b" "$out/$b"
+				done
+			else
+				log "the Rust control-tool build failed; those tools are unchanged"
+			fi
+		else
+			log "rust/Cargo.toml is missing; control tools are unchanged"
+		fi
+		if [ -f "$REPO/desktop/cmd/toren-store/Cargo.toml" ]; then
+			log "building toren-store"
+			if cargo build --release --locked \
+				--manifest-path "$REPO/desktop/cmd/toren-store/Cargo.toml" \
+				--target-dir "$target" &&
+				[ -f "$target/release/toren-store" ]; then
+				cp -f "$target/release/toren-store" "$out/toren-store"
+			else
+				log "the toren-store build failed; the installed one is unchanged"
+			fi
+		else
+			log "desktop/cmd/toren-store/Cargo.toml is missing; toren-store is unchanged"
+		fi
+		# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as
+		# in the ISO build. The helper finds $TOREN_PROWL_SRC, a checkout
+		# beside this one, or a fresh clone. Offline with none of them, it
+		# leaves the binary as it is.
+		sh "$REPO/packaging/xbps/build-prowl.sh" "$out" ||
+			log "toren-prowl did not build; the installed one is unchanged"
+	else
+		log "cargo is not installed; control binaries are unchanged"
+	fi
+	if [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
+		for b in "$out"/*; do
 			# Replace by rename: a running daemon keeps its old binary until it restarts.
 			install -m 0755 "$b" "$ROOT/usr/bin/.$(basename "$b").new"
 			mv -f "$ROOT/usr/bin/.$(basename "$b").new" "$ROOT/usr/bin/$(basename "$b")"
-		done || log "the Go build failed; the installed tools are unchanged"
-		rm -rf "$out"
-		for f in "$ROOT/usr/share/toren/session"/toren-*; do
-			[ -e "$f" ] || continue
-			base=$(basename "$f")
-			if [ -x "$f" ] && [ ! -e "$ROOT/usr/bin/$base" ]; then
-				ln -sf "/usr/share/toren/session/$base" "$ROOT/usr/bin/$base"
-			fi
 		done
 	else
-		log "go is not installed; the Go tools are unchanged"
+		log "no control binaries were built; the installed tools are unchanged"
 	fi
+	rm -rf "$out" "$target"
+	for f in "$ROOT/usr/share/toren/session"/toren-*; do
+		[ -e "$f" ] || continue
+		base=$(basename "$f")
+		if [ -x "$f" ] && [ ! -e "$ROOT/usr/bin/$base" ]; then
+			ln -sf "/usr/share/toren/session/$base" "$ROOT/usr/bin/$base"
+		fi
+	done
 fi
 
 # ── Packages new in the manifest ────────────────────────────────────────────

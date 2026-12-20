@@ -1,14 +1,14 @@
 #!/bin/sh
-# Offline Go-vs-Rust CLI parity for the eight Toren control binaries.
+# Offline Rust CLI smoke/parity harness for the eight Toren control binaries.
 #
 #   sh tests/rust-parity.sh              build/use Rust bins, smoke-check them
-#   sh tests/rust-parity.sh --go         also build/use Go bins and compare
 #   sh tests/rust-parity.sh --no-build   reuse binaries already in the target dirs
 #
 # Environment:
 #   TOREN_RUST_TARGET   cargo --target-dir (default /tmp/toren-parity-rust)
-#   TOREN_GO_BIN        directory of Go binaries (default /tmp/toren-parity-go)
-#   TOREN_PARITY_GO=1   same as --go
+#
+# Legacy --go/TOREN_PARITY_GO is accepted but skipped now that the Go sources
+# have been removed.
 #
 # Safe to run on a live machine: every command runs in a throwaway HOME and
 # XDG tree, hyprctl and gsettings are blocked, and the script never starts a
@@ -46,6 +46,10 @@ done
 
 if [ "${TOREN_PARITY_GO:-}" = 1 ]; then
 	WANT_GO=1
+fi
+if [ "$WANT_GO" -eq 1 ]; then
+	log "Go sources removed; --go comparison skipped"
+	WANT_GO=0
 fi
 
 fail=0
@@ -177,20 +181,7 @@ build_rust() {
 }
 
 build_go() {
-	need go
-	log "building Go binaries into $TOREN_GO_BIN (offline)"
-	mkdir -p "$TOREN_GO_BIN"
-	for b in $BINS; do
-		if (
-			cd "$ROOT/desktop"
-			export GOWORK=off GOFLAGS=-mod=readonly GOPROXY=off CGO_ENABLED=0
-			go build -o "$TOREN_GO_BIN/$b" "./cmd/$b"
-		); then
-			ok "go build ./cmd/$b"
-		else
-			bad "go build ./cmd/$b failed"
-		fi
-	done
+	log "Go sources removed; skipping Go build"
 }
 
 check_help_version() {

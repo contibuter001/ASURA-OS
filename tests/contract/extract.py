@@ -89,7 +89,7 @@ DEFAULT_EXCLUDES = [
     "tests/**",
 ]
 
-SCAN_ROOTS = ["shell", "session", "system/helpers", "desktop", "system/hardware", "apps", "release/mkdeb"]
+SCAN_ROOTS = ["shell", "session", "system/helpers", "desktop", "system/hardware", "apps", "release/mkdeb", "rust/crates"]
 
 
 @dataclass
@@ -582,6 +582,27 @@ def scan_go(rel: str, text: str, out: ScanResult) -> None:
         names.add(m.group(1))
 
 
+
+_RS_EXEC = re.compile(r'\bCommand::new\(\s*"([^"\\]+)"')
+_RS_ARG = re.compile(r'\.arg\(\s*"([^"\\]+)"')
+
+
+def scan_rust(rel: str, text: str, out: ScanResult) -> None:
+    starts = jslex.line_starts(text)
+    cleaned = re.sub(r"//[^\n]*", lambda m: " " * len(m.group(0)), text)
+    for m in _RS_EXEC.finditer(cleaned):
+        line = jslex.line_of(starts, m.start())
+        name = m.group(1)
+        if name.startswith(("env!(", "option_env!(", "{")):
+            continue
+        words = [Word(name, False, line)]
+        # best-effort: collect literal .arg("...") on the same/next lines nearby
+        tail = cleaned[m.end():m.end()+400]
+        for am in _RS_ARG.finditer(tail):
+            words.append(Word(am.group(1), False, line))
+        unwrap(words, out, rel, line, "rust", False)
+
+
 # ------------------------------------------------------------------- .desktop
 
 
@@ -617,6 +638,8 @@ def classify(rel: str, head: str) -> str | None:
         return "qml"
     if ext == ".go":
         return "go"
+    if ext == ".rs":
+        return "rs"
     if ext == ".desktop":
         return "desktop"
     if ext == ".conf" and rel.startswith("session/hyprland/"):
@@ -672,6 +695,8 @@ def scan_tree(root: str, roots: list[str] | None = None, excludes: list[str] | N
                 scan_script(rel, text, out)
             elif kind == "go":
                 scan_go(rel, text, out)
+            elif kind == "rs":
+                scan_rust(rel, text, out)
             elif kind == "desktop":
                 scan_desktop(rel, text, out)
             elif kind == "conf":

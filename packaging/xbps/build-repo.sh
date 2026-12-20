@@ -4,7 +4,7 @@
 # Usage: packaging/xbps/build-repo.sh OUT_DIR STAGE_DIR
 #
 # STAGE_DIR is a tree installation/apply-repo.sh has already filled (with the
-# Go tools built): the package holds exactly what an update installs. This
+# Rust control binaries built): the package holds exactly what an update installs. This
 # script, which needs xbps-create and xbps-rindex (a Void container in CI),
 # turns that tree into the `toren` package, indexes OUT_DIR, and signs both
 # when XBPS_SIGNING_KEY names a private key (PEM) file.

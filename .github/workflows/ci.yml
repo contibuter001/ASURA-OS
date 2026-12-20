@@ -1,14 +1,13 @@
 # Operating-system CI.
 #
-# Everything gated here is an artefact of the distribution: two Go modules, the
-# Rust workspace, three shell suites, the .deb and its repository, the base-layer
-# manifest, and the checked-in branding assets. Documentation is not tested. It is
-# reviewed, and a gate that lints prose is a gate whose failures people learn to
-# ignore.
+# Everything gated here is an artefact of the distribution: the Rust workspace,
+# the Toren Store crate, the shell suites, the XBPS package/repository, the
+# base-layer manifest, and the checked-in branding assets. Documentation is not
+# tested. It is reviewed, and a gate that lints prose is a gate whose failures
+# people learn to ignore.
 #
-# Jobs split by what they cost. `unit-*` is offline and finishes in seconds.
-# `package` builds the distribution, signs a repository and resolves the base
-# layer against the real Ubuntu archive; it needs `unit` first, so a gofmt slip
+# Jobs split by what they cost. `rust`/contract/shell checks are offline and
+# finish in minutes; the package/ISO jobs need them first, so a formatting slip
 # never costs an 80 MB package-index download.
 
 name: ci
@@ -36,62 +35,11 @@ concurrency:
 
 jobs:
   # ==========================================================================
-  # PART 1: Go modules — two independent modules, tested separately
-  # ==========================================================================
-  go-hardware:
-    name: Go — system/hardware module
-    timeout-minutes: 10
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: system/hardware/go.mod
-          cache-dependency-path: system/hardware/go.mod
-      - name: gofmt, vet and test
-        working-directory: system/hardware
-        run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "::error::These files are not gofmt-clean:"; printf '%s\n' "$unformatted"; exit 1
-          fi
-          echo "gofmt clean."
-          go vet ./...
-          go test ./... -v
-
-  go-desktop:
-    name: Go — desktop module
-    timeout-minutes: 10
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            system/hardware/go.mod
-            desktop/go.mod
-      - name: check gofmt
-        working-directory: desktop
-        run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "::error::These files are not gofmt-clean:"; printf '%s\n' "$unformatted"; exit 1
-          fi
-          echo "gofmt clean."
-      - name: go vet
-        working-directory: desktop
-        run: go vet ./...
-      - name: go test
-        working-directory: desktop
-        run: go test -v -count=1 ./...
-
-  # ==========================================================================
-  # PART 1b: Rust workspace
+  # PART 1: Rust workspace (all control binaries + libraries)
   # ==========================================================================
   rust:
     name: Rust — workspace
-    timeout-minutes: 15
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -100,6 +48,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libgdk-pixbuf-2.0-dev zlib1g-dev
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - uses: actions/cache@v5
         with:
           path: |
@@ -111,52 +61,52 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
-      - name: cargo check and test
+      - name: cargo fmt, check and test
         working-directory: rust
         run: |
+          cargo fmt --all --check
           cargo check --workspace --all-targets --locked
           cargo test --workspace --locked
 
   # ==========================================================================
-  # PART 2: Go module version agreement
+  # PART 1b: Rust store crate mirror
   # ==========================================================================
-  go-version-check:
-    name: Go — module version agreement
-    timeout-minutes: 5
+  store:
+    name: Rust — toren-store mirror
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Both modules declare the same Go version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Test and build the mirrored store crate
         run: |
-          declared() { sed -n 's/^go[[:space:]][[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$1"; }
-          hw="$(declared system/hardware/go.mod)"
-          dt="$(declared desktop/go.mod)"
-          if [ -z "$hw" ] || [ "$hw" != "$dt" ]; then
-            echo "::error::Modules disagree: hardware='${hw:-none}', desktop='${dt:-none}'"; exit 1
+          if [ -f desktop/cmd/toren-store/Cargo.toml ]; then
+            cargo fmt --manifest-path desktop/cmd/toren-store/Cargo.toml --check
+            cargo test --manifest-path desktop/cmd/toren-store/Cargo.toml --locked
+            cargo build --manifest-path desktop/cmd/toren-store/Cargo.toml --release --locked
+          else
+            echo "desktop/cmd/toren-store/Cargo.toml not present yet; skipping"
           fi
-          echo "both modules declare go ${hw}"
 
   # ==========================================================================
-  # PART 3: CLI smoke test on a machine with no desktop tools
+  # PART 2: CLI smoke test on a machine with no desktop tools
   # ==========================================================================
   cli-smoke:
     name: CLI — absent-tool paths
-    timeout-minutes: 10
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            system/hardware/go.mod
-            desktop/go.mod
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build and smoke-test toren
-        working-directory: desktop
+        working-directory: rust
         run: |
-          go build -o "$RUNNER_TEMP/toren" ./cmd/toren
+          cargo build --release --locked -p toren
+          TOREN="$PWD/target/release/toren"
           for command in state windows; do
-            if ! output="$("$RUNNER_TEMP/toren" "$command")"; then
+            if ! output="$($TOREN "$command")"; then
               echo "::error::toren $command exited non-zero"; exit 1
             fi
             if ! printf '%s' "$output" | python3 -c 'import json,sys; json.load(sys.stdin)'; then
@@ -205,13 +155,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: shell/shell_test.sh
         run: sh shell/shell_test.sh
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.mod
+      - uses: dtolnay/rust-toolchain@stable
       - name: Keybindings are the same in the hyprlang and Lua configs
-        working-directory: desktop
-        run: go test -count=1 -run TestBindsParityBetweenHyprlangAndLua ./internal/shell
+        working-directory: rust
+        run: cargo test -p toren-shell-lib --locked
       - name: Branding assets
         run: |
           python3 - <<'PY'
@@ -349,16 +296,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            desktop/go.mod
-            desktop/go.sum
-            system/hardware/go.mod
-            system/hardware/go.sum
       - name: Contract test suite
-        run: sh tests/contract/run.sh
+        run: sh tests/contract/run.sh --no-cargo
 
   # ==========================================================================
   # PART 8: Void Linux Live ISO build

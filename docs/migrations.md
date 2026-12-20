@@ -66,6 +66,6 @@ toren migrate              # run them now (system ones through sudo)
    script at it.
 2. Run it twice: the first run fixes, the second changes nothing.
 3. Run it where the old state is absent: it must exit 0 and change nothing.
-4. `go test ./cmd/toren` (in `desktop/`) checks every migration's name, first
+4. `cargo test -p toren --locked` (in `rust/`) checks every migration's name, first
    two lines, unique time and syntax. CI also runs
    `shellcheck -S warning migrations/*/*.sh`.

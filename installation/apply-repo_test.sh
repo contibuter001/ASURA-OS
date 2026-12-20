@@ -16,9 +16,10 @@ sh -n "$APPLY"
 
 # Sources apply-repo.sh does not need to name:
 # - mklive's boot splash data and build tooling: the live ISO's.
-# - ../toren-store: the ISO may build that tool from
-#   its standalone repository; apply-repo.sh builds it from ASURA's own
-#   copy (desktop/cmd/toren-store), which store-sync keeps byte-identical.
+# - ../toren-store: the ISO may build toren-store from
+#   its standalone repository; apply-repo.sh builds it with cargo from
+#   ASURA's own copy (desktop/cmd/toren-store), which store-sync keeps
+#   byte-identical.
 LIVE_ONLY="
 public/branding/boot-splash.png
 installation/binary-checksums.txt

@@ -108,9 +108,7 @@ GPL-3.0 code, the base layer, and the firmware blobs each oblige you to.
 
 Run these from the repository root before you open the request. They are the checks CI runs
 in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and the same list is recorded in
-[`agents/agents.md`](agents/agents.md#verification-commands). There is no `go.mod` at the
-repository root, so `go vet` and `go test` run inside each module — `desktop/` and
-`system/hardware/` — never from the root:
+[`agents/agents.md`](agents/agents.md#verification-commands). The control binaries and libraries live in the Rust workspace under `rust/`.
 
 ```bash
 glib-compile-schemas --strict --dry-run shell/
@@ -121,9 +119,7 @@ sh session/idle_test.sh
 sh installation/build-iso-void_test.sh
 sh installation/toren-installer_test.sh
 sh installation/apply-repo_test.sh
-gofmt -l desktop/ system/hardware/
-(cd desktop/ && go vet ./... && go test ./...)
-(cd system/hardware/ && go vet ./... && go test ./...)
+(cd rust && cargo fmt --all --check && cargo test --workspace --locked)
 ```
 
 `sh session/session_test.sh` also runs `session/scripts/workspace_test.sh` and

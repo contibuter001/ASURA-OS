@@ -24,4 +24,7 @@ members = [
     "crates/toren-hubd",
     "crates/toren-shell-lib",
     "crates/toren",
+    "crates/toren-i18n",
+    "crates/toren-shell-p2b-core",
+    "crates/toren-shell-p2b-dbus",
 ]

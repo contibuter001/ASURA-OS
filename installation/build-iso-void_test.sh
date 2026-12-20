@@ -78,8 +78,11 @@ grep -Fq 'packaging/xbps/build-prowl.sh' "$SCRIPT"
 test -s "$REPO_ROOT/shell/agent/skills/toren/prowl.md"
 test -s "$REPO_ROOT/shell/agent/skills/toren-prowl/SKILL.md"
 test -s "$REPO_ROOT/packaging/xbps/toren-prowl/template"
-grep -Fq 'build_style=go' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
-grep -Fq 'go_import_path="github.com/Toren-Linux/prowl"' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
+grep -Fq 'build_style=cargo' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
+grep -Fq 'make_install_args="--path .' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
+! grep -Fq 'cmd/toren-prowl' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
+! grep -Fq 'go_import_path' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
+! grep -Fq 'go_package' "$REPO_ROOT/packaging/xbps/toren-prowl/template"
 if ! sh -n "$REPO_ROOT/packaging/xbps/build-prowl.sh"; then
 	echo "build-iso-void_test: shell syntax check failed on packaging/xbps/build-prowl.sh" >&2
 	exit 1

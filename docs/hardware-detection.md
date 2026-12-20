@@ -993,10 +993,8 @@ and are fuzzed. There is no `FuzzParseModalias` and no `FuzzLoadProfile`. From t
 root:
 
 ```bash
-go test -C system/hardware -fuzz=FuzzParseEDID        -fuzztime=60s ./probe/
-go test -C system/hardware -fuzz=FuzzCandidateModules -fuzztime=60s ./probe/
-go test -C system/hardware -fuzz=FuzzParseBIOSDate    -fuzztime=60s ./probe/
-go test -C system/hardware -fuzz=FuzzParseUSBName     -fuzztime=60s ./probe/
+cd rust
+cargo test -p toren-hardware --locked
 ```
 
 The corpus seeds are the committed fixtures, which is one more reason they are worth keeping
