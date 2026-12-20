@@ -1136,6 +1136,8 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "toren-shell-p2b-core",
+ "toren-shell-p2b-dbus",
  "toren-wm",
 ]
 

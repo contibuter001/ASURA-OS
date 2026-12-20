@@ -39,6 +39,7 @@ pub mod voicewatch;
 pub mod wallpaper;
 pub mod walltone;
 pub mod weather;
+pub mod wiring;
 pub mod wmclient;
 
 pub use daemon::{run_cli, Daemon};

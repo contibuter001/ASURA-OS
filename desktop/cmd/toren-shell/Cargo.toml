@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 toren-wm = { path = "../../internal/wm" }
+toren-shell-p2b-core = { path = "../../internal/shell-p2b-core" }
+toren-shell-p2b-dbus = { path = "../../internal/shell-p2b-dbus" }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 libc = "=0.2.191"

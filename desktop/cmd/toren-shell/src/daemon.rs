@@ -2,7 +2,10 @@ use crate::actions::{self, menu_id};
 use crate::control::parse_bar_edge;
 use crate::crashenv::scrub_quickshell_crash_env;
 use crate::clipboard::ClipState;
-use crate::deferred::{self, PowerProfilesHook};
+use crate::deferred;
+use crate::wiring::{self, Kick, PowerProfilesHook};
+use crate::wallpaper::WallView;
+use toren_shell_p2b_dbus::sleepwake::{SleepCycle, SuspendRegistry};
 use crate::keypress::KeypressManager;
 use crate::hooks;
 use crate::icons::run_icons;
@@ -74,6 +77,11 @@ pub struct Daemon {
     pub clip: Mutex<Option<Arc<ClipState>>>,
     pub pp: Mutex<Option<Arc<PowerProfilesHook>>>,
     pub settings: Mutex<Option<Arc<SettingsStore>>>,
+    pub paint: Kick,
+    pub leds: Kick,
+    pub wall: Mutex<WallView>,
+    pub sleep: Mutex<Option<Arc<SleepCycle>>>,
+    pub suspends: SuspendRegistry,
     listener: Mutex<Option<UnixListener>>,
     sock: Mutex<PathBuf>,
 }
@@ -95,6 +103,11 @@ impl Daemon {
             clip: Mutex::new(None),
             pp: Mutex::new(None),
             settings: Mutex::new(None),
+            paint: Kick::new(),
+            leds: Kick::new(),
+            wall: Mutex::new(WallView::new()),
+            sleep: Mutex::new(None),
+            suspends: SuspendRegistry::new(),
             listener: Mutex::new(None),
             sock: Mutex::new(PathBuf::new()),
         }
@@ -165,19 +178,19 @@ impl Daemon {
     }
 
     pub fn bootstrap(self: &Arc<Self>) {
-        deferred::start_settings(self);
+        wiring::start_settings(self);
         crate::keypress::start(self);
         crate::clipboard::start(self);
         deferred::start_tray(self);
         crate::weather::start(self);
         deferred::start_music(self);
         crate::calendar::start_calendar(self);
-        deferred::start_power_profiles(self);
+        wiring::start_power_profiles(self);
         deferred::start_network(self);
         let _ = crate::nightlight::start(self);
         {
             let d = self.clone();
-            thread::spawn(move || deferred::watch_sun_mode(d));
+            thread::spawn(move || wiring::watch_sun_mode(d));
         }
         crate::osd::start_osd(self);
         deferred::start_keyring_prompter(self);
@@ -186,20 +199,20 @@ impl Daemon {
         crate::updates::start_updates(self);
         {
             let d = self.clone();
-            thread::spawn(move || deferred::paint_worker(d));
+            thread::spawn(move || wiring::paint_worker(d));
         }
         deferred::start_stage(self);
         {
             let d = self.clone();
-            thread::spawn(move || deferred::watch_wallpaper(d));
+            thread::spawn(move || wiring::watch_wallpaper(d));
         }
         {
             let d = self.clone();
-            thread::spawn(move || deferred::watch_matugen_knobs(d));
+            thread::spawn(move || wiring::watch_matugen_knobs(d));
         }
         {
             let d = self.clone();
-            thread::spawn(move || deferred::leds_worker(d));
+            thread::spawn(move || wiring::leds_worker(d));
         }
         start_wm(self);
         {
@@ -210,7 +223,7 @@ impl Daemon {
             let d = self.clone();
             thread::spawn(move || crate::autoprofile::watch_auto_power_saver(d));
         }
-        deferred::start_sleep_wake(self);
+        wiring::start_sleep_wake(self);
         let _ = day_sun();
     }
 
@@ -392,7 +405,7 @@ impl Daemon {
         }
         match cmd {
             "voice" => self.voice(),
-            "barstyle" => deferred::barstyle_cli(&args),
+            "barstyle" => wiring::barstyle_cli(self, &args),
             "lock" => {
                 if args.len() == 1 && args[0] == "status" {
                     return if actions::is_locked() {
@@ -410,10 +423,10 @@ impl Daemon {
                 if !args.is_empty() {
                     return "err sleep-ready: takes no arguments".into();
                 }
-                deferred::sleep_ready()
+                wiring::sleep_ready(self)
             }
-            "suspend" => deferred::suspend_cli(&args),
-            "suspend-cancel" => deferred::suspend_cancel_cli(&args),
+            "suspend" => wiring::suspend_cli(self, &args),
+            "suspend-cancel" => wiring::suspend_cancel_cli(self, &args),
             "audio" => {
                 if args.len() != 1 {
                     return "err audio: expected up, down, or mute".into();
@@ -432,8 +445,8 @@ impl Daemon {
                 _ => "err hub: expected open [section] or close".into(),
             },
             "stage" => deferred::stage_cli(&args),
-            "theme" => deferred::theme_cli(&args),
-            "gtk" => deferred::gtk_cli(&args),
+            "theme" => wiring::theme_cli(self, &args),
+            "gtk" => wiring::gtk_cli(&args),
             "reload" => self.reload(),
             "status" => self.status(),
             "ping" => "ok".into(),
@@ -813,7 +826,7 @@ pub fn run_cli(args: &[String]) -> i32 {
             return 0;
         }
         "matugen-preview" if args.len() == 2 => {
-            if let Err(e) = deferred::matugen_preview(&args[1]) {
+            if let Err(e) = wiring::matugen_preview(&args[1]) {
                 eprintln!("toren-shell: {e}");
                 return 1;
             }
@@ -1054,19 +1067,11 @@ mod tests {
     #[test]
     fn deferred_handlers_do_not_fake_success() {
         let d = Daemon::new_for_test();
-        for cmd in [
-            "theme Default",
-            "gtk apply dark",
-            "stage status",
-            "barstyle foo",
-            "sleep-ready",
-            "suspend",
-        ] {
+        assert!(d.dispatch("stage status").contains("not implemented yet"));
+        // wired, but with no settings store or sleep guard they must refuse
+        for cmd in ["theme Default", "barstyle foo", "sleep-ready", "suspend"] {
             let got = d.dispatch(cmd);
-            assert!(
-                got.contains("not implemented yet"),
-                "dispatch({cmd:?}) = {got:?}"
-            );
+            assert!(got.starts_with("err "), "dispatch({cmd:?}) = {got:?}");
         }
     }
 }

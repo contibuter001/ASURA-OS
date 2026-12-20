@@ -1,190 +1,113 @@
-//! Minimal internal settings store used by Phase 2A modules and tests.
-//! The full daemon settings hook remains deferred to Phase 2B.
+//! The daemon's settings store: the full shell.json store from
+//! `toren-shell-p2b-core` (defaults, validation, contract keys, file lock,
+//! external-edit watch), behind the byte-slice `patch` the bar and dock verbs
+//! use.
 
 use serde_json::{Map, Value};
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::ops::Deref;
+use std::path::Path;
+use toren_shell_p2b_core::settings as core;
 
-pub type ChangeCallback = Arc<dyn Fn(&[u8]) + Send + Sync>;
+pub use core::ChangeFn as ChangeCallback;
 
 pub struct SettingsStore {
-    inner: Mutex<Inner>,
-}
-
-struct Inner {
-    path: PathBuf,
-    raw: Map<String, Value>,
-    theme: String,
-    mtime: Option<SystemTime>,
-    on_change: Option<ChangeCallback>,
+    inner: core::SettingsStore,
 }
 
 impl SettingsStore {
     pub fn new(path: &Path) -> Self {
-        let store = Self {
-            inner: Mutex::new(Inner {
-                path: path.to_path_buf(),
-                raw: Map::new(),
-                theme: "Default".into(),
-                mtime: None,
-                on_change: None,
-            }),
-        };
-        store.reload();
-        store
+        Self {
+            inner: core::SettingsStore::new(path),
+        }
     }
 
-    pub fn path(&self) -> PathBuf {
-        self.inner.lock().unwrap().path.clone()
-    }
-
-    pub fn raw_snapshot(&self) -> Map<String, Value> {
-        self.inner.lock().unwrap().raw.clone()
-    }
-
-    pub fn frame(&self) -> Vec<u8> {
-        let g = self.inner.lock().unwrap();
-        serde_json::to_vec(&Value::Object(g.raw.clone())).unwrap_or_else(|_| b"{}".to_vec())
-    }
-
+    /// Patch one dotted path with a JSON-encoded value.
     pub fn patch(&self, path: &str, value: &[u8]) -> Result<(), String> {
-        let segs = split_path(path)?;
         if value.is_empty() {
             return Err("missing value".into());
         }
-        let parsed: Value =
-            serde_json::from_slice(value).map_err(|e| format!("value: {e}"))?;
-        let mut g = self.inner.lock().unwrap();
-        let mut full = g.raw.clone();
-        set_by_path(&mut full, &segs, parsed)?;
-        persist_locked(&g.path, &full)?;
-        g.raw = full;
-        g.mtime = fs::metadata(&g.path).ok().and_then(|m| m.modified().ok());
-        if let Some(theme) = g
-            .raw
-            .get("theme")
-            .and_then(|t| t.get("theme"))
-            .and_then(|t| t.as_str())
-        {
-            g.theme = theme.to_string();
-        }
-        let frame = serde_json::to_vec(&Value::Object(g.raw.clone())).unwrap_or_else(|_| b"{}".to_vec());
-        let cb = g.on_change.clone();
-        drop(g);
-        if let Some(cb) = cb {
-            cb(&frame);
-        }
-        Ok(())
+        let text = std::str::from_utf8(value).map_err(|e| format!("value: {e}"))?;
+        self.inner.patch_json(path, text)
     }
 
-    pub fn reset(&self, path: &str) -> Result<(), String> {
-        Err(format!(
-            "reset {path:?}: passthrough key has no shipped default; patch its value instead"
-        ))
+    /// Patch one dotted path with an already-parsed value.
+    pub fn patch_value(&self, path: &str, value: Value) -> Result<(), String> {
+        self.inner.patch(path, value)
     }
 
-    pub fn reload(&self) {
-        let path = self.path();
-        let Ok(b) = fs::read(&path) else {
-            return;
-        };
-        let Ok(Value::Object(raw)) = serde_json::from_slice::<Value>(&b) else {
-            return;
-        };
-        let mut g = self.inner.lock().unwrap();
-        g.mtime = fs::metadata(&path).ok().and_then(|m| m.modified().ok());
-        g.raw = raw;
-        if let Some(theme) = g
-            .raw
-            .get("theme")
-            .and_then(|t| t.get("theme"))
-            .and_then(|t| t.as_str())
-        {
-            g.theme = theme.to_string();
-        }
-        let frame = serde_json::to_vec(&Value::Object(g.raw.clone())).unwrap_or_else(|_| b"{}".to_vec());
-        let cb = g.on_change.clone();
-        drop(g);
-        if let Some(cb) = cb {
-            cb(&frame);
-        }
+    pub fn raw_snapshot(&self) -> Map<String, Value> {
+        self.inner.raw_snapshot()
     }
 
-    pub fn bool_at(&self, path: &str) -> bool {
-        let g = self.inner.lock().unwrap();
-        get_by_path(&g.raw, &path.split('.').map(|s| s.to_string()).collect::<Vec<_>>())
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false)
-    }
-
-    pub fn theme_name(&self) -> String {
-        self.inner.lock().unwrap().theme.clone()
-    }
-
-    pub fn set_on_change(&self, f: Option<ChangeCallback>) {
-        self.inner.lock().unwrap().on_change = f;
+    pub fn core(&self) -> &core::SettingsStore {
+        &self.inner
     }
 }
 
-fn split_path(path: &str) -> Result<Vec<String>, String> {
-    if path.is_empty() {
-        return Err("empty path".into());
+impl Deref for SettingsStore {
+    type Target = core::SettingsStore;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
     }
-    let segs: Vec<String> = path.split('.').map(|s| s.to_string()).collect();
-    if segs.iter().any(|s| s.is_empty()) {
-        return Err(format!("malformed path {path:?}: empty segment"));
-    }
-    Ok(segs)
 }
 
-fn get_by_path<'a>(m: &'a Map<String, Value>, segs: &[String]) -> Option<&'a Value> {
-    let mut cur = m.get(&segs[0])?;
-    for seg in &segs[1..] {
-        cur = cur.as_object()?.get(seg)?;
-    }
-    Some(cur)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
-fn set_by_path(m: &mut Map<String, Value>, segs: &[String], mut value: Value) -> Result<(), String> {
-    let mut cur = m;
-    for seg in &segs[..segs.len() - 1] {
-        if !cur.contains_key(seg) {
-            cur.insert(seg.clone(), Value::Object(Map::new()));
-        }
-        match cur.get_mut(seg) {
-            Some(Value::Object(_)) => {}
-            _ => return Err(format!("cannot descend into {seg:?}: not an object")),
-        }
-        cur = cur.get_mut(seg).unwrap().as_object_mut().unwrap();
+    fn temp() -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "toren-shell-settings-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
     }
-    let last = segs.last().unwrap();
-    if segs.len() == 1 {
-        if let (Some(Value::Object(existing)), Value::Object(incoming)) =
-            (cur.get(last).cloned(), value.clone())
-        {
-            let mut merged = existing;
-            for (k, v) in incoming {
-                merged.insert(k, v);
-            }
-            value = Value::Object(merged);
-        }
-    }
-    cur.insert(last.clone(), value);
-    Ok(())
-}
 
-fn persist_locked(path: &Path, full: &Map<String, Value>) -> Result<(), String> {
-    if path.as_os_str().is_empty() {
-        return Err("no config path".into());
+    #[test]
+    fn patch_persists_and_notifies() {
+        let d = temp();
+        let store = SettingsStore::new(&d.join("shell.json"));
+        let hits = Arc::new(AtomicUsize::new(0));
+        let h = hits.clone();
+        store.set_on_change(Some(Arc::new(move |_f: &[u8]| {
+            h.fetch_add(1, Ordering::SeqCst);
+        })));
+        store.patch("qsbar.barPosition", b"\"bottom\"").unwrap();
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+        let disk: Value =
+            serde_json::from_slice(&std::fs::read(d.join("shell.json")).unwrap()).unwrap();
+        assert_eq!(disk["qsbar"]["barPosition"], "bottom");
+        assert_eq!(store.raw_snapshot()["qsbar"]["barPosition"], "bottom");
+        let _ = std::fs::remove_dir_all(d);
     }
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+
+    #[test]
+    fn patch_rejects_empty_and_bad_json() {
+        let d = temp();
+        let store = SettingsStore::new(&d.join("shell.json"));
+        assert!(store.patch("dock", b"").is_err());
+        assert!(store.patch("dock", b"{").is_err());
+        assert!(store.patch("", b"1").is_err());
+        let _ = std::fs::remove_dir_all(d);
     }
-    let mut b = serde_json::to_vec_pretty(&Value::Object(full.clone())).map_err(|e| e.to_string())?;
-    b.push(b'\n');
-    let tmp = PathBuf::from(format!("{}.tmp", path.display()));
-    fs::write(&tmp, b).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, path).map_err(|e| e.to_string())
+
+    #[test]
+    fn contract_key_is_validated_and_resettable() {
+        let d = temp();
+        let store = SettingsStore::new(&d.join("shell.json"));
+        assert!(store.patch("theme.theme", b"42").is_err());
+        store.patch("theme.theme", b"\"Default\"").unwrap();
+        assert_eq!(store.theme_name(), "Default");
+        store.reset("theme.theme").unwrap();
+        // passthrough keys have no shipped default
+        assert!(store.reset("qsbar").is_err());
+        let _ = std::fs::remove_dir_all(d);
+    }
 }
