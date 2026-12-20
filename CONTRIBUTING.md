@@ -112,18 +112,14 @@ in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and the same list is 
 
 ```bash
 glib-compile-schemas --strict --dry-run shell/
-sh shell/shell_test.sh
-sh session/session_test.sh
-sh session/greeter_test.sh
-sh session/idle_test.sh
-sh installation/build-iso-void_test.sh
-sh installation/toren-installer_test.sh
-sh installation/apply-repo_test.sh
-cargo fmt --all --check && cargo test --workspace --locked
+sh tests/unit-scripts.sh
+node --test $(git ls-files '*.test.mjs' '*.test.js')
+sh tests/contract/run.sh --no-cargo
+cargo test --workspace --locked
 ```
 
-`sh session/session_test.sh` also runs `session/scripts/workspace_test.sh` and
-`session/scripts/monitor_test.sh`. A check that is not configured on your machine — for
+`tests/unit-scripts.sh` finds and runs every `*_test.sh` and `*.test.sh` in the tree (the
+session, greeter, lock, installer, ISO and helper tests), so a new test needs no wiring. A check that is not configured on your machine — for
 example `shell/shell_test.sh` without quickshell — skips itself and says so; that is
 acceptable, and is not the same as a check that ran and failed.
 

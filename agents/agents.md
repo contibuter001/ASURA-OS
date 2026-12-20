@@ -140,18 +140,17 @@ glib-compile-schemas --strict --dry-run shell/
 # quickshell or no Wayland display.
 sh shell/shell_test.sh
 
-# The session, the greeter, the installer and the package tests
-sh session/session_test.sh
-sh session/greeter_test.sh
-sh installation/build-iso-void_test.sh
-sh installation/toren-installer_test.sh
+# Every shell test in the tree (session, greeter, lock, installer, ISO,
+# helpers) and every JavaScript test. Both find their tests, so a new test
+# needs no wiring.
+sh tests/unit-scripts.sh
+node --test $(git ls-files '*.test.mjs' '*.test.js')
 
-# gofmt / vet — the control tools are Go. There is no go.mod at the
-# repository root: `desktop/` is one module and `system/hardware/` is
-# another, so `go vet ./...` is run from inside a module and not from the
-# root, where it would find nothing to vet and say so.
-gofmt -l desktop/
-(cd desktop/ && go vet ./...)
+# The contract suite (command hand-offs, daemon, qmllint, units).
+sh tests/contract/run.sh --no-cargo
+
+# The control tools are Rust: one workspace at the repository root.
+cargo test --workspace --locked
 
 # Every licence file must match the root LICENSE
 for f in $(find . -name LICENSE -not -path './.git/*'); do cmp -s LICENSE "$f" || echo "MISMATCH: $f"; done

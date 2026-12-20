@@ -117,20 +117,24 @@ jobs:
           done
 
   # ==========================================================================
-  # PART 4: Session & greeter shell tests
+  # PART 4: Every shell and JavaScript unit test
   # ==========================================================================
-  session-tests:
-    name: Session — entry point & greeter
-    timeout-minutes: 10
+  # Found, not listed: tests/unit-scripts.sh runs each tracked *_test.sh /
+  # *.test.sh under the interpreter its first line names, and node runs each
+  # tracked *.test.mjs. A new test is gated the day it lands.
+  unit-tests:
+    name: Unit — shell & JavaScript tests
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: session/session_test.sh
-        run: sh session/session_test.sh
-      - name: session/greeter_test.sh
-        run: sh session/greeter_test.sh
-      - name: session/toren-lock_test.sh
-        run: sh session/toren-lock_test.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Shell tests (session, greeter, installer, ISO, helpers)
+        run: sh tests/unit-scripts.sh
+      - name: JavaScript tests (Hub, screenshot tool, store)
+        run: node --test $(git ls-files '*.test.mjs' '*.test.js')
 
   hyprland-config:
     name: Session — Hyprland accepts hyprland.lua
@@ -244,27 +248,25 @@ jobs:
   # PART 6: Release scripts syntax check
   # ==========================================================================
   release-scripts:
-    name: Release — script syntax
+    name: Release — script syntax & manifests
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Shell syntax check — release scripts
+      # Every tracked .sh file, under the shell its first line names. A
+      # syntax error fails the job; it used to print a warning nobody read.
+      - name: Shell syntax check
         run: |
-          for f in session/*.sh session/**/*.sh installation/*.sh system/helpers/**/*.sh tests/**/*.sh; do
-            [ -f "$f" ] || continue
-            sh -n "$f" 2>/dev/null || echo "::warning::syntax issue in $f"
+          bad=0; n=0
+          for f in $(git ls-files '*.sh'); do
+            case "$(head -n1 "$f")" in *bash*) sh=bash ;; *) sh=sh ;; esac
+            n=$((n+1))
+            if ! out=$($sh -n "$f" 2>&1); then
+              echo "::error file=$f::$out"; bad=$((bad+1))
+            fi
           done
-          echo "shell syntax check done"
-      - name: ISO builder test
-        run: |
-          sh installation/build-iso-void_test.sh
-      - name: Installer test
-        run: |
-          sh installation/toren-installer_test.sh
-      - name: apply-repo mirrors the ISO build
-        run: |
-          sh installation/apply-repo_test.sh
+          echo "$n scripts checked, $bad with syntax errors"
+          [ "$bad" -eq 0 ]
       - name: Migrations pass shellcheck
         run: |
           shellcheck -S warning migrations/*/*.sh
@@ -296,6 +298,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+      # qmllint is not on the runner image; without it the QML check skips and
+      # reports success.
+      - name: Install qmllint
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qt6-declarative-dev-tools
       - name: Contract test suite
         run: sh tests/contract/run.sh --no-cargo
 
@@ -420,7 +428,7 @@ jobs:
         rust,
         store,
         cli-smoke,
-        session-tests,
+        unit-tests,
         hyprland-config,
         shell-tests,
         desktop-load,

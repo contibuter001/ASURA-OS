@@ -53,7 +53,7 @@ EOF
     test -L "$TMP_DIR/var/service/ollama"
 
     grep -q "/usr/local/bin/ollama serve" "$TMP_DIR/etc/sv/ollama/run"
-    grep -q "export OLLAMA_HOST=0.0.0.0:11434" "$TMP_DIR/etc/sv/ollama/run"
+    grep -q "export OLLAMA_HOST='0.0.0.0:11434'" "$TMP_DIR/etc/sv/ollama/run"
     grep -q "svlogd -tt /var/log/ollama" "$TMP_DIR/etc/sv/ollama/log/run"
 
     # Test disable

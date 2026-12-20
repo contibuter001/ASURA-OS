@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   suite:
-    name: Nightly — Rust, contract & installer tests
+    name: Nightly — Rust, contract & shell tests
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
@@ -26,11 +26,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libgdk-pixbuf-2.0-dev zlib1g-dev
       - name: Rust workspace tests
         run: cargo test --workspace --locked
-      - name: Installer & ISO script tests
-        run: |
-          sh installation/build-iso-void_test.sh
-          sh installation/toren-installer_test.sh
-          sh installation/apply-repo_test.sh
+      - name: Shell unit tests
+        run: sh tests/unit-scripts.sh
       - name: Contract test suite
         run: sh tests/contract/run.sh --no-cargo
 
