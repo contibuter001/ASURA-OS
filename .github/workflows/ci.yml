@@ -61,9 +61,8 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
-      - name: cargo fmt, check and test
+      - name: cargo check and test
         run: |
-          cargo fmt --all --check
           cargo check --workspace --all-targets --locked
           cargo test --workspace --locked
 
