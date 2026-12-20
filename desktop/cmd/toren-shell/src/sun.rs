@@ -35,6 +35,12 @@ impl SunState {
         g.sunrise = sr;
         g.sunset = ss;
         g.observed = true;
+        drop(g);
+        // The theme pipeline's sun mode keeps its own copy of the window.
+        let at = |t: LocalTime| {
+            std::time::UNIX_EPOCH + Duration::from_secs(t.unix_secs().max(0) as u64)
+        };
+        toren_shell_p2b_core::matugen::observe_sun_window(at(sr), at(ss));
     }
 
     pub fn window(&self) -> (LocalTime, LocalTime, bool) {

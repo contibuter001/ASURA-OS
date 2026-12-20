@@ -59,12 +59,12 @@ pub fn watch_auto_power_saver(d: Arc<Daemon>) {
                 &pp.profiles(),
             );
             if to.is_empty() && !first && on_ac && !prev_ac {
-                let saved = crate::deferred::read_persisted_profile();
+                let saved = crate::wiring::read_persisted_profile();
                 if !saved.is_empty() && saved != active {
                     to = saved;
                 }
             }
-            if crate::deferred::game_mode_active() {
+            if crate::wiring::game_mode_active() {
                 to.clear();
             }
             if !to.is_empty() {

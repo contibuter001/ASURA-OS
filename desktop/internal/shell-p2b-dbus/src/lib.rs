@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+pub mod login1;
 pub mod network;
 pub mod polkit;
 pub mod powerprofiles;

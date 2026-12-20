@@ -1117,7 +1117,7 @@ pub fn build_settings(raw: &Map<String, Value>, strict: bool) -> Result<Settings
     Ok(s)
 }
 
-type ChangeFn = Arc<dyn Fn(&[u8]) + Send + Sync>;
+pub type ChangeFn = Arc<dyn Fn(&[u8]) + Send + Sync>;
 
 struct StoreInner {
     raw: Map<String, Value>,
@@ -1303,6 +1303,12 @@ impl SettingsStore {
     #[cfg(test)]
     pub(crate) fn frame_lock(&self) -> Vec<u8> {
         self.frame()
+    }
+
+    /// A copy of the stored document (without the gating keys).
+    pub fn raw_snapshot(&self) -> Map<String, Value> {
+        let inner = self.mu.lock().unwrap_or_else(|e| e.into_inner());
+        inner.raw.clone()
     }
 
     pub fn theme_name(&self) -> String {
