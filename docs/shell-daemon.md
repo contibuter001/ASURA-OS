@@ -74,6 +74,6 @@ XDG_RUNTIME_DIR=$T/run HOME=$T/home dbus-run-session -- \
     cargo run -p toren-shell -- daemon
 ```
 
-`cargo test -p toren-shell -p toren-shell-lib -p toren-wm --locked` (from `rust/`) is hermetic. `ASURA_BIN=<built toren>` also runs the
+`cargo test -p toren-shell -p toren-shell-lib -p toren-wm --locked` is hermetic. `ASURA_BIN=<built toren>` also runs the
 palette round trip against the real generator and renderer (`matugen_test.go` still reads that
 name).

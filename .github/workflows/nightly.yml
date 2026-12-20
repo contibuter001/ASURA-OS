@@ -25,7 +25,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libgdk-pixbuf-2.0-dev zlib1g-dev
       - name: Rust workspace tests
-        working-directory: rust
         run: cargo test --workspace --locked
       - name: Installer & ISO script tests
         run: |

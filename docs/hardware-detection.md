@@ -993,7 +993,6 @@ and are fuzzed. There is no `FuzzParseModalias` and no `FuzzLoadProfile`. From t
 root:
 
 ```bash
-cd rust
 cargo test -p toren-hardware --locked
 ```
 

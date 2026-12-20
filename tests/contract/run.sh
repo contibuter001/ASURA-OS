@@ -17,7 +17,7 @@
 #                those; `qml.sh --update` re-baselines).
 #   load.sh      loads the shell tree in a sandbox; fails on module-resolution errors.
 #   units.sh     session/units verify, and their Exec targets are installed by something.
-#   rust         cargo test --workspace --locked in rust/.
+#   rust         cargo test --workspace --locked.
 #
 # What the lanes hand off and the checks read:
 #   release/build.d/*.build       `SRC -> /usr/bin/NAME` (SRC: a repo path or crate dir)
@@ -40,7 +40,7 @@ step() {    # step NAME COMMAND...: log it, show the log when asked or when it f
     printf '%-12s %s  %s\n' "$name" "$([ $rc = 0 ] && echo PASS || echo FAIL)" "$(tail -n 1 "$out/$name" | cut -c1-100)" >>"$out/summary"
 }
 commands() { python3 "$here/commands.py" --selftest && python3 "$here/commands.py"; }
-rusttest() { (cd "$root/rust" && cargo test --workspace --locked); }
+rusttest() { (cd "$root" && cargo test --workspace --locked); }
 
 step commands commands
 step daemon python3 "$here/daemon.py"

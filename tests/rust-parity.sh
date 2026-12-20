@@ -168,7 +168,7 @@ build_rust() {
 	# still leaves the others available for CLI checks.
 	for pkg in toren-sysd toren-userd tpm toren-agent toren-hubd toren-shell toren-wallpaper toren; do
 		if (
-			cd "$ROOT/rust"
+			cd "$ROOT"
 			# In-progress crates may deny warnings; CLI checks only need the bins.
 			CARGO_NET_OFFLINE=true RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cap-lints=allow" \
 				cargo build --offline --locked --target-dir "$TOREN_RUST_TARGET" -p "$pkg"

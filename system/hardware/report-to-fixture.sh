@@ -78,5 +78,5 @@ print(f"Fixture name: {name}")
 EOF
 
 echo "Running match check to compute matched layers..."
-cd "$REPO_ROOT/rust"
+cd "$REPO_ROOT"
 cargo test -p toren-hardware --test ported -- --nocapture 2>/dev/null || true

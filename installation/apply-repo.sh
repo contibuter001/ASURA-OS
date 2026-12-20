@@ -237,9 +237,9 @@ if [ "$BUILD" -eq 1 ]; then
 	target=$(mktemp -d)
 	if command -v cargo >/dev/null 2>&1; then
 		log "building the control binaries (Rust workspace)"
-		if [ -f "$REPO/rust/Cargo.toml" ]; then
+		if [ -f "$REPO/Cargo.toml" ]; then
 			if (
-				cd "$REPO/rust"
+				cd "$REPO"
 				cargo build --release --locked --target-dir "$target" \
 					-p toren -p toren-sysd -p toren-userd -p tpm \
 					-p toren-agent -p toren-hubd -p toren-shell -p toren-wallpaper
@@ -251,7 +251,7 @@ if [ "$BUILD" -eq 1 ]; then
 				log "the Rust control-tool build failed; those tools are unchanged"
 			fi
 		else
-			log "rust/Cargo.toml is missing; control tools are unchanged"
+			log "Cargo.toml is missing; control tools are unchanged"
 		fi
 		if [ -f "$REPO/desktop/cmd/toren-store/Cargo.toml" ]; then
 			log "building toren-store"

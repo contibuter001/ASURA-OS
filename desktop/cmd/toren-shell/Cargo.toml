@@ -1,0 +1,19 @@
+[package]
+name = "toren-shell"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "toren_shell"
+path = "src/lib.rs"
+
+[[bin]]
+name = "toren-shell"
+path = "src/main.rs"
+
+[dependencies]
+toren-wm = { path = "../../internal/wm" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+libc = "=0.2.191"
+httparse = "=1.10.1"

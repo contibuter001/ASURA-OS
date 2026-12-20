@@ -1,0 +1,36 @@
+[package]
+name = "toren"
+version = "0.2.5-beta.1"
+edition = "2021"
+
+[[bin]]
+name = "toren"
+path = "src/main.rs"
+
+[lib]
+name = "toren"
+path = "src/lib.rs"
+
+[dependencies]
+toren-wm = { path = "../../internal/wm" }
+toren-hypr = { path = "../../internal/hypr" }
+toren-backlight = { path = "../../internal/backlight" }
+toren-theme = { path = "../../internal/theme" }
+toren-hardware = { path = "../../../system/hardware" }
+toren-settings = { path = "../../internal/settings" }
+toren-gschema = { path = "../../internal/gschema" }
+toren-hub = { path = "../../internal/hub" }
+toren-desktopstate = { path = "../../internal/desktopstate" }
+toren-runner = { path = "../../internal/runner" }
+toren-overlay = { path = "../../internal/overlay" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+regex = "=1.13.2"
+libc = "=0.2.191"
+glob = "=0.3.4"
+flate2 = "=1.1.11"
+png = "=0.18.1"
+walkdir = "=2.5.1"
+
+[dev-dependencies]
+toren-runner = { path = "../../internal/runner" }

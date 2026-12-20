@@ -434,7 +434,7 @@ fi
 # apart, so they are compared rather than trusted.
 hub_schema=$(grep -o 'ASURA_SCHEMA_DIR:-[^}]*' "$REPO_ROOT/session/toren-hub" |
     sed 's/.*:-//')
-tool_schema=$(grep -o 'const SETTINGS_DIR: &str = "[^"]*"' "$REPO_ROOT/rust/crates/toren/src/config.rs" | sed 's/.*"\(.*\)"/\1/')
+tool_schema=$(grep -o 'const SETTINGS_DIR: &str = "[^"]*"' "$REPO_ROOT/desktop/cmd/toren/src/config.rs" | sed 's/.*"\(.*\)"/\1/')
 rc=0
 if [ -z "$hub_schema" ] || [ "$hub_schema" != "$tool_schema" ]; then
     echo "  hub exports:   ${hub_schema:-<none>}"

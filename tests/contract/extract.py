@@ -89,7 +89,7 @@ DEFAULT_EXCLUDES = [
     "tests/**",
 ]
 
-SCAN_ROOTS = ["shell", "session", "system/helpers", "desktop", "system/hardware", "apps", "release/mkdeb", "rust/crates"]
+SCAN_ROOTS = ["shell", "session", "system/helpers", "desktop", "system/hardware", "apps", "release/mkdeb"]
 
 
 @dataclass

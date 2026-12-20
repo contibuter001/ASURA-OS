@@ -1,7 +1,0 @@
-[package]
-name = "toren-svcmgr"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-toren-runner = { path = "../toren-runner" }

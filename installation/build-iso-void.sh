@@ -657,7 +657,7 @@ echo "build-iso-void: building Toren control binaries..."
 	RUST_TARGET=$(mktemp -d)
 	trap 'rm -rf "$RUST_TARGET" "$STORE_TARGET"' EXIT INT TERM
 	cargo build --release --locked \
-		--manifest-path "$REPO_ROOT/rust/Cargo.toml" \
+		--manifest-path "$REPO_ROOT/Cargo.toml" \
 		--target-dir "$RUST_TARGET" \
 		-p toren -p toren-sysd -p toren-userd -p tpm \
 		-p toren-agent -p toren-hubd -p toren-shell -p toren-wallpaper

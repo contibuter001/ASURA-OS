@@ -96,7 +96,7 @@ def providers():
         src, dst = m.groups()
         if dst.startswith("/usr/bin/"):
             bins.add(os.path.basename(dst.rstrip("/")))
-        if not any(os.path.exists(os.path.join(ROOT, p, src.rstrip("/"))) for p in ("", "desktop", "desktop/cmd", "rust/crates", "rust")):
+        if not any(os.path.exists(os.path.join(ROOT, p, src.rstrip("/"))) for p in ("", "desktop", "desktop/cmd", "desktop/internal", "system/hardware")):
             bad.append(f"{f}:{n}: source does not exist: {src}")
     for f, n, line in read("release/deps.d/*.deps"):
         m = re.match(r"\s*(?:depends|recommends|suggests)\s+([a-z0-9][a-z0-9.+-]*)", line)
@@ -120,23 +120,15 @@ def providers():
         bins.update(re.findall(r"\$STAGE/usr/bin/([\w.+-]+)", line))
 
     # Built Toren binaries & helper scripts (Rust workspace + store + prowl)
-    rust_toml = os.path.join(ROOT, "rust", "Cargo.toml")
-    if os.path.exists(rust_toml):
-        try:
-            for m in re.finditer(r'name\s*=\s*"([^"]+)"', open(rust_toml).read()):
-                pass
-        except Exception:
-            pass
-    # Prefer Rust [[bin]] crate names when present.
-    rust_crates = os.path.join(ROOT, "rust", "crates")
-    if os.path.isdir(rust_crates):
-        for entry in os.listdir(rust_crates):
-            cargo = os.path.join(rust_crates, entry, "Cargo.toml")
-            if os.path.isfile(cargo):
-                txt = open(cargo, errors="replace").read()
-                if "[[bin]]" in txt:
-                    for m in re.finditer(r'\[\[bin\]\][^\[]*?name\s*=\s*"([^"]+)"', txt, re.S):
-                        bins.add(m.group(1))
+    for crates_dir in (os.path.join(ROOT, "desktop", "cmd"), os.path.join(ROOT, "desktop", "internal")):
+        if os.path.isdir(crates_dir):
+            for entry in os.listdir(crates_dir):
+                cargo = os.path.join(crates_dir, entry, "Cargo.toml")
+                if os.path.isfile(cargo):
+                    txt = open(cargo, errors="replace").read()
+                    if "[[bin]]" in txt:
+                        for m in re.finditer(r'\[\[bin\]\][^\[]*?name\s*=\s*"([^"]+)"', txt, re.S):
+                            bins.add(m.group(1))
     # Store binary (standalone crate / mirror).
     for store_toml in (os.path.join(ROOT, "desktop", "cmd", "toren-store", "Cargo.toml"),):
         if os.path.isfile(store_toml):
