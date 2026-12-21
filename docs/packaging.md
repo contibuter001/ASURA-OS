@@ -27,7 +27,7 @@ The build workflow is driven by `packaging/xbps/build-repo.sh`.
 
 ### Package Build Pipeline
 
-1. **Compilation**: `installation/apply-repo.sh` builds the Rust control binaries with `cargo` from `rust/` (`toren`, `tpm`, the daemons, and the VM helpers), plus `toren-store` from its mirrored/standalone Rust crate and `toren-prowl` from its Rust crate.
+1. **Compilation**: `installation/apply-repo.sh` builds the Rust control binaries with `cargo` from `rust/` (`toren`, `tpm`, the daemons, and the VM helpers), plus `toren-store` from its mirrored/standalone Rust crate and `toren-prowl` from its Rust crate. On a running system the build directory is kept in `/var/cache/toren/cargo-target`, so an update recompiles only what changed, and the Rust build is skipped when nothing under `desktop/`, `Cargo.toml` or `Cargo.lock` changed since the commit in `/usr/share/toren/applied-commit` and every binary is installed (`TOREN_FORCE_BUILD=1` rebuilds anyway). Delete that directory to reclaim its space; the next update rebuilds from scratch.
 2. **Directory Staging**: Files are placed into target staging roots following Void filesystem hierarchy (`/usr/bin/`, `/usr/share/toren/`, `/etc/sv/`). `build-repo.sh` refuses a stage missing `usr/bin/toren`, `usr/bin/toren-session`, `usr/bin/toren-prowl`, `usr/share/toren/session/toren-activate`, `usr/share/toren/shell-desktop/shell.qml`, `usr/share/toren/hyprland/hyprland.lua`, `usr/share/toren/hyprland/hyprland.conf`, or `usr/share/toren/migrations`. `usr/bin/toren`, `usr/bin/toren-session`, `usr/bin/toren-prowl`, and `usr/share/toren/session/toren-activate` must be executable.
 3. **Metadata Specification** (from `build-repo.sh`):
    - `architecture`: `x86_64`

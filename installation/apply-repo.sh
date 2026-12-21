@@ -232,10 +232,35 @@ for svc in "$REPO"/system/runit/services/*; do
 done
 
 # ── The control binaries ───────────────────────────────────────────────────
+# Rebuilding the whole Rust workspace from nothing took minutes on every
+# update. On a running system the build directory is kept under
+# /var/cache/toren, so cargo only recompiles what changed, and the build is
+# skipped outright when no Rust source changed since the commit this system
+# last applied and every binary is in place. An image build (ROOT set) keeps a
+# throwaway directory.
+rust_bins="toren toren-sysd toren-userd toren-hubd toren-shell toren-wallpaper tpm toren-agent toren-store"
+rust_unchanged() {
+	[ "$ROOT" = "" ] || return 1
+	[ "${TOREN_FORCE_BUILD:-0}" = 1 ] && return 1
+	prev=$(cat /usr/share/toren/applied-commit 2>/dev/null) || return 1
+	[ -n "$prev" ] || return 1
+	for b in $rust_bins; do [ -x "/usr/bin/$b" ] || return 1; done
+	git -c safe.directory='*' -C "$REPO" diff --quiet "$prev" HEAD -- \
+		Cargo.toml Cargo.lock desktop rust-toolchain.toml 2>/dev/null
+}
 if [ "$BUILD" -eq 1 ]; then
 	out=$(mktemp -d)
-	target=$(mktemp -d)
-	if command -v cargo >/dev/null 2>&1; then
+	if [ "$ROOT" = "" ]; then
+		target=/var/cache/toren/cargo-target
+		mkdir -p "$target"
+		keep_target=1
+	else
+		target=$(mktemp -d)
+		keep_target=0
+	fi
+	if rust_unchanged; then
+		log "no Rust source changed since the last update; control binaries are unchanged"
+	elif command -v cargo >/dev/null 2>&1; then
 		log "building the control binaries (Rust workspace)"
 		if [ -f "$REPO/Cargo.toml" ]; then
 			if (
@@ -266,14 +291,16 @@ if [ "$BUILD" -eq 1 ]; then
 		else
 			log "desktop/cmd/toren-store/Cargo.toml is missing; toren-store is unchanged"
 		fi
-		# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as
-		# in the ISO build. The helper finds $TOREN_PROWL_SRC, a checkout
-		# beside this one, or a fresh clone. Offline with none of them, it
-		# leaves the binary as it is.
-		sh "$REPO/packaging/xbps/build-prowl.sh" "$out" ||
-			log "toren-prowl did not build; the installed one is unchanged"
 	else
 		log "cargo is not installed; control binaries are unchanged"
+	fi
+	# toren-prowl lives in its own repository (Toren-Linux/Toren-prowl), as in
+	# the ISO build, so a commit here says nothing about it. The helper finds
+	# $TOREN_PROWL_SRC, a checkout beside this one, or a fresh clone. Offline
+	# with none of them, it leaves the binary as it is.
+	if command -v cargo >/dev/null 2>&1; then
+		sh "$REPO/packaging/xbps/build-prowl.sh" "$out" ||
+			log "toren-prowl did not build; the installed one is unchanged"
 	fi
 	if [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
 		for b in "$out"/*; do
@@ -284,7 +311,8 @@ if [ "$BUILD" -eq 1 ]; then
 	else
 		log "no control binaries were built; the installed tools are unchanged"
 	fi
-	rm -rf "$out" "$target"
+	rm -rf "$out"
+	[ "$keep_target" = 1 ] || rm -rf "$target"
 	for f in "$ROOT/usr/share/toren/session"/toren-*; do
 		[ -e "$f" ] || continue
 		base=$(basename "$f")
@@ -297,8 +325,18 @@ fi
 # ── Packages new in the manifest ────────────────────────────────────────────
 if [ "$PACKAGES" -eq 1 ] && [ "$ROOT" = "" ] && command -v xbps-query >/dev/null 2>&1; then
 	missing=""
+	# One listing of what is installed, not one xbps-query per package (the
+	# manifest has a few hundred).
+	installed=$(xbps-query -l 2>/dev/null | awk '{ n = $2; sub(/-[^-]*$/, "", n); print n }')
 	for p in $(sed -n 's/^[[:space:]]\{4\}- \([A-Za-z0-9][A-Za-z0-9._+-]*\)[[:space:]]*\(#.*\)\?$/\1/p' "$REPO/system/packages-void.yaml"); do
-		xbps-query "$p" >/dev/null 2>&1 || missing="$missing $p"
+		if [ -n "$installed" ]; then
+			printf '%s\n' "$installed" | grep -qxF "$p" && continue
+			# a virtual package or alternative provider: ask xbps itself
+			xbps-query "$p" >/dev/null 2>&1 && continue
+		elif xbps-query "$p" >/dev/null 2>&1; then
+			continue
+		fi
+		missing="$missing $p"
 	done
 	if [ -n "$missing" ]; then
 		log "installing packages new in the manifest:$missing"
