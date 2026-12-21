@@ -54,8 +54,12 @@ impl UpdateUi {
             }
             let _ = fs::write(&path, format!("toren update, {}\n", rfc1123()));
             println!();
-            println!("  {UI_CYAN}{UI_BOLD}◆{UI_RESET} {UI_BOLD}Toren Update{UI_RESET}");
-            println!("  {UI_DIM}{}{UI_RESET}", "─".repeat(56));
+            println!("  {UI_DIM}╭{}╮{UI_RESET}", "─".repeat(54));
+            println!(
+                "  {UI_DIM}│{UI_RESET} {UI_CYAN}{UI_BOLD}◆{UI_RESET} {UI_BOLD}Toren Update{UI_RESET}{:>39}{UI_DIM}│{UI_RESET}",
+                ""
+            );
+            println!("  {UI_DIM}╰{}╯{UI_RESET}", "─".repeat(54));
             println!();
         }
         Self {
@@ -82,7 +86,8 @@ impl UpdateUi {
         if let Ok(mut f) = fs::OpenOptions::new().append(true).open(&path) {
             let _ = writeln!(f, "\n==> {title}");
         }
-        println!("  {UI_CYAN}⠋{UI_RESET}  {title:<22}");
+        let step = (self.done + 1).min(self.total);
+        println!("  {UI_CYAN}▸{UI_RESET} {UI_DIM}[{step}/{}]{UI_RESET} {UI_BOLD}{title}{UI_RESET}", self.total);
     }
 
     pub fn end(&mut self, err: Option<&str>, note: &str) {
@@ -92,23 +97,28 @@ impl UpdateUi {
             }
             return;
         }
+        self.done += 1;
+        let step = self.done.min(self.total);
         let took = elapsed(self.step_start.elapsed());
+        let bar = progress_bar(step, self.total, 12);
         if let Some(err) = err {
             self.failed += 1;
-            println!("  {UI_RED}✗{UI_RESET} {}  {UI_DIM}{took}{UI_RESET}", self.title);
+            println!(
+                "  {UI_RED}✗{UI_RESET} {UI_DIM}[{step}/{}]{UI_RESET} {:<24}  {UI_DIM}{took:>4}{UI_RESET}",
+                self.total, self.title
+            );
             println!("    {UI_RED}{err}{UI_RESET}");
         } else {
             let summary = if note.is_empty() { &self.last } else { note };
             print!(
-                "  {UI_GREEN}✓{UI_RESET}  {:<22}  {UI_DIM}{took:>4}{UI_RESET}",
-                self.title
+                "  {UI_GREEN}✓{UI_RESET} {UI_DIM}[{step}/{}]{UI_RESET} {:<24}  {UI_DIM}{took:>4}{UI_RESET}  {bar}",
+                self.total, self.title
             );
             if !summary.is_empty() {
                 print!("  {UI_DIM}· {summary}{UI_RESET}");
             }
             println!();
         }
-        self.done += 1;
         self.title.clear();
     }
 
@@ -117,12 +127,16 @@ impl UpdateUi {
             println!("==> {title}: skipped ({why})");
             return;
         }
-        print!("  {UI_DIM}–{UI_RESET}  {title:<22}  {UI_DIM}   –{UI_RESET}");
+        self.done += 1;
+        let step = self.done.min(self.total);
+        print!(
+            "  {UI_DIM}– [{step}/{}] {title:<24}     –{UI_RESET}",
+            self.total
+        );
         if !why.is_empty() {
             print!("  {UI_DIM}· {why}{UI_RESET}");
         }
         println!();
-        self.done += 1;
     }
 
     pub fn say(&self, line: &str) {
@@ -155,8 +169,18 @@ impl UpdateUi {
         println!("     {UI_DIM}Log: {display}{UI_RESET}");
         println!();
         let _ = io::stdout().flush();
-        let _ = self.total;
     }
+}
+
+fn progress_bar(done: usize, total: usize, width: usize) -> String {
+    let total = total.max(1);
+    let filled = ((done.min(total) * width) + total / 2) / total;
+    let empty = width.saturating_sub(filled);
+    format!(
+        "{UI_CYAN}{}{UI_DIM}{}{UI_RESET}",
+        "━".repeat(filled),
+        "─".repeat(empty)
+    )
 }
 
 fn elapsed(d: std::time::Duration) -> String {
