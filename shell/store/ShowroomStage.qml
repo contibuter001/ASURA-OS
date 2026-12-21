@@ -33,7 +33,7 @@ Item {
                 : StoreLogic.primaryAction(actionItem))
     readonly property string secondaryLabel: StoreLogic.secondaryAction(actionItem)
     readonly property bool hasActionItem: item !== null && item !== undefined
-    readonly property color stageSurface: displayItem.surface || Tokens.paper
+    readonly property color stageSurface: displayItem.surface || Tokens.paperLift
     readonly property var coverItem: ({
         id: displayItem.id,
         name: displayItem.name || displayItem.id,
@@ -154,22 +154,28 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: stage.hasActionItem
-        opacity: 0.5 * stage.artworkReveal
+        opacity: 0.72 * stage.artworkReveal
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop {
                 position: 0
                 color: Qt.rgba((stage.displayItem.accent ? Qt.color(stage.displayItem.accent) : Tokens.sun).r,
                                (stage.displayItem.accent ? Qt.color(stage.displayItem.accent) : Tokens.sun).g,
-                               (stage.displayItem.accent ? Qt.color(stage.displayItem.accent) : Tokens.sun).b, 0.16)
+                               (stage.displayItem.accent ? Qt.color(stage.displayItem.accent) : Tokens.sun).b, 0.28)
             }
-            GradientStop { position: 0.5; color: "#00000000" }
+            GradientStop { position: 0.55; color: "#00000000" }
             GradientStop { position: 1; color: "#00000000" }
         }
         Behavior on opacity {
             enabled: !stage.reducedMotion
             NumberAnimation { duration: stage.motionDuration; easing.type: Tokens.ease }
         }
+    }
+
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Tokens.border
+        color: Tokens.lineSoft
     }
 
     Text {

@@ -31,6 +31,17 @@ Item {
     readonly property int tier2Height: 48
     implicitHeight: tier1Height + tier2Height
 
+    Rectangle {
+        anchors.fill: parent
+        color: Tokens.paperLift
+        z: -1
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: Tokens.border
+            color: Tokens.lineSoft
+        }
+    }
+
     readonly property string libraryLabel: updateCount > 0
             ? (updateCount === 1
                 ? I18n.tr("LIBRARY %1 / %2 UPDATE").arg(libraryCount).arg(updateCount)

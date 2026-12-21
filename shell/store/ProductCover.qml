@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs.Ui.Singletons
 import "lib/store.js" as StoreLogic
@@ -92,8 +93,8 @@ Item {
     readonly property real glyphLift: cover.tile ? cover.height * 0.08 : 0
     readonly property bool hasIdentity: Boolean(item && (item.id || item.name))
     readonly property string coverTitle: String(item && (item.name || item.id) || I18n.tr("Untitled"))
-    readonly property color coverSurface: item && item.surface ? item.surface : Tokens.paperLift
-    readonly property color coverAccent: item && item.accent ? item.accent : Tokens.inkDim
+    readonly property color coverSurface: item && item.surface ? item.surface : Qt.lighter(Tokens.paperLift, 1.15)
+    readonly property color coverAccent: item && item.accent ? item.accent : Tokens.sun
     readonly property var status: StoreLogic.statusLabels(item)
     readonly property string statusTag: (status.length > 0 && status[0] !== "AVAILABLE") ? status[0] : ""
     readonly property bool flagged: statusTag === "UPDATE" || statusTag === "ACTIVE" || statusTag === "ENABLED"
@@ -114,18 +115,59 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: cover.coverSurface
+        border.width: cover.tile && !cover.selected ? Tokens.border : 0
+        border.color: Tokens.lineSoft
         gradient: Gradient {
             GradientStop {
                 position: 0
                 color: Qt.rgba(cover.coverAccent.r, cover.coverAccent.g,
-                               cover.coverAccent.b, 0.16)
+                               cover.coverAccent.b, cover.tile ? 0.22 : 0.28)
             }
-            GradientStop { position: 0.6; color: cover.coverSurface }
+            GradientStop { position: 0.55; color: cover.coverSurface }
             GradientStop {
                 position: 1
-                color: Qt.darker(cover.coverSurface, 1.25)
+                color: Qt.darker(cover.coverSurface, 1.1)
             }
         }
+    }
+
+    // Blurred icon color wash in the card background
+    Image {
+        id: iconAmbient
+        anchors.fill: parent
+        visible: false
+        source: cover.tile && !cover.hasArtwork ? cover.appIcon : ""
+        sourceSize: Qt.size(64, 64)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: true
+        smooth: true
+    }
+
+    MultiEffect {
+        anchors.fill: parent
+        source: iconAmbient
+        visible: cover.tile && !cover.hasArtwork && iconAmbient.status === Image.Ready
+        scale: 1.5
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 64
+        saturation: 0.45
+        brightness: -0.15
+        opacity: 0.42
+    }
+
+    // Subtle icon pedestal behind app icons on grid tiles
+    Rectangle {
+        visible: cover.tile && !cover.hasArtwork && cover.appIcon !== ""
+        width: cover.glyphSize + Tokens.s5
+        height: cover.glyphSize + Tokens.s5
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: -cover.glyphLift
+        radius: Tokens.radius
+        color: Qt.rgba(1, 1, 1, 0.05)
+        border.width: Tokens.border
+        border.color: Qt.rgba(1, 1, 1, 0.12)
     }
 
     // The app's own icon.
@@ -177,12 +219,21 @@ Item {
     // ── tile chrome (grid tiles only) ──────────────────────────────────────
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Math.min(parent.height * 0.6, 132)
+        height: Math.min(parent.height * 0.46, 86)
         visible: cover.tile && cover.hasIdentity
-        gradient: Gradient {
+        color: cover.hasArtwork ? "transparent" : Qt.rgba(cover.coverSurface.r, cover.coverSurface.g, cover.coverSurface.b, 0.72)
+        gradient: cover.hasArtwork ? artworkScrim : null
+        Gradient {
+            id: artworkScrim
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 0.58; color: "#b0000000" }
-            GradientStop { position: 1; color: "#ec000000" }
+            GradientStop { position: 0.55; color: "#a8000000" }
+            GradientStop { position: 1; color: "#e6000000" }
+        }
+        Rectangle {
+            visible: !cover.hasArtwork
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Tokens.border
+            color: Tokens.lineSoft
         }
     }
 
@@ -200,7 +251,7 @@ Item {
     // active rice or an available update in the strip
     Row {
         visible: cover.tile && cover.statusTag !== ""
-        anchors { top: parent.top; left: parent.left; margins: Tokens.s2 }
+        anchors { top: parent.top; left: parent.left; margins: Tokens.s3 }
         spacing: Tokens.s1
 
         Rectangle {
@@ -208,19 +259,21 @@ Item {
             height: tagText.implicitHeight + Tokens.s1 * 2
             radius: Tokens.radius
             color: cover.flagged
-                    ? Qt.rgba(cover.coverAccent.r, cover.coverAccent.g, cover.coverAccent.b, 0.9)
-                    : "#b3000000"
+                    ? Qt.rgba(cover.coverAccent.r, cover.coverAccent.g, cover.coverAccent.b, 0.92)
+                    : Qt.rgba(cover.coverAccent.r, cover.coverAccent.g, cover.coverAccent.b, 0.16)
             border.width: Tokens.border
-            border.color: cover.flagged ? "transparent" : "#33ffffff"
+            border.color: cover.flagged
+                    ? "transparent"
+                    : Qt.rgba(cover.coverAccent.r, cover.coverAccent.g, cover.coverAccent.b, 0.45)
 
             Text {
                 id: tagText
                 anchors.centerIn: parent
                 text: I18n.tr(cover.statusTag)
-                color: cover.flagged ? Qt.rgba(0, 0, 0, 0.86) : "#e8ffffff"
+                color: cover.flagged ? Qt.rgba(0, 0, 0, 0.88) : Tokens.ink
                 font.family: Tokens.mono
                 font.pixelSize: Tokens.fTiny
-                font.weight: Font.Medium
+                font.weight: Font.DemiBold
                 font.letterSpacing: Tokens.trackLabel
             }
         }
