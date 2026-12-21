@@ -1185,6 +1185,37 @@ fn plugin_provider_install_and_remove_paths() {
 }
 
 #[test]
+fn plugin_provider_install_monorepo_subdir() {
+    let _lock = lock_env();
+    let mut env = EnvGuard::new();
+    let tmp = TempDir::new();
+    env.set("XDG_DATA_HOME", tmp.path());
+    env.set("TOREN_CATALOG_DIR", tmp.path());
+    env.set("PATH", tmp.path().join("bin"));
+    fs::create_dir_all(tmp.path().join("plugins")).unwrap();
+    fs::write(
+        tmp.path().join("plugins").join("sysmon-glance.json"),
+        r#"{"id":"sysmon-glance","name":"Sysmon Glance","upstream":"https://example.com/monorepo.git"}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(tmp.path().join("bin")).unwrap();
+
+    write_script(
+        &tmp.path().join("bin"),
+        "toren",
+        "#!/bin/sh\nif [ \"$1\" = \"plugin\" ] && [ \"$2\" = \"install\" ]; then\n  if [ -f \"$3/manifest.json\" ]; then\n    exit 0\n  fi\n  echo \"toren plugin install: no manifest.json in /tmp/staging/src\" >&2\n  exit 1\nfi\nexit 1\n",
+    );
+    write_script(
+        &tmp.path().join("bin"),
+        "git",
+        "#!/bin/sh\nfor last in \"$@\"; do :; done\n/bin/mkdir -p \"$last/plugins/sysmon-glance\"\necho '{\"id\":\"sysmon-glance\"}' > \"$last/plugins/sysmon-glance/manifest.json\"\nexit 0\n",
+    );
+
+    let p = PluginProvider::new();
+    p.install(&Context::new(), "sysmon-glance").unwrap();
+}
+
+#[test]
 fn theme_provider_installed_and_active() {
     let _lock = lock_env();
     let mut env = EnvGuard::new();

@@ -7,9 +7,12 @@ use crate::helpers::{
 use crate::model::{Category, Item, SourceState};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::LazyLock;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// pluginIDRe is the id grammar `toren plugin` enforces: lowercase
 /// alphanumerics and dashes, never starting with a dash, so a store id can
@@ -118,6 +121,7 @@ impl Provider for PluginProvider {
         // clones from. Without that link there is no payload -- an empty
         // folder is not a plugin -- so refuse rather than claim success.
         let mut upstream = String::new();
+        let mut meta_path = None;
         let cat_dir = catalog_dir_for("plugins");
         if !cat_dir.is_empty() {
             let path = PathBuf::from(&cat_dir).join(format!("{}.json", id));
@@ -126,6 +130,11 @@ impl Provider for PluginProvider {
                     if !it.upstream.is_empty() {
                         upstream = it.upstream;
                     }
+                    meta_path = it
+                        .metadata
+                        .get("path")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string());
                 }
             }
         }
@@ -157,10 +166,27 @@ impl Provider for PluginProvider {
                 emit_stage("APPLYING", 100);
                 Ok(())
             }
-            Err(failure) => Err(format!(
-                "install failed: {}",
-                with_output(&trimmed_output(&failure.output), &failure.message)
-            )),
+            Err(failure) => {
+                let output_str = trimmed_output(&failure.output);
+                let orig_err = format!(
+                    "install failed: {}",
+                    with_output(&output_str, &failure.message)
+                );
+                if output_str.contains("no manifest.json")
+                    && have("git")
+                    && !Path::new(&upstream).exists()
+                {
+                    if let Some(res) = install_from_monorepo_subdir(
+                        ctx,
+                        id,
+                        &upstream,
+                        meta_path.as_deref(),
+                    ) {
+                        return res;
+                    }
+                }
+                Err(orig_err)
+            }
         }
     }
 
@@ -225,4 +251,92 @@ pub fn get_installed_plugins() -> HashMap<String, bool> {
 #[allow(dead_code)]
 fn installed_plugin_set() -> HashSet<String> {
     get_installed_plugins().into_keys().collect()
+}
+
+struct TempCloneDir(PathBuf);
+
+impl TempCloneDir {
+    fn new(prefix: &str) -> Result<Self, String> {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let base = env::temp_dir();
+        let pid = std::process::id();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = base.join(format!("{prefix}{pid}-{nanos}-{seq}"));
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        Ok(Self(dir))
+    }
+}
+
+impl Drop for TempCloneDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn is_safe_rel_path(rel: &str) -> bool {
+    !rel.is_empty()
+        && Path::new(rel)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+}
+
+fn resolve_plugin_subdir(root: &Path, id: &str, meta_path: Option<&str>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(rel) = meta_path {
+        if is_safe_rel_path(rel) {
+            candidates.push(root.join(rel));
+        }
+    }
+    candidates.push(root.join("plugins").join(id));
+    candidates.push(root.join(id));
+    candidates
+        .into_iter()
+        .find(|dir| dir.join("manifest.json").is_file())
+}
+
+/// Clones a monorepo upstream into a temporary directory and installs the
+/// plugin from its subdirectory when `toren plugin install <url>` failed
+/// because `manifest.json` is not at the repository root.
+fn install_from_monorepo_subdir(
+    ctx: &Context,
+    id: &str,
+    upstream: &str,
+    meta_path: Option<&str>,
+) -> Option<Result<(), String>> {
+    let temp = match TempCloneDir::new("toren-store-plugin-") {
+        Ok(dir) => dir,
+        Err(_) => return None,
+    };
+    let clone_dir = temp.0.join("repo");
+    let clone_str = clone_dir.to_string_lossy().into_owned();
+    let git_args = [
+        "-c",
+        "credential.interactive=never",
+        "clone",
+        "--depth",
+        "1",
+        "--",
+        upstream,
+        clone_str.as_str(),
+    ];
+    if run_command(ctx, "git", &git_args, true).is_err() {
+        return None;
+    }
+    let subdir = resolve_plugin_subdir(&clone_dir, id, meta_path)?;
+    let subdir_str = subdir.to_string_lossy().into_owned();
+    let args = ["plugin", "install", subdir_str.as_str(), "--yes"];
+    Some(match run_command(ctx, "toren", &args, true) {
+        Ok(_) => {
+            emit_stage("APPLYING", 100);
+            Ok(())
+        }
+        Err(failure) => Err(format!(
+            "install failed: {}",
+            with_output(&trimmed_output(&failure.output), &failure.message)
+        )),
+    })
 }

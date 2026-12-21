@@ -44,9 +44,19 @@ pub fn run_privileged(args: &[&str]) -> Result<(), String> {
 }
 
 pub fn self_path() -> String {
-    env::current_exe()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| "toren".into())
+    match env::current_exe() {
+        Ok(p) => {
+            let s = p.to_string_lossy();
+            if let Some(stripped) = s.strip_suffix(" (deleted)") {
+                if Path::new(stripped).exists() {
+                    return stripped.to_string();
+                }
+                return "toren".into();
+            }
+            s.into_owned()
+        }
+        Err(_) => "toren".into(),
+    }
 }
 
 static PKG_SUDO_OVERRIDE: Mutex<Option<Vec<String>>> = Mutex::new(None);
