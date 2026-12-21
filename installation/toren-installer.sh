@@ -1821,7 +1821,7 @@ GRUB_DEFAULT=$GRUB_DEF_MODE
 GRUB_SAVEDEFAULT=$GRUB_SAVE_DEFAULT
 GRUB_TIMEOUT=$GRUB_WAIT
 GRUB_TIMEOUT_STYLE=$GRUB_STYLE
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 udev.log_level=3 rd.plymouth=1 plymouth.enable=1 plymouth.ignore-serial-consoles vt.global_cursor_default=0 fbcon=nodefer console=tty0 preempt=full nowatchdog"
 GRUB_DISABLE_OS_PROBER=$OS_PROBER_DISABLE
 GRUBDEF
 

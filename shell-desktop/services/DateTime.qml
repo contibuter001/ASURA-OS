@@ -48,7 +48,9 @@ Singleton {
             if (minutes > 0 || !formatted)
                 formatted += `${formatted ? ", " : ""}${minutes}m`;
             uptime = formatted;
-            interval = Config.options?.resources?.updateInterval ?? 3000;
+            // Uptime is shown to the minute, so reading it every few seconds
+            // (the resource monitor's rate) only wakes the shell for nothing.
+            interval = 60000;
         }
     }
 
