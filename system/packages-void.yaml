@@ -215,6 +215,9 @@ languages:
     - python3
     - python3-yaml
     - git
+    # GitHub CLI (gh): authenticate and manage repositories, and configure
+    # git's HTTPS credentials so pushes work without manual setup.
+    - github-cli
     - make
     - gcc
     - cmake
