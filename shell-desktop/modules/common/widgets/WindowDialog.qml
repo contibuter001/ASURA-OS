@@ -48,9 +48,9 @@ Rectangle {
         id: dialogBackground
         anchors.horizontalCenter: parent.horizontalCenter
         radius: 0
-        color: Appearance.colors.colLayer0
-        border.width: 2
-        border.color: Appearance.colors.colPrimary
+        color: Appearance.colors.colLayer0Base
+        border.width: 1
+        border.color: Appearance.colors.colLayer0Border
         
         property real targetY: root.height / 2 - root.backgroundHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)

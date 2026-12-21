@@ -37,6 +37,7 @@ Item {
             if (!GlobalStates.sidebarRightOpen) {
                 root.showWifiDialog = false;
                 root.showBluetoothDialog = false;
+                root.showNightLightDialog = false;
                 root.showAudioOutputDialog = false;
                 root.showAudioInputDialog = false;
             }
@@ -288,7 +289,13 @@ Item {
         readonly property bool shown: root[shownPropertyString]
         anchors.fill: parent
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
+        onShownChanged: {
+            if (shown) {
+                toggleDialogLoader.active = true;
+            } else if (item) {
+                item.show = false;
+            }
+        }
         active: shown
         onActiveChanged: {
             if (active) {

@@ -40,8 +40,8 @@ Item {
         ((monitor.width - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale) :
         ((monitor.height - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale)
     property real slatWidth: 46
-    property real largeWorkspaceRadius: Appearance.rounding.large
-    property real smallWorkspaceRadius: Appearance.rounding.small
+    property real largeWorkspaceRadius: 0
+    property real smallWorkspaceRadius: 0
 
     property real workspaceNumberMargin: 80
     property real workspaceNumberSize: 160 * monitor.scale
@@ -136,7 +136,7 @@ Item {
 
         implicitWidth: Math.max(desktopStrip.implicitWidth, filmstripRow.implicitWidth) + padding * 2
         implicitHeight: desktopStrip.implicitHeight + 10 + filmstripRow.implicitHeight + padding * 2
-        radius: root.largeWorkspaceRadius + padding
+        radius: root.largeWorkspaceRadius
         color: Appearance.colors.colBackgroundSurfaceContainer
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
@@ -164,7 +164,7 @@ Item {
 
                         implicitWidth: dLabel.implicitWidth + 24
                         implicitHeight: 28
-                        radius: 8
+                        radius: 0
                         color: dPill.viewed
                             ? Appearance.colors.colSecondaryContainer
                             : (dArea.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colSurfaceContainerLow)
@@ -205,7 +205,7 @@ Item {
                     visible: root.visibleDesktops.length < root.desktopCount
                     implicitWidth: 28
                     implicitHeight: 28
-                    radius: 8
+                    radius: 0
                     color: dAddArea.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colSurfaceContainerLow
                     border.width: 1
                     border.color: Appearance.colors.colLayer0Border
@@ -347,10 +347,10 @@ Item {
                             property real xWithinWorkspaceWidget: Math.max((windowData?.at[0] - (monitor?.x ?? 0) - monitorData?.reserved[0]) * root.scale, 0)
                             property real yWithinWorkspaceWidget: Math.max((windowData?.at[1] - (monitor?.y ?? 0) - monitorData?.reserved[1]) * root.scale, 0)
 
-                            topLeftRadius: Appearance.rounding.small
-                            topRightRadius: Appearance.rounding.small
-                            bottomLeftRadius: Appearance.rounding.small
-                            bottomRightRadius: Appearance.rounding.small
+                            topLeftRadius: 0
+                            topRightRadius: 0
+                            bottomLeftRadius: 0
+                            bottomRightRadius: 0
 
                     Timer {
                         id: updateWindowPosition

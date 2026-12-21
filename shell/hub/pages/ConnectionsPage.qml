@@ -1698,16 +1698,29 @@ Item {
         function applyHotspot() {
             if (hs.hsBusy || hs.hsPw.length < 8)
                 return;
-            // hotspot requires dnsmasq for ipv4.method shared; it is not installed on this system
-            if (!which("dnsmasq")) {
-                hs.hsActive = false;
-                hs.hsBusy = false;
-                hs.refreshHotspot();
-                return;
-            }
             hs.hsBusy = true;
             hsApplyProc.command = ["sh", "-c",
-                'c="
+                'command -v dnsmasq >/dev/null 2>&1 || exit 1; '
+                + 'c="' + hs.hsCon + '"; '
+                + 'if nmcli -t connection show "$c" >/dev/null 2>&1; then '
+                +   'nmcli connection modify "$c" 802-11-wireless.ssid "$1" 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2"; '
+                + 'else '
+                +   'nmcli connection add type wifi ifname "$3" con-name "$c" autoconnect no 802-11-wireless.ssid "$1" 802-11-wireless.mode ap 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared; '
+                + 'fi; '
+                + 'nmcli connection up "$c"',
+                "sh", hs.hsName, hs.hsPw, hs.hsIface];
+            hsApplyProc.running = true;
+        }
+
+        function stopHotspot() {
+            if (hs.hsBusy)
+                return;
+            hs.hsBusy = true;
+            hsDownProc.running = true;
+        }
+
+        function refreshHotspot() {
+            hsStateProc.running = true;
             hsReadProc.running = true;
         }
 

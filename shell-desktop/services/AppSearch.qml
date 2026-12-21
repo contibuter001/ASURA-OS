@@ -62,20 +62,27 @@ Singleton {
         }
     }
 
+    Timer {
+        id: syncBumpTimer
+        interval: 250
+        repeat: false
+        onTriggered: root.desktopGeneration++
+    }
+
     // Quickshell watches an applications directory only if it already exists
     // at startup, and it never adds one created later (the first Flatpak, or
-    // ~/.local/share/applications). Creating or removing a file in
-    // ~/.local/share is enough to wake a scan of every applications directory.
+    // ~/.local/share/applications). Touching a real .desktop file in
+    // ~/.local/share/applications wakes Quickshell's DesktopEntries rescan.
     function nudgeDesktopEntries() {
         Quickshell.execDetached(["bash", "-c", `
 data="\${XDG_DATA_HOME:-$HOME/.local/share}"
 mkdir -p "$data/applications"
-for f in "$data/.toren-launcher-sync" "$data/applications/.toren-launcher-sync"; do
-    rm -f "$f"
-    : > "$f"
-    rm -f "$f"
-done
+f="$data/applications/.toren-launcher-sync.desktop"
+printf '[Desktop Entry]\\nType=Application\\nName=toren-sync\\nNoDisplay=true\\n' > "$f"
+sleep 0.15
+rm -f "$f"
 `]);
+        syncBumpTimer.restart();
     }
 
     Process {
@@ -106,7 +113,7 @@ signature() {
     done | sort
 }
 prev=$(signature)
-while true; do
+while kill -0 "$PPID" 2>/dev/null; do
     sleep 1
     cur=$(signature)
     if [ "$cur" != "$prev" ]; then

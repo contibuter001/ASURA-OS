@@ -8,7 +8,9 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property var device
-    readonly property bool busy: BluetoothStatus.isBusy(root.device)
+    readonly property bool connecting: BluetoothStatus.isConnecting(root.device)
+    readonly property bool disconnecting: BluetoothStatus.isDisconnecting(root.device)
+    readonly property bool busy: root.connecting || root.disconnecting
     readonly property string errorText: BluetoothStatus.errorFor(root.device)
     property bool expanded: false
     pointingHandCursor: !expanded
@@ -17,16 +19,18 @@ DialogListItem {
     altAction: () => expanded = !expanded
     
     component ActionButton: DialogButton {
-        colBackground: Appearance.colors.colPrimary
+        colBackground: enabled ? Appearance.colors.colPrimary : Appearance.colors.colLayer2
         colBackgroundHover: Appearance.colors.colPrimaryHover
         colRipple: Appearance.colors.colPrimaryActive
-        colText: Appearance.colors.colOnPrimary
+        colEnabled: Appearance.colors.colOnPrimary
+        colDisabled: Appearance.colors.colSubtext
     }
 
     contentItem: ColumnLayout {
         anchors {
             fill: parent
             topMargin: root.verticalPadding
+            bottomMargin: root.verticalPadding
             leftMargin: root.horizontalPadding
             rightMargin: root.horizontalPadding
         }
@@ -59,8 +63,11 @@ DialogListItem {
                     color: root.errorText.length > 0 ? Appearance.colors.colError : Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
-                        if (root.busy) {
-                            return root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting...");
+                        if (root.disconnecting) {
+                            return Translation.tr("Disconnecting...");
+                        }
+                        if (root.connecting) {
+                            return Translation.tr("Connecting...");
                         }
                         if (root.errorText.length > 0) {
                             return root.errorText;
@@ -88,17 +95,21 @@ DialogListItem {
         RowLayout {
             visible: root.expanded
             Layout.topMargin: 8
+            spacing: 8
             Item {
                 Layout.fillWidth: true
             }
             ActionButton {
                 readonly property bool p: root.device?.paired ?? false
                 enabled: !root.busy
-                opacity: enabled ? 1 : 0.5
-                colBackground: p ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)
-                colBackgroundHover: p ? Appearance.colors.colErrorHover : ColorUtils.transparentize(Appearance.colors.colLayer3, 1)
-                colRipple: p ? Appearance.colors.colErrorActive : Appearance.colors.colLayer3Hover
-                colText: p ? Appearance.colors.colOnError : Appearance.colors.colPrimary
+                opacity: enabled ? 1 : 0.6
+                colBackground: !enabled
+                    ? Appearance.colors.colLayer2
+                    : (p ? Appearance.colors.colError : Appearance.colors.colLayer2)
+                colBackgroundHover: p ? Appearance.colors.colErrorHover : Appearance.colors.colLayer2Hover
+                colRipple: p ? Appearance.colors.colErrorActive : Appearance.colors.colLayer2Active
+                colEnabled: p ? Appearance.colors.colOnError : Appearance.colors.colOnLayer2
+                colDisabled: Appearance.colors.colSubtext
 
                 buttonText: p ? Translation.tr("Forget") : Translation.tr("Always connect")
                 onClicked: {
@@ -112,9 +123,11 @@ DialogListItem {
             ActionButton {
                 enabled: !root.busy
                 opacity: enabled ? 1 : 0.5
-                buttonText: root.busy
-                    ? (root.device?.connected ? Translation.tr("Disconnecting...") : Translation.tr("Connecting..."))
-                    : (root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect"))
+                buttonText: root.disconnecting
+                    ? Translation.tr("Disconnecting...")
+                    : root.connecting
+                        ? Translation.tr("Connecting...")
+                        : (root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect"))
 
                 onClicked: {
                     if (root.device?.connected) {

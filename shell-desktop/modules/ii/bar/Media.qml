@@ -39,6 +39,7 @@ Item {
             } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
                 activePlayer.next();
             } else if (event.button === Qt.LeftButton) {
+                GlobalStates.mediaControlsAnchorX = root.mapToItem(null, 0, 0).x;
                 GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen;
             }
         }

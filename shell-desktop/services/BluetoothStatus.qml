@@ -29,7 +29,7 @@ Singleton {
     property string errorAddress: ""
     property string errorMessage: ""
 
-    function isBusy(device) {
+    function isConnecting(device) {
         if (!device)
             return false;
         if (device.address && root.busyAddress === device.address)
@@ -37,10 +37,22 @@ Singleton {
         if (device.pairing)
             return true;
         if (typeof BluetoothDeviceState !== "undefined") {
-            return device.state === BluetoothDeviceState.Connecting
-                || device.state === BluetoothDeviceState.Disconnecting;
+            return device.state === BluetoothDeviceState.Connecting;
         }
         return false;
+    }
+
+    function isDisconnecting(device) {
+        if (!device)
+            return false;
+        if (typeof BluetoothDeviceState !== "undefined") {
+            return device.state === BluetoothDeviceState.Disconnecting;
+        }
+        return false;
+    }
+
+    function isBusy(device) {
+        return isConnecting(device) || isDisconnecting(device);
     }
 
     function errorFor(device) {
@@ -102,6 +114,9 @@ mac="$1"
 reason() {
     local out=$1 line
     line=$(grep -iE 'Failed|not available|no default controller|not ready|error|refused|timed out|Authentication|Protocol|Blocked|rfkill|canceled' <<<"$out" | tail -1)
+    if [ -z "$line" ] && grep -qiE '^Attempting to connect' <<<"$out"; then
+        line="Connection timed out"
+    fi
     [ -n "$line" ] || line=$(grep -v '^[[:space:]]*$' <<<"$out" | tail -1)
     printf '%s\\n' "$line"
 }
@@ -208,12 +223,18 @@ paired_ok() { grep -qiE 'Pairing successful|already[ -]?paired|Paired: yes|Alrea
 
 connect_try() {
     local out i
-    for i in 1 2 3; do
-        out=$(btc 20 connect "$mac")
+    for i in 1 2; do
+        out=$(btc 12 connect "$mac")
         if grep -qiE 'Connection successful|Connected: yes|already connected' <<<"$out"; then
             return 0
         fi
-        sleep 2
+        # After a disconnect, BLE devices (e.g. mice) often drop out of BlueZ's
+        # advertising cache; a brief scan before retrying lets BlueZ see them.
+        if [ "$i" = 1 ]; then
+            timeout 4 bluetoothctl --timeout 4 scan on >/dev/null 2>&1 || true
+            bluetoothctl scan off >/dev/null 2>&1 || true
+        fi
+        sleep 1
     done
     printf '%s\\n' "$out"
     return 1
@@ -222,6 +243,17 @@ connect_try() {
 if [ "$paired" = 0 ]; then
     pout=$(do_pair)
     paired_ok "$pout" || { reason "$pout"; exit 1; }
+    # BlueZ can finish LE pairing while Connected=yes before HoG (org.bluez.Input1)
+    # is probed; cycling the connection once ensures /dev/uhid is attached.
+    dev_path="/org/bluez/hci0/dev_$(printf '%s' "$mac" | tr ':' '_')"
+    if bluetoothctl info "$mac" 2>&1 | grep -qiE '^[[:space:]]*Connected:[[:space:]]*yes'; then
+        if bluetoothctl info "$mac" 2>&1 | grep -qiE 'Human Interface Device|00001812'; then
+            if ! busctl introspect org.bluez "$dev_path" 2>/dev/null | grep -q 'org.bluez.Input1'; then
+                bluetoothctl disconnect "$mac" >/dev/null 2>&1 || true
+                sleep 1
+            fi
+        fi
+    fi
 fi
 btc 10 trust "$mac" >/dev/null 2>&1
 cout=$(connect_try) && exit 0

@@ -21,35 +21,48 @@ Scope {
     readonly property real osdWidth: Appearance.sizes.osdWidth
     readonly property real widgetWidth: Appearance.sizes.mediaControlsWidth
     readonly property real widgetHeight: Appearance.sizes.mediaControlsHeight
-    property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+    property real popupRounding: 0
     property list<real> visualizerPoints: []
 
     function filterDuplicatePlayers(players) {
+        let candidates = (players || []).filter(p => p && (p.isPlaying || (p.trackTitle && p.trackTitle.length > 0)));
+        if (candidates.length === 0)
+            candidates = players || [];
+
         let filtered = [];
         let used = new Set();
 
-        for (let i = 0; i < players.length; ++i) {
+        for (let i = 0; i < candidates.length; ++i) {
             if (used.has(i))
                 continue;
-            let p1 = players[i];
+            let p1 = candidates[i];
             let group = [i];
 
-            // Find duplicates by trackTitle prefix
-            for (let j = i + 1; j < players.length; ++j) {
-                let p2 = players[j];
-                if (p1.trackTitle && p2.trackTitle && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle)) || (p1.position - p2.position <= 2 && p1.length - p2.length <= 2)) {
+            // Find duplicates by trackTitle prefix or matching non-zero length/position
+            for (let j = i + 1; j < candidates.length; ++j) {
+                let p2 = candidates[j];
+                const titleMatch = p1.trackTitle && p2.trackTitle
+                    && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle));
+                const timeMatch = p1.length > 0 && p2.length > 0
+                    && Math.abs(p1.position - p2.position) <= 2
+                    && Math.abs(p1.length - p2.length) <= 2;
+                if (titleMatch || timeMatch) {
                     group.push(j);
                 }
             }
 
-            // Pick the one with non-empty trackArtUrl, or fallback to the first
-            let chosenIdx = group.find(idx => players[idx].trackArtUrl && players[idx].trackArtUrl.length > 0);
+            // Prefer activePlayer, then non-empty trackArtUrl, then first in group
+            let chosenIdx = group.find(idx => candidates[idx] === root.activePlayer);
+            if (chosenIdx === undefined)
+                chosenIdx = group.find(idx => candidates[idx].trackArtUrl && candidates[idx].trackArtUrl.length > 0);
             if (chosenIdx === undefined)
                 chosenIdx = group[0];
 
-            filtered.push(players[chosenIdx]);
+            filtered.push(candidates[chosenIdx]);
             group.forEach(idx => used.add(idx));
         }
+
+        filtered.sort((a, b) => (a === root.activePlayer ? -1 : b === root.activePlayer ? 1 : 0));
         return filtered;
     }
 
@@ -100,7 +113,17 @@ Scope {
             margins {
                 top: Config.options.bar.vertical ? ((panelWindow.screen.height / 2) - widgetHeight * 1.5) : Appearance.sizes.barHeight
                 bottom: Appearance.sizes.barHeight
-                left: Config.options.bar.vertical ? Appearance.sizes.barHeight : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
+                left: Config.options.bar.vertical
+                    ? Appearance.sizes.barHeight
+                    : Math.max(
+                        Appearance.sizes.hyprlandGapsOut,
+                        Math.min(
+                            GlobalStates.mediaControlsAnchorX >= 0
+                                ? GlobalStates.mediaControlsAnchorX
+                                : Appearance.sizes.hyprlandGapsOut,
+                            panelWindow.screen.width - widgetWidth - Appearance.sizes.hyprlandGapsOut
+                        )
+                    )
                 right: Appearance.sizes.barHeight
             }
 

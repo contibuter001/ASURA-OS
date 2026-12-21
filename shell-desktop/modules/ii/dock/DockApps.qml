@@ -133,7 +133,7 @@ Item {
                 }
                 clip: true
                 color: Appearance.m3colors.m3surfaceContainer
-                radius: Appearance.rounding.normal
+                radius: 0
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Appearance.sizes.elevationMargin
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -158,6 +158,7 @@ Item {
                             Layout.fillHeight: true
                             required property var modelData
                             padding: 0
+                            buttonRadius: 0
                             middleClickAction: () => {
                                 windowButton.modelData?.close();
                             }
@@ -213,7 +214,7 @@ Item {
                                             maskSource: Rectangle {
                                                 width: screencopyView.width
                                                 height: screencopyView.height
-                                                radius: Appearance.rounding.small
+                                                radius: 0
                                             }
                                         }
                                     }

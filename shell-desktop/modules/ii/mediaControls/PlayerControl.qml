@@ -29,8 +29,9 @@ Item { // Player instance
     property string displayedArtFilePath: root.downloaded ? Qt.resolvedUrl(artFilePath) : ""
 
     component TrackChangeButton: RippleButton {
-        implicitWidth: 24
-        implicitHeight: 24
+        implicitWidth: 26
+        implicitHeight: 26
+        buttonRadius: 0
 
         property var iconName
         colBackground: ColorUtils.transparentize(blendedColors.colSecondaryContainer, 1)
@@ -107,17 +108,11 @@ Item { // Player instance
         id: background
         anchors.fill: parent
         anchors.margins: Appearance.sizes.elevationMargin
-        color: ColorUtils.applyAlpha(blendedColors.colLayer0, 1)
+        color: Appearance.colors.colLayer0Base
+        border.width: 1
+        border.color: blendedColors.colLayer0Border ?? Appearance.colors.colLayer0Border
         radius: root.radius
-
-        layer.enabled: true
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: background.width
-                height: background.height
-                radius: background.radius
-            }
-        }
+        clip: true
 
         StyledImage {
             id: blurredArt
@@ -135,7 +130,7 @@ Item { // Player instance
 
             Rectangle {
                 anchors.fill: parent
-                color: ColorUtils.transparentize(blendedColors.colLayer0, 0.3)
+                color: ColorUtils.transparentize(blendedColors.colLayer0, 0.2)
                 radius: root.radius
             }
         }
@@ -159,17 +154,11 @@ Item { // Player instance
                 id: artBackground
                 Layout.fillHeight: true
                 implicitWidth: height
-                radius: Appearance.rounding.verysmall
+                radius: 0
+                border.width: 1
+                border.color: ColorUtils.transparentize(blendedColors.colOnLayer0, 0.82)
                 color: ColorUtils.transparentize(blendedColors.colLayer1, 0.5)
-
-                layer.enabled: true
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle {
-                        width: artBackground.width
-                        height: artBackground.height
-                        radius: artBackground.radius
-                    }
-                }
+                clip: true
 
                 StyledImage { // Art image
                     id: mediaArt
@@ -194,6 +183,7 @@ Item { // Player instance
                     id: trackTitle
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.large
+                    font.weight: Font.DemiBold
                     color: blendedColors.colOnLayer0
                     elide: Text.ElideRight
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || "Untitled"
@@ -293,7 +283,7 @@ Item { // Player instance
                         implicitHeight: size
                         downAction: () => root.player.togglePlaying();
 
-                        buttonRadius: root.player?.isPlaying ? Appearance?.rounding.normal : size / 2
+                        buttonRadius: 0
                         colBackground: root.player?.isPlaying ? blendedColors.colPrimary : blendedColors.colSecondaryContainer
                         colBackgroundHover: root.player?.isPlaying ? blendedColors.colPrimaryHover : blendedColors.colSecondaryContainerHover
                         colRipple: root.player?.isPlaying ? blendedColors.colPrimaryActive : blendedColors.colSecondaryContainerActive

@@ -1,0 +1,5 @@
+# Toren OS: disable USB autosuspend on Bluetooth controllers (btusb).
+# TLP's USB_EXCLUDE_BTUSB=1 alone can leave power/control=auto on some systems,
+# causing Intel AX201 and other btusb controllers to drop/hang reconnects.
+ACTION=="add|change|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="e0", ATTR{bDeviceSubClass}=="01", ATTR{bDeviceProtocol}=="01", TEST=="power/control", ATTR{power/control}="on"
+ACTION=="add|change|bind", SUBSYSTEM=="usb", DRIVER=="btusb", TEST=="../power/control", ATTR{../power/control}="on"
