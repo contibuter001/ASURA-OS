@@ -148,6 +148,7 @@ The user services are:
 
 - `dbus` (`system/runit/user-services/dbus/run`) — session bus
 - `pipewire` (`system/runit/user-services/pipewire/run`) — audio
+- `pipewire-pulse` (`system/runit/user-services/pipewire-pulse/run`) — the PulseAudio server most apps play through; stands by when a `pipewire.conf.d` file already has pipewire start it
 - `wireplumber` (`system/runit/user-services/wireplumber/run`) — audio policy
 - `portal-hyprland` (`system/runit/user-services/portal-hyprland/run`) — Hyprland portal backend
 - `portal` (`system/runit/user-services/portal/run`) — xdg-desktop-portal dispatcher

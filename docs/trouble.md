@@ -96,6 +96,24 @@ this fix died there and left no `session.log` at all.
    sudo sv restart greetd
    ```
 
+### Bluetooth headphones connect but sound stays on the speakers
+
+Most apps play through the PulseAudio protocol, which the `pipewire-pulse` user
+service provides. Without it they open the sound card directly, so the default
+output (and any headset) is ignored, and `pactl` reports `Connection refused`.
+
+```sh
+pactl info | grep -E "Server Name|Default Sink"   # expect "PulseAudio (on PipeWire …)"
+sv status ~/.config/service/pipewire-pulse
+toren-user-services start                          # seeds a missing service
+wpctl status | sed -n '/Sinks:/,/Sources:/p'       # "*" marks the default output
+wpctl set-default <id>                             # the headset's number from that list
+```
+
+Reopen apps that were already playing. If a headset pairs but every connect
+fails with `br-connection-key-missing`, it forgot the pairing: run
+`bluetoothctl remove <address>`, put it in pairing mode and pair it again.
+
 ---
 
 ## 2. Guided Recovery: `toren recovery`

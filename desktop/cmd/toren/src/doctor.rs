@@ -1378,7 +1378,7 @@ pub fn report_user_audio_services(root: &str, _fix: bool) -> i32 {
     println!("Audio Services (PipeWire & WirePlumber)");
     let mut problems = 0;
     let user_svc_dir = join_root(root, "/usr/share/toren/runit/services");
-    for svc in ["pipewire", "wireplumber"] {
+    for svc in ["pipewire", "pipewire-pulse", "wireplumber"] {
         let mut present = false;
         if root.is_empty() {
             let run_dir = format!("/run/user/{}/service/{svc}", uid());
@@ -1405,6 +1405,25 @@ pub fn report_user_audio_services(root: &str, _fix: bool) -> i32 {
         } else {
             problems += 1;
             println!("  • {svc:<16} missing or inactive under turnstiled");
+        }
+    }
+    // The pulse socket is what apps actually play through: without it they open
+    // the sound card directly and ignore the default output (a Bluetooth headset
+    // connects, but the sound stays on the speakers). Only a live check means
+    // anything here; an image root has no runtime directory.
+    if root.is_empty() {
+        let rt = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", uid()));
+        if fs::metadata(&rt).is_ok() {
+            let sock = format!("{rt}/pulse/native");
+            if fs::metadata(&sock).is_ok() {
+                println!("  • {:<16} {sock}", "pulse socket");
+            } else {
+                problems += 1;
+                println!(
+                    "  • {:<16} {sock} is missing: apps bypass PipeWire and play on the speakers (run: toren-user-services start)",
+                    "pulse socket"
+                );
+            }
         }
     }
     if problems > 0 {

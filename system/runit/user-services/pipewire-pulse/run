@@ -1,0 +1,37 @@
+#!/bin/sh
+exec 2>&1
+# PipeWire's PulseAudio server. Most apps (Firefox, Chromium, Spotify, Discord,
+# pavucontrol, pactl) speak the PulseAudio protocol, not PipeWire's own; with no
+# pulse server they either fail or open the sound card through ALSA directly,
+# so their sound ignores the default output and never reaches a Bluetooth
+# headset. Void's pipewire package ships the binary but starts nothing.
+_bus="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus"
+_i=0
+while [ ! -S "$_bus" ] && [ "$_i" -lt 50 ]; do sleep 0.2; _i=$((_i + 1)); done
+if [ -S "$_bus" ]; then
+	export DBUS_SESSION_BUS_ADDRESS="unix:path=$_bus"
+else
+	echo "no session bus at $_bus after 10 s; starting without it"
+fi
+
+# Void's own recipe has pipewire launch pipewire-pulse itself, through a
+# 20-pipewire-pulse.conf linked into a pipewire.conf.d. A machine set up that
+# way already has a pulse server; a second one would fail to bind the socket
+# and restart in a loop, so stand by instead.
+for _d in "${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d" \
+	/etc/pipewire/pipewire.conf.d /usr/share/pipewire/pipewire.conf.d; do
+	for _f in "$_d"/*.conf; do
+		[ -r "$_f" ] || continue
+		if grep -q 'pipewire-pulse' "$_f" 2>/dev/null; then
+			echo "pipewire starts pipewire-pulse itself ($_f); standing by"
+			exec sleep 2147483647
+		fi
+	done
+done
+
+# Wait for pipewire's socket so the first start does not fail and back off.
+_pw="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pipewire-0"
+_i=0
+while [ ! -S "$_pw" ] && [ "$_i" -lt 50 ]; do sleep 0.2; _i=$((_i + 1)); done
+
+exec pipewire-pulse

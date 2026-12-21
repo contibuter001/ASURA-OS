@@ -10,6 +10,7 @@ restart_services() {
   if command -v sv >/dev/null 2>&1 && [[ -d "$svc_dir/pipewire" ]]; then
     sv restart "$svc_dir/wireplumber" 2>/dev/null || true
     sv restart "$svc_dir/pipewire" 2>/dev/null || true
+    [[ -d "$svc_dir/pipewire-pulse" ]] && sv restart "$svc_dir/pipewire-pulse" 2>/dev/null || true
     return 0
   fi
   # fallback: kill daemons so supervisor restarts them, or restart manually

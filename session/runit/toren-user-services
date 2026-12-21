@@ -1,7 +1,7 @@
 #!/bin/sh
 # Toren user-level process supervisor for Void Linux / runit.
 #
-# Supervises: pipewire, wireplumber, xdg-desktop-portal-hyprland,
+# Supervises: pipewire, pipewire-pulse, wireplumber, xdg-desktop-portal-hyprland,
 # xdg-desktop-portal, quickshell, toren-hubd, toren-wallpaper, hypridle.
 #
 # Usage:
@@ -106,7 +106,7 @@ start_services() {
 	# Method 2: Resilient background spawner fallback if runsvdir is not installed
 	echo "toren-user-services: runsvdir not found; launching services directly"
 	mkdir -p "$STATE_DIR"
-	for svc in dbus pipewire wireplumber portal-hyprland portal torend quickshell toren-userd toren-wallpaper toren-idle toren-updates; do
+	for svc in dbus pipewire pipewire-pulse wireplumber portal-hyprland portal torend quickshell toren-userd toren-wallpaper toren-idle toren-updates; do
 		run_script="$USER_SERVICE_DIR/$svc/run"
 		if [ -x "$run_script" ]; then
 			(

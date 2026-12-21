@@ -86,7 +86,7 @@ sv status ~/.config/service/*
 #   ~/.config/service/toren-wallpaper  (wallpaper and colours)
 #   ~/.config/service/toren-idle       (dim, lock, screen off: hypridle)
 #   ~/.config/service/toren-updates    (update and reboot notices)
-#   ~/.config/service/pipewire, wireplumber, portal, portal-hyprland
+#   ~/.config/service/pipewire, pipewire-pulse, wireplumber, portal, portal-hyprland
 
 # Check system services (hardware, power, dbus, seatd)
 sudo sv status /var/service/*
