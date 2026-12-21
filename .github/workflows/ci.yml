@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install native build dependencies
         run: |
           sudo apt-get update -qq
@@ -50,7 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/
@@ -74,7 +74,7 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -96,7 +96,7 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install native build dependencies
         run: |
           sudo apt-get update -qq
@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: session/session_test.sh
         run: sh session/session_test.sh
       - name: session/greeter_test.sh
@@ -139,7 +139,7 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Parse the configuration with the published Hyprland (Void container)
         run: |
           docker run --rm -v "$PWD":/workspace -w /workspace -e GITHUB_ACTIONS \
@@ -153,7 +153,7 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: shell/shell_test.sh
         run: sh shell/shell_test.sh
       - uses: dtolnay/rust-toolchain@stable
@@ -230,7 +230,7 @@ jobs:
           xbps-install -y bash git quickshell qt6-base qt6-declarative qt6-svg qt6-multimedia \
             qt6-wayland qt6-imageformats qt6-qt5compat qt6-position qt6-shadertools \
             kf6-kirigami kf6-syntax-highlighting
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: shell-desktop loads
         shell: sh
         run: sh tests/contract/load.sh shell-desktop
@@ -248,7 +248,7 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Shell syntax check — release scripts
         run: |
           for f in session/*.sh session/**/*.sh installation/*.sh system/helpers/**/*.sh tests/**/*.sh; do
@@ -295,7 +295,7 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Contract test suite
         run: sh tests/contract/run.sh --no-cargo
 
@@ -307,7 +307,7 @@ jobs:
     timeout-minutes: 60
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Build, rootfs check and QEMU boot test are shared with release.yml, so a
       # release is built and tested by exactly the steps every CI run uses.
       - name: Build, verify and boot-test the ISO
@@ -366,7 +366,7 @@ jobs:
       matrix:
         mode: [plain, luks]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Enable KVM for the boot test
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
