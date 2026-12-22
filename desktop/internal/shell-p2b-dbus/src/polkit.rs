@@ -456,7 +456,19 @@ fn open_polkit_helper(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut child = {
+        let mut attempts = 0;
+        loop {
+            match cmd.spawn() {
+                Ok(child) => break child,
+                Err(e) if e.raw_os_error() == Some(26) && attempts < 10 => {
+                    attempts += 1;
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    };
     let stdin = child.stdin.take().ok_or("helper stdin")?;
     let stdout = child.stdout.take().ok_or("helper stdout")?;
     Ok(HelperIo {

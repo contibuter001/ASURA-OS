@@ -176,12 +176,9 @@ impl Provider for PluginProvider {
                     && have("git")
                     && !Path::new(&upstream).exists()
                 {
-                    if let Some(res) = install_from_monorepo_subdir(
-                        ctx,
-                        id,
-                        &upstream,
-                        meta_path.as_deref(),
-                    ) {
+                    if let Some(res) =
+                        install_from_monorepo_subdir(ctx, id, &upstream, meta_path.as_deref())
+                    {
                         return res;
                     }
                 }

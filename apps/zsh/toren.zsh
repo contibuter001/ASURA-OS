@@ -392,8 +392,10 @@ fast() {
 if [[ -o interactive ]] && command -v fastfetch >/dev/null 2>&1; then
   # Display system summary on top-level terminal launch, suppressing in subshells
   if [[ -z "$__TOREN_FASTFETCH_SHOWN" ]]; then
-    # Suppress fastfetch on bare console login (tty1) before graphical session starts
-    if [[ -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" || "$XDG_SESSION_TYPE" == "wayland" || "$(tty 2>/dev/null)" != "/dev/tty1" ]]; then
+    # Suppress fastfetch on bare Linux console VTs (tty1..tty7) before graphical session starts
+    local _tty
+    _tty=$(tty 2>/dev/null || true)
+    if [[ "$_tty" != /dev/tty[0-9]* && ( -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" || "$XDG_SESSION_TYPE" == "wayland" ) ]]; then
       export __TOREN_FASTFETCH_SHOWN=1
       _toren_fastfetch
     fi
