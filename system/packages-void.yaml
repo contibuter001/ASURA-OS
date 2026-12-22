@@ -174,8 +174,6 @@ applications:
   packages:
     - chromium
     - flatpak
-    - nemo
-    - nemo-fileroller
     - file-roller
     - ffmpegthumbnailer
     - unzip

@@ -33,7 +33,7 @@ DockButton {
         let idLower = id.toLowerCase();
         // File manager fallback (e.g. thunar on systems with nautilus/dolphin/pcmanfm)
         if (idLower.includes("thunar") || idLower.includes("file") || idLower.includes("fm") || idLower.includes("nautilus")) {
-            for (let name of ["thunar", "org.gnome.Nautilus", "nautilus", "org.kde.dolphin", "pcmanfm"]) {
+            for (let name of ["toren-yazi", "thunar", "org.gnome.Nautilus", "nautilus", "org.kde.dolphin", "pcmanfm"]) {
                 let e = DesktopEntries.byId(name) || DesktopEntries.heuristicLookup(name);
                 if (e) return e;
             }

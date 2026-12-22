@@ -91,7 +91,7 @@ Item {
             Config.options.dock.pinnedOnStartup = false;
             // Apps in their own colours.
             Config.options.dock.monochromeIcons = false;
-            Config.options.dock.pinnedApps = ["com.mitchellh.ghostty", "thunar", "chromium", "toren-store"];
+            Config.options.dock.pinnedApps = ["com.mitchellh.ghostty", "toren-yazi", "chromium", "toren-store"];
         }
     }
 

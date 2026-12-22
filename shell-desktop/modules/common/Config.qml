@@ -307,7 +307,7 @@ Singleton {
                 property real height: 60
                 property bool pinnedOnStartup: false
                 property list<string> pinnedApps: [ // IDs of pinned entries
-                    "com.mitchellh.ghostty", "thunar", "chromium", "toren-store",]
+                    "com.mitchellh.ghostty", "toren-yazi", "chromium", "toren-store",]
                 property list<string> ignoredAppRegexes: []
             }
 

@@ -72,9 +72,9 @@ const APP_ROLE_DEFS: &[RoleDef] = &[
     RoleDef {
         role: "files",
         label: "File manager",
-        fallback: "nemo",
+        fallback: "toren-yazi",
         cands: &[
-            ("Nemo", "nemo"),
+            ("Toren Files", "toren-yazi"),
             ("Dolphin", "dolphin"),
             ("Files (Nautilus)", "nautilus"),
             ("Thunar", "thunar"),
