@@ -75,7 +75,7 @@ hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("toren-app terminal -- btop"))
 hl.bind("SUPER + SHIFT + Escape", hl.dsp.exec_cmd("toren-app terminal -- btop"))
 
 -- --- Windows ---------------------------------------------------------------
-hl.bind("SUPER + Q", hl.dsp.window.kill())
+hl.bind("SUPER + Q", hl.dsp.window.close())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen(0))
 hl.bind("SUPER + D", hl.dsp.window.fullscreen(1))
 hl.bind("SUPER + ALT + C", hl.dsp.window.center())

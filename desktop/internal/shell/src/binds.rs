@@ -334,8 +334,14 @@ pub(crate) fn parse_lua_dispatcher(expr: &str) -> (String, String) {
         }
         return ("exec".to_string(), inner);
     }
-    if expr.starts_with("hl.dsp.window.kill(") {
+    // window.close() asks the window to close, which is hyprlang's killactive.
+    // window.kill() sends SIGKILL to the window's whole process (every window a
+    // browser has open), which is forcekillactive.
+    if expr.starts_with("hl.dsp.window.close(") {
         return ("killactive".to_string(), String::new());
+    }
+    if expr.starts_with("hl.dsp.window.kill(") {
+        return ("forcekillactive".to_string(), String::new());
     }
     if expr.starts_with("hl.dsp.window.fullscreen(") {
         let inner = expr
